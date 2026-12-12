@@ -94,10 +94,11 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
     if index.len() != before {
         let _ = crate::paths::write_json(&mods.join(".nyx-index.json"), &index);
     }
-    for prefix in ["moreculling", "c2me-", "macos-input-fixes", "fix-keyboard-on-linux", "dynamic-fps", "oneconfig", "polycompose"] {
+    // "capes-": stary moduł peleryn z innych klientów – zastąpiony pelerynami Nyx
+    for prefix in ["capes-", "moreculling", "c2me-", "macos-input-fixes", "fix-keyboard-on-linux", "dynamic-fps", "oneconfig", "polycompose"] {
         for entry in fs::read_dir(&mods).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().to_lowercase();
-            if name.starts_with(prefix) && name.ends_with(".jar") {
+            if name.starts_with(prefix) && (name.ends_with(".jar") || name.ends_with(".jar.disabled")) {
                 let _ = fs::remove_file(entry.path());
                 sink(Event::Log(format!("[Nyx] Usunięto konfliktowy mod {name}")));
             }
@@ -231,7 +232,7 @@ fn has_jar(dir: &std::path::Path, prefix: &str) -> bool {
 }
 
 /// Jary dodatków, którymi steruje mod Nyx (fragmenty nazw plików).
-const ADDON_JARS: &[&str] = &["waveycapes", "capes-", "inspectanimations"];
+const ADDON_JARS: &[&str] = &["waveycapes", "inspectanimations"];
 
 /// Odłącz (`.jar.disabled`) dodatki wyłączone w panelu Nyx i przywróć te włączone ponownie.
 fn sync_addons(inst: &Instance, mods: &std::path::Path, sink: &Sink) {

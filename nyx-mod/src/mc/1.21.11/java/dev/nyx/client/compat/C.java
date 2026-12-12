@@ -77,4 +77,9 @@ public final class C {
     public static PlayerSkin withCape(PlayerSkin s, Identifier cape) {
         return new PlayerSkin(s.body(), new net.minecraft.core.ClientAsset.ResourceTexture(cape, cape), s.elytra(), s.model(), s.secure());
     }
+
+    /** Logowanie w sessionserver Mojang (jak przy wejściu na serwer) – potwierdza tożsamość przed serwerem kosmetyków. */
+    public static void joinServer(Minecraft mc, String serverId) throws Exception {
+        mc.services().sessionService().joinServer(mc.getUser().getProfileId(), mc.getUser().getAccessToken(), serverId);
+    }
 }

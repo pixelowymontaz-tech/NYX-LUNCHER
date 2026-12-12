@@ -764,7 +764,6 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             //#endif
             case "wavey" -> waveySettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "nyxcape" -> nyxCapeSettings(g, x0, y, x1, a, mx, my, top, bottom);
-            case "capes" -> capesSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "inspect" -> inspectSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "time" -> {
                 int nyxTick = Math.round(c.tcTime * 24000) % 24000, nyxHour = (nyxTick / 1000 + 6) % 24, nyxMin = (nyxTick % 1000) * 60 / 1000;
@@ -1176,20 +1175,6 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         }
         int rows = (NyxCapes.IDS.length + cols - 1) / cols;
         return y + rows * (ch + gap) + 4;
-    }
-
-    private float capesSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
-        MenuConfig c = MenuConfig.get();
-        y = addonStatus(g, x0, y, x1, a, mx, my, top, bottom, Addons.CAPES, c.capes);
-        if (y < 0) return -y - 1;
-        y = infoRow(g, x0, y, x1, a, "nyx.panel.capes.info");
-        y = section(g, x0, y + 4, a, "capesSources");
-        for (String f : Addons.CAPE_SOURCES) {
-            y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "capes." + f, Addons.capeSource(f), v -> Addons.setCapeSource(f, v));
-        }
-        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "capes.own", new String[]{"capes.t.minecraft", "capes.t.optifine", "capes.t.labymod",
-                "capes.t.mcapes", "capes.t.cosmetica", "capes.t.cloaks"}, Addons.capeType(), Addons::setCapeType);
-        return configButton(g, x0, y, a, mx, my, top, bottom, Addons.CAPES);
     }
 
     private float inspectSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {

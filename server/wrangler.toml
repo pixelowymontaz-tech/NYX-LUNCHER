@@ -1,0 +1,8 @@
+name = "nyx-cosmetics"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nyx-cosmetics"
+database_id = "e6e483fd-5693-425a-ba31-34d237c6efa9"

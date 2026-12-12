@@ -27,6 +27,13 @@ public final class NyxCapes {
         return TEX[Math.max(0, Math.min(IDS.length - 1, c.nyxCapeId))];
     }
 
+    /** Tekstura peleryny po nazwie (od innych graczy) albo null. */
+    public static Identifier byId(String id) {
+        if (!built || id == null || id.isEmpty()) return null;
+        for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(id)) return TEX[i];
+        return null;
+    }
+
     public static Identifier texture(int i) {
         ensure();
         return TEX[Math.max(0, Math.min(IDS.length - 1, i))];
@@ -100,7 +107,36 @@ public final class NyxCapes {
         float ax = (x - 0.5f) * 10, ay = (y - 0.36f) * 16;
         boolean moon = ax * ax + ay * ay < 9 && (ax - 1.4f) * (ax - 1.4f) + (ay + 0.8f) * (ay + 0.8f) > 7.3f;
         if (moon) return lerp(0xE4E5EA, 0xB9BBC2, y * 2);
-        return star(c, x, y, 0.012f);
+        // napis pod księżycem: duże „NYX”, mniejsze „CLIENT”
+        float ux = x * 10, uy = y * 16;
+        if (text("NYX", ux, uy, 10f, 0.5f)) return lerp(0xE4E5EA, 0xC9CBD1, (uy - 10f) / 3.5f);
+        if (text("CLIENT", ux, uy, 13.75f, 0.25f)) return 0x9A9CA3;
+        return star(c, x, y, uy > 9.6f && uy < 15.8f ? 0 : 0.012f);
+    }
+
+    // ── napisy: czcionka 5×7 ──
+
+    private static final String[] GLYPHS = {
+            "N10001110011010110011100011000110001",
+            "Y10001100010101000100001000010000100",
+            "X10001100010101000100010101000110001",
+            "C01111100001000010000100001000001111",
+            "L10000100001000010000100001000011111",
+            "I11111001000010000100001000010011111",
+            "E11111100001000011110100001000011111",
+            "T11111001000010000100001000010000100"};
+
+    /** Czy punkt (ux, uy) w jednostkach peleryny 10×16 trafia w napis wyśrodkowany w poziomie, z górą na `top`. */
+    private static boolean text(String s, float ux, float uy, float top, float cell) {
+        float w = (s.length() * 6 - 1) * cell, left = 5 - w / 2;
+        int cx = (int) Math.floor((ux - left) / cell), cy = (int) Math.floor((uy - top) / cell);
+        if (ux < left || uy < top || cy >= 7 || cx >= s.length() * 6) return false;
+        int ch = cx / 6, col = cx % 6;
+        if (col == 5) return false;
+        for (String gl : GLYPHS) {
+            if (gl.charAt(0) == s.charAt(ch)) return gl.charAt(1 + cy * 5 + col) == '1';
+        }
+        return false;
     }
 
     private static int galaxy(float x, float y) {

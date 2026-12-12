@@ -20,8 +20,15 @@ import java.util.List;
  */
 public final class Wings {
     public static final String[] MODELS = {"dragon", "angel", "demon", "butterfly", "phoenix", "crystal"};
-    private static final Mesh3D[] MESH = new Mesh3D[MODELS.length];
-    private static final int[] MESH_KEY = new int[MODELS.length];
+    /** Siatki według (model, kolor 1, kolor 2) – twoje i innych graczy z Nyxem; najstarsze wypadają. */
+    private static final java.util.Map<Long, Mesh3D> MESHES = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Long, Mesh3D> e) {
+            return size() > 24;
+        }
+    };
+    /** Kolory siatki w trakcie budowania. */
+    private static int buildC1, buildC2;
     private static final Mesh3D.Tex[] TEX = new Mesh3D.Tex[MODELS.length];
 
     private Wings() {
@@ -34,8 +41,7 @@ public final class Wings {
     // ── geometria (układ skrzydła: x na zewnątrz, y w górę, z do tyłu; nasada w 0,0) ──
 
     private static int col(float t) {
-        MenuConfig c = c();
-        return Mesh3D.lerp(c.wgColor, c.wgColor2, t);
+        return Mesh3D.lerp(buildC1, buildC2, t);
     }
 
     private static float dist(float x, float y) {
@@ -172,12 +178,19 @@ public final class Wings {
     }
 
     static Mesh3D mesh(int i) {
-        i = Math.max(0, Math.min(MODELS.length - 1, i));
         MenuConfig c = c();
-        int key = c.wgColor * 31 + c.wgColor2 + 1;
-        if (MESH[i] == null || MESH_KEY[i] != key) {
-            Mesh3D m = new Mesh3D();
-            switch (i) {
+        return mesh(i, c.wgColor, c.wgColor2);
+    }
+
+    static Mesh3D mesh(int i, int c1, int c2) {
+        int mi = Math.max(0, Math.min(MODELS.length - 1, i));
+        long key = ((long) mi << 56) ^ ((long) c1 << 28) ^ (c2 & 0xFFFFFFFFL);
+        Mesh3D cached = MESHES.get(key);
+        if (cached != null) return cached;
+        buildC1 = c1;
+        buildC2 = c2;
+        Mesh3D m = new Mesh3D();
+            switch (mi) {
                 case 0 -> bat(m, new float[][]{{1.0f, 0.2f}, {0.93f, -0.08f}, {0.74f, -0.32f}, {0.44f, -0.46f}}, 0);
                 case 2 -> bat(m, new float[][]{{1.08f, 0.32f}, {1.02f, -0.04f}, {0.82f, -0.4f}, {0.46f, -0.58f}}, 0.12f);
                 case 1 -> birdWing(m, false);
@@ -185,10 +198,8 @@ public final class Wings {
                 case 3 -> butterfly(m);
                 default -> crystal(m);
             }
-            MESH[i] = m;
-            MESH_KEY[i] = key;
-        }
-        return MESH[i];
+        MESHES.put(key, m);
+        return m;
     }
 
     /** Tekstura szczegółów (biała/szara – kolor daje wierzchołek). Lewa połowa: błona, 0.5–0.75: pióro, 0.75–1: kości. */
@@ -261,15 +272,35 @@ public final class Wings {
     public static void render(PoseStack ps, SubmitNodeCollector q, int light, AvatarRenderState st, PlayerModel model) {
         MenuConfig c = c();
         Minecraft mc = Minecraft.getInstance();
-        if (!c.wings || mc.player == null || st.id != mc.player.getId() || st.isInvisible) return;
-        int mi = Math.max(0, Math.min(MODELS.length - 1, c.wgModel));
-        Mesh3D mesh = mesh(mi);
+        if (mc.player == null || st.isInvisible) return;
+        int wm, c1, c2;
+        float wSize;
+        boolean wGlow;
+        if (st.id == mc.player.getId()) {
+            if (!c.wings) return;
+            wm = c.wgModel;
+            c1 = c.wgColor;
+            c2 = c.wgColor2;
+            wSize = c.wgSize;
+            wGlow = c.wgGlow;
+        } else {
+            // inni gracze z Nyxem: ich ustawienia z serwera kosmetyków
+            Cosmetics.Remote r = Cosmetics.forEntity(st.id);
+            if (r == null || !r.wings()) return;
+            wm = r.wgModel();
+            c1 = r.wgColor();
+            c2 = r.wgColor2();
+            wSize = r.wgSize();
+            wGlow = r.wgGlow();
+        }
+        int mi = Math.max(0, Math.min(MODELS.length - 1, wm));
+        Mesh3D mesh = mesh(mi, c1, c2);
         Mesh3D.Tex tex = tex(mi);
-        boolean glow = c.wgGlow || mi == 4;
+        boolean glow = wGlow || mi == 4;
         int li = glow ? 0xF000F0 : light;
         RenderType type = RenderTypes.entityCutoutNoCull(tex.id);
         float[] f = flap(st.ageInTicks, Math.min(1, st.walkAnimationSpeed), st.isCrouching, st.isFallFlying, mi);
-        float size = 0.55f + c.wgSize * 0.6f;
+        float size = 0.55f + wSize * 0.6f;
         ps.pushPose();
         model.body.translateAndRotate(ps);
         ps.translate(0, 0.22f, 0.15f);

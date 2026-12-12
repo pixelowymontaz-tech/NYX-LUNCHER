@@ -64,11 +64,6 @@ public final class Modules {
                 if (v) Addons.enable(Addons.WAVEY);
                 Addons.applyWavey();
             }),
-            new Module("capes", "icon_cape_star", "cosmetics", () -> c().capes, v -> {
-                c().capes = v;
-                if (v) Addons.enable(Addons.CAPES);
-                else Addons.disable(Addons.CAPES);
-            }),
             new Module("inspect", "icon_sword_spin", "cosmetics", () -> c().inspect, v -> {
                 c().inspect = v;
                 if (v) Addons.enable(Addons.INSPECT);
