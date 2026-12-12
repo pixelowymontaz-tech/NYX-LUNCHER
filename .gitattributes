@@ -1,0 +1,7 @@
+* text=auto
+*.sh text eol=lf
+nyx-mod/gradlew text eol=lf
+*.png binary
+*.jar binary
+*.ttf binary
+*.ogg binary

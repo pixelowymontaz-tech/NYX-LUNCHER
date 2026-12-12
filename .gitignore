@@ -1,0 +1,24 @@
+# Rust
+/target
+/target-test
+
+# Gradle / mod
+nyx-mod/build/
+nyx-mod/.gradle/
+nyx-mod/run/
+nyx-mod/out/
+nyx-mod/.tools/
+.gradle/
+
+# IDE / system
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# logi i sekrety
+*.log
+.env
+*.env
+accounts.json

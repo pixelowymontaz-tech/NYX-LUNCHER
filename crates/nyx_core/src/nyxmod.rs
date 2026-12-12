@@ -1,0 +1,216 @@
+//! Mod Nyx w grze: wbudowany w launcher, dokładany do instancji Fabric,
+//! razem z pakietem modów wydajnościowych przy pierwszym starcie.
+
+use crate::instance::Instance;
+use crate::modrinth;
+use crate::settings::Settings;
+use crate::{stage, Event, Sink};
+use anyhow::Result;
+use reqwest::blocking::Client;
+use serde_json::json;
+use std::fs;
+
+/// Zbudowany mod (nyx-mod/ → gradlew build).
+const NYX_JAR: &[u8] = include_bytes!("../../../nyx-mod/build/libs/nyx-1.0.0.jar");
+const NYX_FILE: &str = "nyx-1.0.0.jar";
+/// Wersje Minecrafta, dla których mod jest zbudowany.
+pub const SUPPORTED: &[&str] = &["1.21.11"];
+
+/// Mody, z których bierze się większość FPS (jak w OneClient).
+pub const PERFORMANCE: &[&str] = &[
+    "sodium",
+    "lithium",
+    "ferrite-core",
+    "entityculling",
+    "immediatelyfast",
+    "modernfix",
+    "moreculling",
+];
+
+/// Fake chunki: Distant Horizons (daleki teren jako lekkie LOD-y) – zawsze przy optymalizacji.
+pub const FAR_CHUNKS: &str = "uCdwusMi";
+/// Blur+ – rozmyte tło GUI (ekwipunek, skrzynki); domyślnie zamiast rozmycia z Nyx.
+pub const BLUR_PLUS: &str = "NK39zBp2";
+/// Gryzą się z naszym zestawem: VulkanMod (zastępuje renderer Sodium) i Voxy (drugi system LOD).
+pub const CONFLICTS: &[(&str, &str)] = &[("JYQhtZtO", "VulkanMod"), ("fxxUqruK", "Voxy")];
+
+pub fn supported(mc: &str) -> bool {
+    SUPPORTED.contains(&mc)
+}
+
+/// Przygotuj instancję przed startem gry.
+pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u8; 3], sink: &Sink) -> Result<()> {
+    if inst.loader.modrinth_name().is_none() {
+        return Ok(());
+    }
+    let mods = inst.mods_dir();
+    fs::create_dir_all(&mods)?;
+    let jar = mods.join(NYX_FILE);
+    let marker = inst.dir.join(".nyx-optimized");
+    let first_run = !marker.exists();
+
+    // znane konflikty: MoreCulling vs Cull Fewer Leaves (z pakietu), C2ME na Javie 21, poprawki z innych systemów
+    // OneConfig i mody, które go wymagają (z indeksu instalacji)
+    let mut index = modrinth::installed_index(inst);
+    let before = index.len();
+    index.retain(|pid, file| {
+        if crate::bundles::ONECONFIG_MODS.contains(&pid.as_str()) {
+            let _ = fs::remove_file(mods.join(file.as_str()));
+            sink(Event::Log(format!("[Nyx] Usunięto {file} (wymaga OneConfig)")));
+            false
+        } else if CONFLICTS.iter().any(|c| c.0 == pid.as_str()) {
+            let _ = fs::remove_file(mods.join(file.as_str()));
+            sink(Event::Log(format!("[Nyx] Usunięto {file} (konflikt z Sodium / Distant Horizons)")));
+            false
+        } else {
+            true
+        }
+    });
+    if index.len() != before {
+        let _ = crate::paths::write_json(&mods.join(".nyx-index.json"), &index);
+    }
+    for prefix in ["moreculling", "c2me-", "macos-input-fixes", "fix-keyboard-on-linux", "dynamic-fps", "oneconfig", "polycompose"] {
+        for entry in fs::read_dir(&mods).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if name.starts_with(prefix) && name.ends_with(".jar") {
+                let _ = fs::remove_file(entry.path());
+                sink(Event::Log(format!("[Nyx] Usunięto konfliktowy mod {name}")));
+            }
+        }
+    }
+
+    // pakiet wydajnościowy – raz, przy pierwszym starcie
+    if settings.optimize && first_run {
+        stage(sink, "Optymalizacja: mody wydajnościowe");
+        // mody wybrane w kreatorze (zawsze z pakietem Wydajność)
+        let mut projects = settings.picked_mods.clone();
+        for p in crate::bundles::performance() {
+            if !projects.contains(&p) {
+                projects.push(p);
+            }
+        }
+        let failed = modrinth::install_all(client, inst, &projects, sink);
+        if !failed.is_empty() {
+            sink(Event::Log(format!("[Nyx] Brak wersji dla {}: {}", inst.mc_version, failed.join(", "))));
+        }
+    }
+
+    // Sodium i jego dodatki muszą iść w parze (Sodium Extra wymaga dokładnej wersji Sodium) – trzymaj je na najnowszych
+    if settings.optimize {
+        let idx = modrinth::installed_index(inst);
+        for pid in ["AANobbMI", "PtjYWJkn"] {
+            if idx.contains_key(pid) {
+                if let Err(e) = modrinth::install(client, inst, pid, sink) {
+                    sink(Event::Log(format!("[Nyx] {pid}: {e:#}")));
+                }
+            }
+        }
+    }
+
+    // Blur+ – raz na instancję (jeśli ktoś go potem usunie, nie wraca)
+    let blur_marker = inst.dir.join(".nyx-blurplus");
+    if !blur_marker.exists() {
+        if !modrinth::installed_index(inst).contains_key(BLUR_PLUS) && !has_jar(&mods, "blur-") {
+            stage(sink, "Instalowanie Blur+");
+            if let Err(e) = modrinth::install(client, inst, BLUR_PLUS, sink) {
+                sink(Event::Log(format!("[Nyx] Blur+: {e:#}")));
+            }
+        }
+        if modrinth::installed_index(inst).contains_key(BLUR_PLUS) || has_jar(&mods, "blur-") {
+            let _ = fs::write(&blur_marker, "");
+        }
+    }
+
+    // fake chunki – doinstalowane też w starszych instancjach
+    if settings.optimize && !modrinth::installed_index(inst).contains_key(FAR_CHUNKS) {
+        stage(sink, "Optymalizacja: fake chunki (Distant Horizons)");
+        if let Err(e) = modrinth::install(client, inst, FAR_CHUNKS, sink) {
+            sink(Event::Log(format!("[Nyx] Distant Horizons: {e:#}")));
+        }
+    }
+
+    // dodatki sterowane z panelu Nyx (peleryny, inspekcja): wyłączone w grze = odłączone przy starcie
+    sync_addons(inst, &mods, sink);
+
+    // mod Nyx
+    let use_mod = settings.nyx_mod && supported(&inst.mc_version);
+    if use_mod {
+        if fs::read(&jar).map(|b| b != NYX_JAR).unwrap_or(true) {
+            fs::write(&jar, NYX_JAR)?;
+            sink(Event::Log(format!("[Nyx] Mod Nyx dodany do {}", inst.name)));
+        }
+        if !modrinth::installed_index(inst).contains_key("P7dR8mSH") {
+            stage(sink, "Fabric API");
+            let _ = modrinth::install(client, inst, "fabric-api", sink);
+        }
+    } else if jar.exists() {
+        let _ = fs::remove_file(&jar);
+    }
+
+    // ustawienia moda – te same co w launcherze
+    let config = json!({
+        "customMenu": settings.nyx_menu,
+        "theme": settings.theme,
+        "liveWorld": false,
+        "lowFire": settings.low_fire,
+        "fireOffset": 0.3,
+        "noHurtCam": settings.no_hurt_cam,
+        "fpsHud": settings.fps_hud,
+        "applyFpsMode": settings.optimize && first_run,
+        "accent": (accent[0] as u32) << 16 | (accent[1] as u32) << 8 | accent[2] as u32,
+    });
+    // połącz z istniejącym plikiem – mod zapisuje tam też własne rzeczy (np. setupDone, HUD-y)
+    let path = inst.dir.join("config").join("nyx.json");
+    fs::create_dir_all(inst.dir.join("config"))?;
+    let mut merged: serde_json::Value = fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
+        .unwrap_or_else(|| json!({}));
+    if let (Some(dst), Some(src)) = (merged.as_object_mut(), config.as_object()) {
+        for (k, v) in src {
+            dst.insert(k.clone(), v.clone());
+        }
+    }
+    fs::write(&path, serde_json::to_string_pretty(&merged)?)?;
+
+    if first_run {
+        fs::write(&marker, "1")?;
+    }
+    Ok(())
+}
+
+fn has_jar(dir: &std::path::Path, prefix: &str) -> bool {
+    fs::read_dir(dir).into_iter().flatten().flatten().any(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        n.starts_with(prefix) && n.ends_with(".jar")
+    })
+}
+
+/// Jary dodatków, którymi steruje mod Nyx (fragmenty nazw plików).
+const ADDON_JARS: &[&str] = &["waveycapes", "capes-", "inspectanimations"];
+
+/// Odłącz (`.jar.disabled`) dodatki wyłączone w panelu Nyx i przywróć te włączone ponownie.
+fn sync_addons(inst: &Instance, mods: &std::path::Path, sink: &Sink) {
+    let cfg: serde_json::Value = fs::read_to_string(inst.dir.join("config").join("nyx.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
+        .unwrap_or_else(|| json!({}));
+    let disabled: Vec<String> = cfg
+        .get("disabledAddons")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_lowercase)).collect())
+        .unwrap_or_default();
+    for entry in fs::read_dir(mods).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let lower = name.to_lowercase();
+        let Some(part) = ADDON_JARS.iter().find(|p| lower.starts_with(*p)) else { continue };
+        let off = disabled.iter().any(|d| d == part);
+        if off && lower.ends_with(".jar") {
+            let _ = fs::rename(entry.path(), mods.join(format!("{name}.disabled")));
+            sink(Event::Log(format!("[Nyx] Wyłączono {name}")));
+        } else if !off && lower.ends_with(".jar.disabled") {
+            let _ = fs::rename(entry.path(), mods.join(&name[..name.len() - ".disabled".len()]));
+            sink(Event::Log(format!("[Nyx] Włączono {name}")));
+        }
+    }
+}

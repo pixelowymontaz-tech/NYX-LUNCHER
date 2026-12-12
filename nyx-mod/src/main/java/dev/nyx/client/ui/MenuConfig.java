@@ -1,0 +1,235 @@
+package dev.nyx.client.ui;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Ustawienia menu Nyx (config/nyx-menu.json): motyw i ulubione serwery. */
+public final class MenuConfig {
+
+    private static final Path LOCAL = FabricLoader.getInstance().getConfigDir().resolve("nyx-menu.json");
+    /** Wspólny plik dla wszystkich instancji (…/NyxClient/nyx-menu.json) – ustawienia idą za tobą. */
+    private static final Path FILE = shared();
+
+    private static Path shared() {
+        try {
+            Path game = FabricLoader.getInstance().getGameDir().toAbsolutePath();
+            Path inst = game.getParent();
+            if (inst != null && inst.getFileName().toString().equals("instances") && inst.getParent() != null) {
+                return inst.getParent().resolve("nyx-menu.json");
+            }
+        } catch (Exception ignored) {
+        }
+        return LOCAL;
+    }
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static MenuConfig instance;
+
+    public String theme = "mono";
+    public List<Server> servers = new ArrayList<>();
+    /** Pokazywanie aktualnie granej muzyki (Spotify itp.). */
+    public boolean music = true;
+    /** Ulubione serwery (adresy z listy serwerów Minecrafta). */
+    public java.util.Set<String> favorites = new java.util.LinkedHashSet<>();
+    public boolean island = true, islandMusic = true, stats = true, coords = true, fps = true, bps = true, ping = true;
+    public boolean petals = true, glitch = true;
+    /** Rozmycie tapety na ekranie głównym 0..1. */
+    public float blur = 0.35f;
+    /** Krycie Dynamic Island 0.1..1. */
+    public float islandOpacity = 0.55f;
+
+    // ── Lyrics 3D ──
+    public boolean lyrics = true;
+    /** 0 wers, 1 słowo po słowie, 2 rozsypane. */
+    public int lyMode = 1;
+    /** 0 za kamerą, 1 w miejscu. */
+    public int lyAnchor = 1;
+    /** 0 Poppins Bold, 1 SemiBold, 2 Regular, 3 Minecraft, 4 Uniform. */
+    public int lyFont = 0;
+    public int lyColor = 0xFFFFFFFF, lyColor2 = 0xFF9CA3AF;
+    public boolean lyGradient = false, lyGlow = true, lyOutline = false, lyShadow = true, lyComets = true, lyThrough = true;
+    /** Rozmiar 0..1 (0.5x..2x), odległość 0..1 (2..12 bloków), wysokość 0..1 (-1.5..+1.5 bloku). */
+    public float lySize = 0.4f, lyDistance = 0.25f, lyHeight = 0.55f;
+    /** Ile poprzednich wersów widać nad aktualnym. */
+    public int lyHistory = 1;
+    /** Wejście: 0 zanikanie, 1 wjazd, 2 pop, 3 pisanie; wyjście: 0 zanikanie, 1 w górę, 2 zmniejszenie, 3 glitch. */
+    public int lyEnter = 1, lyExit = 1;
+    /** Korekta synchronizacji w ms (+ = tekst wcześniej). */
+    public int lyOffset = 0;
+
+    // ── Item w ręce ──
+    public boolean vm = true, vmToolsOnly = true, vmNoEquip = false;
+    /** Rozmiar 0.3..1.5, przesunięcie X/Y/Z w blokach (-0.5..0.5). */
+    public float vmScale = 1f, vmX = 0f, vmY = 0f, vmZ = 0f;
+    /** Machanie: 0 jak w grze, 1 góra–dół, 2 płynne, 3 brak; siła 0..2. */
+    public int vmSwing = 0;
+    public float vmSwingAmount = 1f;
+
+    /** Własne ekrany ładowania (świat, serwer, komunikaty). */
+    public boolean loading = true;
+
+    // ── Custom sky ──
+    public boolean sky = false;
+    /** Niebo nocne i dzienne ("" = zwykłe niebo Minecrafta). */
+    public String skyId = "aurora", skyDayId = "clear";
+    public float skyBrightness = 1f;
+
+    // ── Aura ──
+    public boolean aura = false, auraOthers = false, auraRainbow = false, auraGradient = true, auraGround = true, auraSparks = true,
+            auraFirstPerson = false;
+    public int auraStyle = 0, auraColor = 0xFFD946EF, auraColor2 = 0xFF8B5CF6, auraRings = 2;
+    /** Obrys bloku. */
+    public boolean outline = false, outlineFill = false, outlineRainbow = false;
+    public int outlineColor = 0xFFFFFFFF;
+    public float outlineWidth = 0.3f, outlineAlpha = 0.8f, outlineFillAlpha = 0.15f;
+    /** Kolor trafienia (zamiast czerwonego mignięcia). */
+    public boolean hitColor = false;
+    public int hitColorRgb = 0xFFC084FC;
+    public float hitAlpha = 0.6f;
+    /** Cząsteczki trafień. */
+    public boolean hitParticles = false, hpAlwaysCrit = true, hpSharpness = true;
+    public float hpMultiplier = 0.3f;
+    /** Graficzne cząsteczki trafień (styl, kolory, fizyka – suwaki 0..1). */
+    public boolean hpVanilla = false, hpShockwave = true, hpFlash = true, hpShrink = true, hpCritBoost = true, hpHalo = true;
+    public int hpStyle = 0, hpColorMode = 1, hpColor = 0xFFC084FC, hpColor2 = 0xFF60A5FA;
+    public float hpCount = 0.4f, hpSize = 0.4f, hpThickness = 0.35f, hpLength = 0.5f, hpSpeed = 0.5f, hpLife = 0.4f, hpGravity = 0.3f,
+            hpDrag = 0.5f, hpGlow = 0.6f, hpSpread = 0.5f;
+    /** Efekty zabójstwa. */
+    public boolean killFx = false, kfSound = true;
+    public int kfStyle = 0, kfColorMode = 1, kfColor = 0xFFF472B6, kfColor2 = 0xFFFDE047;
+    public float kfSize = 0.5f, kfAmount = 0.5f;
+    /** Smuga za graczem. */
+    public boolean trail = false, trOthers = false, trFirstPerson = false, trOnlyMoving = true;
+    public int trStyle = 0, trColorMode = 1, trColor = 0xFFC084FC, trColor2 = 0xFF22D3EE;
+    public float trWidth = 0.4f, trLength = 0.5f, trGlow = 0.6f, trHeight = 0.1f;
+    /** Hitboxy (rysowane normalnie w świecie – ściany je zasłaniają). */
+    public boolean hitboxes = false, hbPlayers = true, hbMobs = true, hbAnimals = true, hbItems = false, hbProjectiles = true, hbSelf = false,
+            hbEyeLine = false, hbLook = false, hbHurt = true, hbTarget = true, hbRainbow = false, hbFade = true;
+    public int hbPlayerColor = 0xFFFFFFFF, hbMobColor = 0xFFF87171, hbAnimalColor = 0xFF86EFAC, hbItemColor = 0xFFFDE047, hbTargetColor = 0xFFC084FC;
+    public float hbWidth = 0.35f, hbFill = 0.08f, hbAlpha = 0.9f, hbDistance = 0.5f;
+    /** Automatyczna optymalizacja. */
+    public boolean autoOpt = true, adaptive = false, bgFps = true;
+    public boolean autoOptDone = false;
+    public int fpsTarget = 1;
+    /** Czas i pogoda tylko u ciebie. */
+    public boolean timeChanger = false, tcFreeze = true;
+    public float tcTime = 0.25f;
+    public int tcWeather = 0;
+    /** Niski ogień i tarcza. */
+    public boolean lowFire = false;
+    public float fireOffset = 0.5f, shieldOffset = 0.3f, fireAlpha = 1f;
+    /** Nametagi. */
+    public boolean nametags = false, ntSelf = true, ntShadow = true;
+    public float ntBackground = 0.25f, ntScale = 0.5f;
+    /** Serca nad głową. */
+    public boolean healthTags = false, htSelf = false, htMobs = false, htAbsorb = true;
+    public float htScale = 0.5f, htHeight = 0.3f;
+    /** Własne serca (edytor tekstur): 9×9 ARGB. */
+    public boolean customHearts = false;
+    public int[] heartFull, heartEmpty;
+    /** HUD: zbroja i ekwipunek. */
+    public boolean armorHud = false, armorHands = true, invHud = false, invBg = true;
+    public int armorLayout = 0, armorDurability = 0;
+    /** Ręka: prędkość machania (0.5 = vanilla). */
+    public float vmSwingSpeed = 0.5f;
+    /** Własny celownik (suwaki 0..1). */
+    public boolean crosshair = false, chOutline = true, chDot = false, chDynamic = false, chTarget = false, chCustomTint = false;
+    public int chStyle = 0, chColor = 0xFFFFFFFF, chOutlineColor = 0xFF000000, chTargetColor = 0xFFF87171;
+    public float chSize = 0.3f, chThickness = 0.25f, chGap = 0.3f, chOpacity = 1f;
+    public int[] chCustom;
+    public boolean glossyArmor = false, glossOnlyEnchanted = false, glossReverse = false;
+    public int glossStyle = 0, glossColor = 0xFFFFFFFF, glossBands = 1;
+    /** Suwaki 0..1; moc: 0.5 = 100%, 1 = 200%. */
+    public float glossStrength = 0.5f, glossSpeed = 0.4f, glossWidth = 0.4f, glossSize = 0.5f, glossAngle = 0.28f;
+    public float auraFlow = 0.6f, auraSparkCount = 0.3f;
+    public float auraSize = 0.4f, auraSpeed = 0.5f, auraThickness = 0.5f, auraGlow = 0.7f, auraWobble = 0.5f, auraBob = 0.4f;
+
+    // ── Motion blur ──
+    public boolean motionBlur = false;
+    public float mbStrength = 0.4f;
+    public int mbQuality = 1;
+
+    // ── Rozmyte tło GUI ──
+    /** Moduł „Rozmyte tło GUI” = Blur+ włączony; ustawienia ekranów zapamiętane przez Nyx. */
+    public boolean guiBlur = true;
+    public java.util.Map<String, Boolean> blurScreens = new java.util.HashMap<>();
+    /** Dodatki z Modrinth: peleryny, inspekcja. Wyłączone jary odłącza launcher przy starcie. */
+    public int hbStyle = 0;
+    /** Noże (kosmetyka w pierwszej osobie). */
+    public boolean knives = false, knSound = true, knEquip = true;
+    public int knModel = 0, knSkin = 1, knKey = 0, knColor = 0xFFC084FC, knColor2 = 0xFF22D3EE;
+    public float knGloss = 0.6f, knVolume = 0.7f, knSpin = 0.5f, knX = 0.5f, knY = 0.5f, knZ = 0.5f, knRoll = 0f, knScale = 0.5f;
+    /** Skrzydła. */
+    public boolean wings = false, wgGlow = false;
+    public int wgModel = 0, wgColor = 0xFF7C3AED, wgColor2 = 0xFF22D3EE;
+    public float wgSize = 0.5f, wgFlap = 0.4f;
+    public boolean wavey = false, capes = false, inspect = false, wcWind = false;
+    public int wcMovement = 1, wcStyle = 0;
+    public float wcGravity = 0.45f, wcHeight = 0.4f, wcStrafe = 0.4f;
+    public java.util.List<String> disabledAddons = new java.util.ArrayList<>();
+
+    /** Pozycje elementów HUD: id → {x 0..1, y 0..1, skala}. */
+    public java.util.Map<String, float[]> hudPos = new java.util.HashMap<>();
+
+    /** Skróty klawiszowe modułów (id modułu → kod klawisza GLFW). */
+    public java.util.Map<String, Integer> binds = new java.util.HashMap<>();
+
+    // ── Wydajność ──
+    /** Fake chunki (Distant Horizons) i ich zasięg w chunkach. */
+    public boolean farChunks = true;
+    public int farDistance = 64;
+    /** Prawdziwe chunki (render distance Minecrafta). */
+    public int realDistance = 10;
+    public boolean unlimitedFps = true;
+    /** Ustawienia wydajności zostały już raz nałożone na options.txt. */
+    public boolean perfApplied = false;
+
+    public static final class Server {
+        public String name;
+        public String ip;
+
+        public Server(String name, String ip) {
+            this.name = name;
+            this.ip = ip;
+        }
+    }
+
+    public static MenuConfig get() {
+        if (instance == null) {
+            try {
+                Path src = Files.exists(FILE) ? FILE : LOCAL;
+                instance = GSON.fromJson(Files.readString(src).replace("\uFEFF", ""), MenuConfig.class);
+            } catch (Exception ignored) {
+            }
+            if (instance == null) instance = new MenuConfig();
+            if (instance.servers == null) instance.servers = new ArrayList<>();
+            if (instance.theme == null) instance.theme = "mono";
+            if (instance.favorites == null) instance.favorites = new java.util.LinkedHashSet<>();
+            if (instance.binds == null) instance.binds = new java.util.HashMap<>();
+            if (instance.blurScreens == null) instance.blurScreens = new java.util.HashMap<>();
+            if (instance.disabledAddons == null) instance.disabledAddons = new java.util.ArrayList<>();
+            if (instance.skyId == null) instance.skyId = "aurora";
+            if (instance.skyDayId == null) instance.skyDayId = "clear";
+            if (instance.hudPos == null) instance.hudPos = new java.util.HashMap<>();
+        }
+        return instance;
+    }
+
+    public static void save() {
+        try {
+            String json = GSON.toJson(get());
+            for (Path f : FILE.equals(LOCAL) ? java.util.List.of(LOCAL) : java.util.List.of(FILE, LOCAL)) {
+                // zapis atomowy: najpierw plik tymczasowy, potem podmiana – przerwany zapis niczego nie psuje
+                Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+                Files.writeString(tmp, json);
+                Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+}

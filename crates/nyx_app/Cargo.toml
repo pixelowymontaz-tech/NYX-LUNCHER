@@ -1,0 +1,22 @@
+﻿[package]
+name = "nyx_app"
+description = "NyxClient - minimalistyczny launcher Minecraft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "NyxClient"
+path = "src/main.rs"
+
+[dependencies]
+nyx_auth.workspace = true
+nyx_core.workspace = true
+anyhow.workspace = true
+reqwest.workspace = true
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+open = "5"
+egui_extras = { version = "0.31", features = ["all_loaders"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+rfd = "0.15"
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "nyx",
+  "version": "${version}",
+  "name": "Nyx Client",
+  "description": "Nyx Client",
+  "license": "GPL-3.0-only",
+  "icon": "assets/nyx/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.nyx.client.NyxClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*",
+    "minecraft": "1.21.11"
+  },
+  "mixins": [
+    "nyx.mixins.json"
+  ]
+}

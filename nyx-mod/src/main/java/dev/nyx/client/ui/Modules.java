@@ -1,0 +1,120 @@
+package dev.nyx.client.ui;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** Moduły Visuals: każdy da się włączyć/wyłączyć w panelu albo skrótem klawiszowym. */
+public final class Modules {
+    /** Moduł: id, ikona, kategoria (world/player), stan i przełącznik. */
+    public record Module(String id, String icon, String category, BooleanSupplier on, Consumer<Boolean> set) {
+        public boolean enabled() {
+            return on.getAsBoolean();
+        }
+
+        public Component name() {
+            return Component.translatable("nyx.module." + id);
+        }
+    }
+
+    private static MenuConfig c() {
+        return MenuConfig.get();
+    }
+
+    public static final List<Module> ALL = List.of(
+            new Module("lyrics", "icon_note", "world", () -> c().lyrics, v -> c().lyrics = v),
+            new Module("shaders", "icon_sun", "world", Shaders::enabled, Shaders::setEnabled),
+            new Module("sky", "icon_moon", "world", () -> c().sky, v -> c().sky = v),
+            new Module("blur", "icon_blur", "world", () -> c().motionBlur, v -> c().motionBlur = v),
+            new Module("time", "icon_clock", "world", () -> c().timeChanger, v -> c().timeChanger = v),
+            new Module("outline", "icon_cube", "world", () -> c().outline, v -> c().outline = v),
+            new Module("aura", "icon_aura", "player", () -> c().aura, v -> c().aura = v),
+            new Module("gloss", "icon_shield", "player", () -> c().glossyArmor, v -> c().glossyArmor = v),
+            new Module("knives", "icon_knife", "cosmetics", () -> c().knives, v -> c().knives = v),
+            new Module("wings", "icon_wings", "cosmetics", () -> c().wings, v -> c().wings = v),
+            new Module("wavey", "icon_cape", "cosmetics", () -> c().wavey, v -> {
+                c().wavey = v;
+                if (v) Addons.enable(Addons.WAVEY);
+                Addons.applyWavey();
+            }),
+            new Module("capes", "icon_cape_star", "cosmetics", () -> c().capes, v -> {
+                c().capes = v;
+                if (v) Addons.enable(Addons.CAPES);
+                else Addons.disable(Addons.CAPES);
+            }),
+            new Module("inspect", "icon_sword_spin", "cosmetics", () -> c().inspect, v -> {
+                c().inspect = v;
+                if (v) Addons.enable(Addons.INSPECT);
+                else Addons.disable(Addons.INSPECT);
+            }),
+            new Module("killfx", "icon_skull", "world", () -> c().killFx, v -> c().killFx = v),
+            new Module("trail", "icon_trail", "player", () -> c().trail, v -> c().trail = v),
+            new Module("hitboxes", "icon_hitbox", "player", () -> c().hitboxes, v -> c().hitboxes = v),
+            new Module("hitcolor", "icon_hit", "player", () -> c().hitColor, v -> c().hitColor = v),
+            new Module("hitparticles", "icon_sparkle", "world", () -> c().hitParticles, v -> c().hitParticles = v),
+            new Module("lowfire", "icon_fire", "player", () -> c().lowFire, v -> c().lowFire = v),
+            new Module("nametags", "icon_tag", "player", () -> c().nametags, v -> c().nametags = v),
+            new Module("healthtags", "icon_heart", "player", () -> c().healthTags, v -> c().healthTags = v),
+            new Module("hand", "icon_sword", "player", () -> c().vm, v -> c().vm = v),
+            new Module("hearts", "icon_heart_edit", "ui", () -> c().customHearts, v -> c().customHearts = v),
+            new Module("crosshair", "icon_crosshair", "ui", () -> c().crosshair, v -> c().crosshair = v),
+            new Module("guiblur", "icon_sparkle", "ui", () -> c().guiBlur, BlurPlus::setEnabled),
+            new Module("loading", "icon_refresh", "ui", () -> c().loading, v -> c().loading = v));
+
+    private static final Map<Integer, Boolean> down = new HashMap<>();
+
+    private Modules() {
+    }
+
+    public static Module get(String id) {
+        return ALL.stream().filter(m -> m.id().equals(id)).findFirst().orElse(null);
+    }
+
+    public static void toggle(Module m) {
+        boolean v = !m.enabled();
+        m.set().accept(v);
+        MenuConfig.save();
+        NyxHud.notify(m.name(), Component.translatable(v ? "nyx.module.on" : "nyx.module.off"), false);
+    }
+
+    public static int bind(Module m) {
+        return c().binds.getOrDefault(m.id(), -1);
+    }
+
+    public static void setBind(Module m, int key) {
+        if (key < 0) c().binds.remove(m.id());
+        else c().binds.put(m.id(), key);
+        MenuConfig.save();
+    }
+
+    public static String keyName(int key) {
+        if (key < 0) return "";
+        return InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /** Co tick: skróty działają tylko w grze (bez otwartego ekranu i czatu). */
+    public static void tick(Minecraft mc) {
+        BlurPlus.tick();
+        Visuals.updateOverlay();
+        KillFx.tick();
+        Addons.tick();
+        Knives.tick();
+        AutoOpt.tick(mc);
+        if (mc.getWindow() == null) return;
+        for (Module m : ALL) {
+            int key = bind(m);
+            if (key < 0) continue;
+            boolean now = GLFW.glfwGetKey(mc.getWindow().handle(), key) == GLFW.GLFW_PRESS;
+            boolean was = down.getOrDefault(key, false);
+            if (now && !was && mc.screen == null && mc.player != null) toggle(m);
+            down.put(key, now);
+        }
+    }
+}

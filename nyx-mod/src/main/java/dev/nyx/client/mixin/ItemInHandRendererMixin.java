@@ -1,0 +1,57 @@
+package dev.nyx.client.mixin;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.nyx.client.ui.MenuConfig;
+import dev.nyx.client.ui.ViewModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Item w ręce (Visuals): rozmiar, pozycja, styl machania i animacja wyjmowania. */
+@Mixin(ItemInHandRenderer.class)
+public abstract class ItemInHandRendererMixin {
+    @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V"))
+    private void nyx$viewModel(AbstractClientPlayer player, float partial, float pitch, InteractionHand hand, float swing, ItemStack stack,
+                               float equip, PoseStack ps, SubmitNodeCollector q, int light, CallbackInfo ci) {
+        ViewModel.apply(ps, hand, stack);
+        dev.nyx.client.ui.Visuals.shield(ps, stack);
+    }
+
+    /** Noże Nyx: zamiast miecza w pierwszej osobie. */
+    @Inject(method = "renderItem", at = @At("HEAD"), cancellable = true)
+    private void nyx$knife(net.minecraft.world.entity.LivingEntity entity, ItemStack stack, net.minecraft.world.item.ItemDisplayContext ctx, PoseStack ps,
+                           SubmitNodeCollector q, int light, CallbackInfo ci) {
+        if (dev.nyx.client.ui.Knives.render(stack, ctx, ps, q, light)) ci.cancel();
+    }
+
+    @WrapOperation(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;swingArm(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V"))
+    private void nyx$swing(ItemInHandRenderer self, float p, PoseStack ps, int side, HumanoidArm arm, Operation<Void> op,
+                           @Local(argsOnly = true) ItemStack stack) {
+        if (ViewModel.customSwing(stack)) {
+            ViewModel.swing(p, ps, side);
+        } else {
+            op.call(self, p, ps, side, arm);
+        }
+    }
+
+    @ModifyArg(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;applyItemArmTransform(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/HumanoidArm;F)V"),
+            index = 2)
+    private float nyx$noEquip(float equip) {
+        MenuConfig c = MenuConfig.get();
+        return c.vm && c.vmNoEquip ? 0 : equip;
+    }
+}

@@ -1,0 +1,50 @@
+# Nyx – odczyt aktualnie granej muzyki (Spotify i inne) przez Windows Media Session.
+# Co ~0,5 s wypisuje jedną linię JSON. Polecenia (play/next/prev) czyta z pliku $args[0].
+param([string]$CmdFile)
+$ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, $type) {
+    $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op))
+    $t.Wait(3000) | Out-Null
+    $t.Result
+}
+[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime] | Out-Null
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+while ($true) {
+    $s = $null
+    foreach ($x in $mgr.GetSessions()) { if ($x.SourceAppUserModelId -like '*Spotify*') { $s = $x } }
+    if (-not $s) { $s = $mgr.GetCurrentSession() }
+    if ($s -and (Test-Path $CmdFile)) {
+        $c = (Get-Content $CmdFile -Raw).Trim()
+        Remove-Item $CmdFile -Force
+        switch ($c) {
+            'toggle' { Await ($s.TryTogglePlayPauseAsync()) ([bool]) | Out-Null }
+            'next' { Await ($s.TrySkipNextAsync()) ([bool]) | Out-Null }
+            'prev' { Await ($s.TrySkipPreviousAsync()) ([bool]) | Out-Null }
+        }
+    }
+    if (-not $s) {
+        [Console]::Out.WriteLine('{"active":false}')
+    } else {
+        $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+        $pb = $s.GetPlaybackInfo()
+        $tl = $s.GetTimelineProperties()
+        $pos = $tl.Position.TotalSeconds
+        if ($pb.PlaybackStatus -eq 4) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
+        $o = [ordered]@{
+            active  = $true
+            app     = $s.SourceAppUserModelId
+            title   = $p.Title
+            artist  = $p.Artist
+            playing = ($pb.PlaybackStatus -eq 4)
+            pos     = [Math]::Round([Math]::Max(0, $pos), 1)
+            dur     = [Math]::Round($tl.EndTime.TotalSeconds, 1)
+        }
+        [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress))
+    }
+    [Console]::Out.Flush()
+    Start-Sleep -Milliseconds 500
+}

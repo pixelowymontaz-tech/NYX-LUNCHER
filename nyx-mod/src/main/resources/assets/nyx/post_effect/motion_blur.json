@@ -1,0 +1,143 @@
+{
+ "targets": {
+  "nyx:swap": {}
+ },
+ "passes": [
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "nyx:post/motion_blur",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "minecraft:main",
+     "bilinear": true
+    },
+    {
+     "sampler_name": "Depth",
+     "target": "minecraft:main",
+     "use_depth_buffer": true
+    }
+   ],
+   "output": "nyx:swap",
+   "uniforms": {
+    "MotionConfig": [
+     {
+      "name": "c0",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c1",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c2",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c3",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c4",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c5",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c6",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c7",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     },
+     {
+      "name": "c8",
+      "type": "vec4",
+      "value": [
+       0,
+       0,
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "vertex_shader": "minecraft:core/screenquad",
+   "fragment_shader": "minecraft:post/blit",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "nyx:swap"
+    }
+   ],
+   "output": "minecraft:main",
+   "uniforms": {
+    "BlitConfig": [
+     {
+      "name": "ColorModulate",
+      "type": "vec4",
+      "value": [
+       1,
+       1,
+       1,
+       1
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
