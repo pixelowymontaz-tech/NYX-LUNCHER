@@ -296,4 +296,6 @@
     ("Po zalogowaniu zobaczysz pustą stronę. Skopiuj cały jej adres z paska przeglądarki i wklej tutaj.", "After signing in you'll see a blank page. Copy its whole address from the browser bar and paste it here."),
     ("Zaloguj", "Sign in"),
     ("Otwórz ponownie", "Open again"),
+    ("Zaloguj się w okienku Microsoft…", "Sign in in the Microsoft window…"),
+    ("Launcher sam odbierze logowanie – nic nie trzeba kopiować.", "The launcher picks up the sign-in itself – nothing to copy."),
 ]

@@ -494,30 +494,15 @@ impl NyxApp {
                     });
                 }
                 LoginState::Browser => {
-                    ui.label(RichText::new(t("Zaloguj się w otwartej przeglądarce.")).font(theme::semibold(14.0)).color(theme::strong()));
-                    ui.label(
-                        RichText::new(t("Po zalogowaniu zobaczysz pustą stronę. Skopiuj cały jej adres z paska przeglądarki i wklej tutaj."))
-                            .size(12.5)
-                            .color(theme::muted()),
-                    );
-                    ui.add_space(6.0);
-                    let mut paste = std::mem::take(&mut self.login_paste);
-                    let r = theme::text_field(ui, &mut paste, "https://login.live.com/oauth20_desktop.srf?code=…", ui.available_width().min(460.0));
-                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    self.login_paste = paste;
-                    ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        let ready = self.login_paste.contains("code=") || self.login_paste.contains("error=");
-                        if ui.add_enabled_ui(ready, |ui| theme::primary(ui, t("Zaloguj"), vec2(120.0, 36.0))).inner.clicked() || (enter && ready) {
-                            self.finish_browser_login();
-                        }
-                        if theme::secondary(ui, t("Otwórz ponownie")).clicked() {
-                            self.start_browser_login();
-                        }
-                        if theme::secondary(ui, t("Anuluj")).clicked() {
-                            self.cancel_login();
-                        }
+                        ui.add(egui::Spinner::new().color(theme::accent()));
+                        ui.label(RichText::new(t("Zaloguj się w okienku Microsoft…")).font(theme::semibold(14.0)).color(theme::strong()));
                     });
+                    ui.label(RichText::new(t("Launcher sam odbierze logowanie – nic nie trzeba kopiować.")).size(12.5).color(theme::muted()));
+                    ui.add_space(6.0);
+                    if theme::secondary(ui, t("Anuluj")).clicked() {
+                        self.cancel_login();
+                    }
                 }
             }
             ui.add_space(10.0);

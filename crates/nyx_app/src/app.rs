@@ -206,7 +206,8 @@ pub struct NyxApp {
     pub opt_sources: Option<Vec<nyx_core::options_import::Source>>,
     pub opt_pick: usize,
     pub opt_what: [bool; 3],
-    pub login_paste: String,
+        /// Proces okienka logowania Microsoft (`--msa-login`).
+    pub login_child: Arc<Mutex<Option<std::process::Child>>>,
 }
 
 impl NyxApp {
@@ -282,7 +283,7 @@ impl NyxApp {
             opt_sources: None,
             opt_pick: 0,
             opt_what: [true, true, false],
-            login_paste: String::new(),
+            login_child: Arc::new(Mutex::new(None)),
         };
         let mut app = app;
         // Tylko do testów: NYX_VIEW=onboarding:3 | home | versions | instance | browse | wardrobe | settings:N | console
@@ -921,37 +922,64 @@ impl NyxApp {
         });
     }
 
+    /// Logowanie w okienku Microsoft (WebView2) – kod przechwytujemy sami, bez kopiowania.
     pub fn start_browser_login(&mut self) {
+        use std::io::BufRead;
         self.login_cancel.store(true, Ordering::Relaxed); // zatrzymaj ewentualne logowanie kodem
-        self.login_paste.clear();
-        let _ = open::that(msa::browser_login_url());
+        if let Some(mut c) = self.login_child.lock().unwrap().take() {
+            let _ = c.kill();
+        }
+        let exe = match std::env::current_exe() {
+            Ok(e) => e,
+            Err(e) => return self.shared().login = Some(LoginState::Error(format!("{e}"))),
+        };
+        let child = std::process::Command::new(exe).arg("--msa-login").stdout(std::process::Stdio::piped()).spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => return self.shared().login = Some(LoginState::Error(format!("Nie udało się otworzyć okna logowania: {e}"))),
+        };
+        let stdout = child.stdout.take();
+        *self.login_child.lock().unwrap() = Some(child);
         self.shared().login = Some(LoginState::Browser);
-    }
-
-    pub fn finish_browser_login(&mut self) {
-        let pasted = std::mem::take(&mut self.login_paste);
-        self.shared().login = Some(LoginState::Working("Microsoft".into()));
-        let (client, shared, ctx) = (self.client.clone(), self.shared.clone(), self.ctx.clone());
+        let (client, shared, ctx, holder) = (self.client.clone(), self.shared.clone(), self.ctx.clone(), self.login_child.clone());
         std::thread::spawn(move || {
-            let set = |state: LoginState| {
-                shared.lock().unwrap().login = Some(state);
+            let set = |state: Option<LoginState>| {
+                shared.lock().unwrap().login = state;
                 ctx.request_repaint();
             };
-            match msa::finish_browser_login(&client, &pasted, |stage| set(LoginState::Working(stage.into()))) {
-                Ok(account) => {
-                    let mut s = shared.lock().unwrap();
-                    s.notify(format!("Zalogowano jako {}", account.name), false);
-                    s.new_account = Some(account);
-                    s.login = None;
-                    ctx.request_repaint();
+            let mut line = String::new();
+            if let Some(out) = stdout {
+                let _ = std::io::BufReader::new(out).read_line(&mut line);
+            }
+            if let Some(mut c) = holder.lock().unwrap().take() {
+                let _ = c.wait();
+            }
+            let line = line.trim();
+            if let Some(code) = line.strip_prefix("CODE:") {
+                set(Some(LoginState::Working("Microsoft".into())));
+                match msa::finish_browser_login(&client, &format!("code={code}"), |stage| set(Some(LoginState::Working(stage.into())))) {
+                    Ok(account) => {
+                        let mut s = shared.lock().unwrap();
+                        s.notify(format!("Zalogowano jako {}", account.name), false);
+                        s.new_account = Some(account);
+                        s.login = None;
+                        ctx.request_repaint();
+                    }
+                    Err(e) => set(Some(LoginState::Error(format!("{e:#}")))),
                 }
-                Err(e) => set(LoginState::Error(format!("{e:#}"))),
+            } else if let Some(err) = line.strip_prefix("ERROR:") {
+                set(Some(LoginState::Error(format!("Logowanie Microsoft: {err}"))));
+            } else if matches!(shared.lock().unwrap().login, Some(LoginState::Browser)) {
+                set(None); // okno zamknięte bez logowania
             }
         });
     }
 
     pub fn cancel_login(&self) {
         self.login_cancel.store(true, Ordering::Relaxed);
+        if let Some(mut c) = self.login_child.lock().unwrap().take() {
+            let _ = c.kill();
+        }
         self.shared().login = None;
     }
 

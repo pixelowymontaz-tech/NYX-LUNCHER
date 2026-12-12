@@ -3,6 +3,8 @@
 mod app;
 mod i18n;
 mod installer;
+#[cfg(windows)]
+mod login_window;
 mod modicons;
 mod skin;
 mod theme;
@@ -17,6 +19,11 @@ fn icon() -> Option<egui::IconData> {
 }
 
 fn main() -> eframe::Result<()> {
+    #[cfg(windows)]
+    if std::env::args().any(|a| a == "--msa-login") {
+        login_window::run();
+        return Ok(());
+    }
     let mut viewport = egui::ViewportBuilder::default().with_title("Nyx Launcher");
     if let Some(i) = icon() {
         viewport = viewport.with_icon(std::sync::Arc::new(i));
