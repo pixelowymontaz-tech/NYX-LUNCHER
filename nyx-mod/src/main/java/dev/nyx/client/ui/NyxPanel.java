@@ -1429,6 +1429,7 @@ public class NyxPanel extends Screen {
         y += 18;
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "autoOpt", c.autoOpt, v -> c.autoOpt = v);
         y = button(g, x0, y + 2, a, mx, my, top, bottom, "nyx.panel.auto.apply", () -> AutoOpt.apply(Minecraft.getInstance())) + 4;
+        y = button(g, x0, y + 2, a, mx, my, top, bottom, "nyx.panel.auto.max", () -> AutoOpt.maxFps(Minecraft.getInstance())) + 4;
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "adaptive", c.adaptive, v -> c.adaptive = v);
         if (c.adaptive) y = choice(g, x0, y, x1, a, mx, my, top, bottom, "fpsTarget", new String[]{"fpsTarget.60", "fpsTarget.90", "fpsTarget.144",
                 "fpsTarget.240"}, c.fpsTarget, v -> c.fpsTarget = v);

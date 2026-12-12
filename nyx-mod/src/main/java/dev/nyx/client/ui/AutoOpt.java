@@ -85,6 +85,53 @@ public final class AutoOpt {
         System.out.println("[Nyx] Auto-optymalizacja: poziom " + t + " (" + summary() + ")");
     }
 
+    /**
+     * Tryb „Maks FPS”: wszystko pod liczbę klatek – szybka grafika, mniejszy zasięg, bez chmur, cieni i ciężkich
+     * efektów Nyx. HUD, menu i kosmetyki zostają (są tanie).
+     */
+    public static void maxFps(Minecraft mc) {
+        if (mc.options == null) return;
+        MenuConfig c = MenuConfig.get();
+        Options o = mc.options;
+        o.applyGraphicsPreset(GraphicsPreset.FAST);
+        c.realDistance = 8;
+        o.entityDistanceScaling().set(0.5);
+        o.biomeBlendRadius().set(0);
+        o.mipmapLevels().set(0);
+        o.cloudStatus().set(CloudStatus.OFF);
+        o.particles().set(ParticleStatus.MINIMAL);
+        o.entityShadows().set(false);
+        o.ambientOcclusion().set(false);
+        o.improvedTransparency().set(false);
+        o.weatherRadius().set(3);
+        o.inactivityFpsLimit().set(InactivityFpsLimit.AFK);
+        try {
+            o.menuBackgroundBlurriness().set(0);
+        } catch (Throwable ignored) {
+        }
+        // ciężkie efekty Nyx (pełnoekranowe przejścia, cząsteczki, dodatkowe rysowanie świata)
+        c.motionBlur = false;
+        c.guiBlur = false;
+        c.petals = false;
+        c.glitch = false;
+        c.sky = false;
+        c.aura = false;
+        c.trail = false;
+        c.hitParticles = false;
+        c.killFx = false;
+        c.glossyArmor = false;
+        c.outline = false;
+        c.wgGlow = false;
+        c.farChunks = false;
+        c.adaptive = false;
+        c.unlimitedFps = true;
+        c.autoOptDone = true;
+        Perf.applyOptions(mc);
+        if (Perf.dhInstalled()) Perf.applyDh();
+        MenuConfig.save();
+        System.out.println("[Nyx] Tryb Maks FPS (" + summary() + ")");
+    }
+
     public static void tick(Minecraft mc) {
         MenuConfig c = MenuConfig.get();
         if (c.autoOpt && !c.autoOptDone && mc.options != null && mc.getOverlay() == null && mc.level != null) apply(mc);

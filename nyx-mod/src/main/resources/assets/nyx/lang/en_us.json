@@ -665,6 +665,7 @@
   "nyx.panel.auto.tier.2": "High-end PC",
   "nyx.panel.autoOpt": "Tune settings",
   "nyx.panel.autoOpt.desc": "On first start, set graphics to suit your PC",
+  "nyx.panel.auto.max": "Max FPS mode (everything for frames)",
   "nyx.panel.auto.apply": "Tune now",
   "nyx.panel.adaptive": "Adaptive performance",
   "nyx.panel.adaptive.desc": "Lowers/raises render distance to hold your FPS",

@@ -665,6 +665,7 @@
   "nyx.panel.auto.tier.2": "Mocny komputer",
   "nyx.panel.autoOpt": "Dobierz ustawienia",
   "nyx.panel.autoOpt.desc": "Przy pierwszym starcie ustaw grafikę pod twój komputer",
+  "nyx.panel.auto.max": "Tryb Maks FPS (wszystko pod klatki)",
   "nyx.panel.auto.apply": "Dobierz teraz",
   "nyx.panel.adaptive": "Adaptacyjna wydajność",
   "nyx.panel.adaptive.desc": "Sam zmniejsza/zwiększa zasięg, by trzymać FPS",

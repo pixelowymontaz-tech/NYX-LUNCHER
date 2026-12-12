@@ -27,6 +27,9 @@ pub const PERFORMANCE: &[&str] = &[
     "moreculling",
 ];
 
+/// Wersja pakietu Wydajność – podbij, gdy dochodzą nowe mody, żeby trafiły też do starszych instancji.
+const PERF_REV: &str = "2";
+
 /// Fake chunki: Distant Horizons (daleki teren jako lekkie LOD-y) – zawsze przy optymalizacji.
 pub const FAR_CHUNKS: &str = "uCdwusMi";
 /// Blur+ – rozmyte tło GUI (ekwipunek, skrzynki); domyślnie zamiast rozmycia z Nyx.
@@ -107,6 +110,20 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
         if !failed.is_empty() {
             sink(Event::Log(format!("[Nyx] Brak wersji dla {}: {}", inst.mc_version, failed.join(", "))));
         }
+    }
+
+    // nowe mody wydajnościowe dochodzą też do starszych instancji – raz na wersję pakietu
+    let perf_marker = inst.dir.join(".nyx-perf");
+    if settings.optimize && !first_run && fs::read_to_string(&perf_marker).map(|v| v.trim() != PERF_REV).unwrap_or(true) {
+        let idx = modrinth::installed_index(inst);
+        let missing: Vec<String> = crate::bundles::performance().into_iter().filter(|p| !idx.contains_key(p)).collect();
+        if !missing.is_empty() {
+            stage(sink, "Optymalizacja: nowe mody wydajnościowe");
+            let _ = modrinth::install_all(client, inst, &missing, sink);
+        }
+    }
+    if settings.optimize {
+        let _ = fs::write(&perf_marker, PERF_REV);
     }
 
     // Sodium i jego dodatki muszą iść w parze (Sodium Extra wymaga dokładnej wersji Sodium) – trzymaj je na najnowszych

@@ -18,6 +18,7 @@ pub const BUNDLES: &[Bundle] = &[
         ("5eVpQJSP", "FastServerPings"),
         ("7MoE34WK", "Gnetum"),
         ("5ZwdcRci", "ImmediatelyFast"),
+        ("g96Z4WVZ", "BadOptimizations"),
         ("p8RJPJIC", "Ixeris"),
         ("CrZpD5qF", "OptiPainting"),
         ("Ps1zyz6x", "ScalableLux"),
