@@ -564,7 +564,68 @@ impl NyxApp {
         }
     }
 
+    /// Przenieś ustawienia MC (klawisze, grafika, serwery…) z Lunara, oficjalnego launchera itd.
+    fn instance_import_options(&mut self, ui: &mut egui::Ui, inst: &Instance) {
+        theme::section(ui, t("Ustawienia z innego launchera"));
+        let sources = self.opt_sources.get_or_insert_with(nyx_core::options_import::sources).clone();
+        if sources.is_empty() {
+            ui.label(RichText::new(t("Nie znaleziono ustawień Lunara, Modrintha, CurseForge ani oficjalnego launchera.")).color(theme::muted()));
+            return;
+        }
+        let pick = self.opt_pick.min(sources.len() - 1);
+        let mut new_pick = pick;
+        theme::setting_row(ui, t("Skąd"), t("Klawisze, grafika, dźwięk, czułość myszy i inne opcje Minecrafta."), |ui| {
+            if theme::secondary(ui, "⟳").on_hover_text(t("Szukaj ponownie")).clicked() {
+                self.opt_sources = None;
+            }
+            egui::ComboBox::from_id_salt("opt_src").selected_text(sources[pick].label.clone()).width(260.0).height(320.0).show_ui(ui, |ui| {
+                for (i, s) in sources.iter().enumerate() {
+                    ui.selectable_value(&mut new_pick, i, &s.label);
+                }
+            });
+        });
+        self.opt_pick = new_pick;
+        let src = &sources[new_pick];
+        let mut what = self.opt_what;
+        theme::setting_row(ui, t("Ustawienia gry"), t("options.txt – klawisze, grafika, dźwięk, język"), |ui| {
+            theme::toggle(ui, &mut what[0]);
+        });
+        if src.has_servers {
+            theme::setting_row(ui, t("Lista serwerów"), t("Zastąpi listę serwerów w tej instancji"), |ui| {
+                theme::toggle(ui, &mut what[1]);
+            });
+        }
+        if src.packs > 0 {
+            theme::setting_row(ui, t("Paczki zasobów"), &format!("{} {}", src.packs, t("plików do skopiowania")), |ui| {
+                theme::toggle(ui, &mut what[2]);
+            });
+        }
+        self.opt_what = what;
+        let running = {
+            let s = self.shared();
+            s.child.is_some() || s.second.is_some()
+        };
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            let can = !running && (what[0] || (what[1] && src.has_servers) || (what[2] && src.packs > 0));
+            if ui.add_enabled_ui(can, |ui| theme::primary(ui, t("Importuj"), vec2(120.0, 34.0))).inner.clicked() {
+                let w = nyx_core::options_import::What { options: what[0], servers: what[1] && src.has_servers, packs: what[2] && src.packs > 0 };
+                match nyx_core::options_import::import(src, &inst.dir, w) {
+                    Ok(sum) => self.notify(format!("Zaimportowano z {}: {sum}", src.label), false),
+                    Err(e) => self.notify(format!("Import ustawień: {e:#}"), true),
+                }
+            }
+            if running {
+                ui.label(RichText::new(t("Zamknij grę przed importem – Minecraft nadpisuje ustawienia przy wyjściu.")).size(12.0).color(theme::dim()));
+            } else {
+                ui.label(RichText::new(t("Poprzednie pliki zostaną zapisane jako kopia .nyx-bak.")).size(12.0).color(theme::dim()));
+            }
+        });
+        ui.add_space(10.0);
+    }
+
     fn instance_manage(&mut self, ui: &mut egui::Ui, inst: &Instance) {
+        self.instance_import_options(ui, inst);
         theme::section(ui, t("Ogólne"));
         let mut rename = std::mem::take(&mut self.rename);
         theme::setting_row(ui, t("Nazwa"), t("Wyświetlana w launcherze."), |ui| {

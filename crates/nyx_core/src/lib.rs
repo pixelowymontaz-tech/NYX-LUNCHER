@@ -11,6 +11,7 @@ pub mod manifest;
 pub mod modrinth;
 pub mod net;
 pub mod nyxmod;
+pub mod options_import;
 pub mod packs;
 pub mod paths;
 pub mod settings;

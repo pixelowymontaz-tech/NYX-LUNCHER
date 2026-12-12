@@ -198,6 +198,12 @@ pub struct NyxApp {
     pub catalog_requested: bool,
     pub started: Instant,
     pub splash_done: bool,
+    /// Ekran instalatora / deinstalatora (Windows).
+    pub setup: Option<crate::installer::Setup>,
+    /// Import ustawień MC z innych launcherów.
+    pub opt_sources: Option<Vec<nyx_core::options_import::Source>>,
+    pub opt_pick: usize,
+    pub opt_what: [bool; 3],
 }
 
 impl NyxApp {
@@ -269,6 +275,10 @@ impl NyxApp {
             catalog_requested: false,
             started: Instant::now(),
             splash_done: false,
+            setup: crate::installer::startup(),
+            opt_sources: None,
+            opt_pick: 0,
+            opt_what: [true, true, false],
         };
         let mut app = app;
         // Tylko do testów: NYX_VIEW=onboarding:3 | home | versions | instance | browse | wardrobe | settings:N | console
@@ -1208,6 +1218,9 @@ impl NyxApp {
 impl eframe::App for NyxApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.sync_from_background(ctx);
+        if crate::installer::ui(self, ctx) {
+            return;
+        }
         if self.splash(ctx) {
             return;
         }

@@ -2,6 +2,7 @@
 
 mod app;
 mod i18n;
+mod installer;
 mod modicons;
 mod skin;
 mod theme;
