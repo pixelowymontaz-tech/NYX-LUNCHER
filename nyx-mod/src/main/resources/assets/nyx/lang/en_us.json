@@ -443,6 +443,8 @@
   "nyx.panel.htHeight": "Height",
   "nyx.panel.htAbsorb": "Golden hearts",
   "nyx.panel.htAbsorb.desc": "Show absorption",
+  "nyx.panel.htNumber": "Health number",
+  "nyx.panel.htNumber.desc": "Exact hearts above the bar",
   "nyx.panel.htMobs": "Mobs too",
   "nyx.panel.htMobs.desc": "Hearts above animals and monsters",
   "nyx.panel.htSelf": "Above you",

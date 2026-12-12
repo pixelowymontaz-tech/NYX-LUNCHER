@@ -443,6 +443,8 @@
   "nyx.panel.htHeight": "Wysokość",
   "nyx.panel.htAbsorb": "Złote serca",
   "nyx.panel.htAbsorb.desc": "Pokazuj absorpcję",
+  "nyx.panel.htNumber": "Liczba życia",
+  "nyx.panel.htNumber.desc": "Dokładne serca nad paskiem",
   "nyx.panel.htMobs": "Też moby",
   "nyx.panel.htMobs.desc": "Serca nad zwierzętami i potworami",
   "nyx.panel.htSelf": "Nad tobą",

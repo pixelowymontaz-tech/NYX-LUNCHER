@@ -127,7 +127,7 @@ public final class MenuConfig {
     public boolean nametags = false, ntSelf = true, ntShadow = true;
     public float ntBackground = 0.25f, ntScale = 0.5f;
     /** Serca nad głową. */
-    public boolean healthTags = false, htSelf = false, htMobs = false, htAbsorb = true;
+    public boolean healthTags = false, htSelf = false, htMobs = false, htAbsorb = true, htNumber = true;
     public float htScale = 0.5f, htHeight = 0.3f;
     /** Własne serca (edytor tekstur): 9×9 ARGB. */
     public boolean customHearts = false;

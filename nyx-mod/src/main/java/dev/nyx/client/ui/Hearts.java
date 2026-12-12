@@ -7,7 +7,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -186,6 +194,43 @@ public final class Hearts {
         WorldRenderEvents.AFTER_ENTITIES.register(Hearts::render);
     }
 
+    /** Nazwy celów z tabeli wyników, które serwery dają na życie graczy. */
+    private static final java.util.regex.Pattern HP_NAME = java.util.regex.Pattern.compile(
+            "(?iu)[\u2764\u2665\u2661]|\\bhp\\b|health|zdrow|zycie|życie|serc|hearts?");
+
+    /** Cel z wynikiem życia: pod nickiem (serca albo nazwa jak „❤”/„HP”) albo w tabie z sercami. */
+    private static Objective hpObjective(Scoreboard sb) {
+        Objective below = sb.getDisplayObjective(DisplaySlot.BELOW_NAME);
+        if (below != null && (below.getRenderType() == ObjectiveCriteria.RenderType.HEARTS
+                || HP_NAME.matcher(below.getDisplayName().getString()).find())) return below;
+        Objective list = sb.getDisplayObjective(DisplaySlot.LIST);
+        if (list != null && list.getRenderType() == ObjectiveCriteria.RenderType.HEARTS) return list;
+        return null;
+    }
+
+    /**
+     * Faktyczne życie. Dane encji bywają na serwerach fałszowane (stałe pełne albo 1 serce),
+     * a wynik z tabeli serwera jest prawdziwy – liczy się, gdy różni się od danych encji.
+     * Gdy oba się zgadzają, zostaje dokładniejsza wartość encji (z ułamkiem).
+     */
+    private static float health(Minecraft mc, LivingEntity le, Objective obj) {
+        float hp = le.getHealth();
+        if (!Float.isFinite(hp)) hp = 0;
+        if (obj != null && le instanceof Player p && le != mc.player) {
+            ReadOnlyScoreInfo info = mc.level.getScoreboard().getPlayerScoreInfo(p, obj);
+            if (info != null) {
+                int v = info.value();
+                if (v >= 0 && v <= 4096 && Math.abs(Math.ceil(hp) - v) > 1) return v;
+            }
+        }
+        return hp;
+    }
+
+    private static String fmt(float hearts) {
+        float r = Math.round(hearts * 2) / 2f;
+        return r == (int) r ? Integer.toString((int) r) : String.format(java.util.Locale.ROOT, "%.1f", r);
+    }
+
     private static void render(WorldRenderContext ctx) {
         MenuConfig c = MenuConfig.get();
         Minecraft mc = Minecraft.getInstance();
@@ -195,9 +240,11 @@ public final class Hearts {
         Vector3fc L = cam.leftVector(), U = cam.upVector(), F = cam.forwardVector();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float size = 0.11f * (0.6f + c.htScale * 1.2f), step = size * 0.9f, h = size / 2;
+        Objective obj = hpObjective(mc.level.getScoreboard());
         // dane do jednego wspólnego wywołania: x, y, z (względem kamery), rodzaj
         float[] buf = new float[64 * 4];
         int n = 0;
+        java.util.List<Object[]> labels = c.htNumber ? new java.util.ArrayList<>() : null;
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity le) || e instanceof ArmorStand) continue;
             boolean self = e == mc.player;
@@ -209,17 +256,29 @@ public final class Hearts {
             double d2 = ex * ex + ey * ey + ez * ez;
             // za daleko albo za kamerą – nie licz
             if (d2 > 48 * 48 || ex * F.x() + ey * F.y() + ez * F.z() < -1) continue;
-            int max = Math.max(1, (int) Math.ceil(le.getMaxHealth() / 2f));
-            float hp = Math.max(0, le.getHealth()), abs = c.htAbsorb ? le.getAbsorptionAmount() : 0;
-            int total = Math.min(20, max + (int) Math.ceil(abs / 2f)), perRow = Math.min(10, total), rows = (total + perRow - 1) / perRow;
+            float maxHp = Math.max(1, Float.isFinite(le.getMaxHealth()) ? le.getMaxHealth() : 20);
+            float hpRaw = Math.max(0, health(mc, le, obj));
+            maxHp = Math.max(maxHp, hpRaw);
+            float absRaw = c.htAbsorb ? Math.max(0, le.getAbsorptionAmount()) : 0;
+            if (!Float.isFinite(absRaw)) absRaw = 0;
+            // jak w pasku życia: zaokrąglenie w górę do pół serca, więc 0.4 HP to nadal pół serca
+            int hp = (int) Math.ceil(hpRaw), abs = (int) Math.ceil(absRaw), maxH = (int) Math.ceil(maxHp / 2f);
+            // dużo życia (bossy, podbite atrybuty): 10 serc w proporcji, dokładna liczba w napisie
+            if (maxH + (abs + 1) / 2 > 40) {
+                float k = 20f / maxHp;
+                hp = hpRaw > 0 ? Math.max(1, Math.round(hpRaw * k)) : 0;
+                abs = Math.min(20, Math.round(absRaw * k));
+                maxH = 10;
+            }
+            int total = maxH + (abs + 1) / 2, perRow = Math.min(10, total), rows = (total + perRow - 1) / perRow;
             if ((n + total) * 4 > buf.length) buf = Arrays.copyOf(buf, Math.max(buf.length * 2, (n + total) * 4));
             for (int i = 0; i < total; i++) {
                 int kind;
-                if (i < max) {
-                    float v = hp - i * 2;
-                    kind = v >= 2 ? 0 : v >= 1 ? 1 : 2;
+                if (i < maxH) {
+                    int v = hp - i * 2;
+                    kind = v >= 2 ? 0 : v == 1 ? 1 : 2;
                 } else {
-                    kind = abs - (i - max) * 2 >= 2 ? 3 : 4;
+                    kind = abs - (i - maxH) * 2 >= 2 ? 3 : 4;
                 }
                 int row = i / perRow, col = i % perRow, inRow = Math.min(perRow, total - row * perRow);
                 float sx = -(col - (inRow - 1) / 2f) * step, sy = (rows - 1 - row) * step;
@@ -228,6 +287,14 @@ public final class Hearts {
                 buf[n * 4 + 2] = (float) ez + L.z() * sx + U.z() * sy;
                 buf[n * 4 + 3] = kind;
                 n++;
+            }
+            if (labels != null) {
+                float frac = Math.min(1, hpRaw / maxHp);
+                int col = frac > 0.6f ? 0x55FF55 : frac > 0.3f ? 0xFFDD33 : 0xFF4444;
+                Component t = Component.literal(fmt(hpRaw / 2f) + " \u2764").withStyle(st -> st.withColor(col));
+                if (absRaw >= 0.5f) t = t.copy().append(Component.literal(" +" + fmt(absRaw / 2f)).withStyle(st -> st.withColor(0xFFCC33)));
+                float ty = rows * step + size * 0.35f;
+                labels.add(new Object[]{ex + U.x() * ty, ey + U.y() * ty, ez + U.z() * ty, t});
             }
         }
         if (n == 0) return;
@@ -244,6 +311,20 @@ public final class Hearts {
                 vert(vc, pose, px - lx + ux, py - ly + uy, pz - lz + uz, u1, 0);
             }
         });
+        if (labels == null || labels.isEmpty()) return;
+        // liczba życia nad sercami
+        PoseStack ps = ctx.matrices();
+        Font font = mc.font;
+        float s = size / 9f;
+        for (Object[] l : labels) {
+            FormattedCharSequence seq = ((Component) l[3]).getVisualOrderText();
+            ps.pushPose();
+            ps.translate((double) l[0], (double) l[1], (double) l[2]);
+            ps.mulPose(cam.rotation());
+            ps.scale(s, -s, s);
+            ctx.commandQueue().submitText(ps, -font.width(seq) / 2f, 0, seq, true, Font.DisplayMode.NORMAL, LightTexture.FULL_BRIGHT, 0xFFFFFFFF, 0, 0);
+            ps.popPose();
+        }
     }
 
     private static void vert(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float u, float v) {

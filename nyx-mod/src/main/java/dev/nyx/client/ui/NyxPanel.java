@@ -752,6 +752,7 @@ public class NyxPanel extends Screen {
                 float yy = slider(g, x0, y, x1, a, mx, my, top, bottom, "htScale", c.htScale, v -> c.htScale = v);
                 yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "htHeight", c.htHeight, v -> c.htHeight = v);
                 yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "htAbsorb", c.htAbsorb, v -> c.htAbsorb = v);
+                yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "htNumber", c.htNumber, v -> c.htNumber = v);
                 yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "htMobs", c.htMobs, v -> c.htMobs = v);
                 yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "htSelf", c.htSelf, v -> c.htSelf = v);
                 yield button(g, x0, yy + 4, a, mx, my, top, bottom, "nyx.heartEditor.open", () -> Minecraft.getInstance().setScreen(new HeartEditor(this)));
