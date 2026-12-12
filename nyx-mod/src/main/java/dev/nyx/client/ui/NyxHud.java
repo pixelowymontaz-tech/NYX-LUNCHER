@@ -1,5 +1,7 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
+import dev.nyx.client.compat.G2;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -131,7 +133,7 @@ public final class NyxHud {
         if (dim == Level.NETHER) return Component.translatable("nyx.dim.nether");
         if (dim == Level.END) return Component.translatable("nyx.dim.end");
         if (dim == Level.OVERWORLD) return Component.translatable("nyx.dim.overworld");
-        return Component.literal(dim.identifier().getPath());
+        return Component.literal(C.keyPath(dim));
     }
 
     private static String worldName(Minecraft mc) {
@@ -151,7 +153,7 @@ public final class NyxHud {
     public static void render(GuiGraphics g, DeltaTracker tracker) {
         Minecraft mc = Minecraft.getInstance();
         // tylko prawdziwy ekran F3 chowa HUD (same hitboxy F3+B już nie)
-        if (mc.options.hideGui || mc.player == null || mc.debugEntries.isOverlayVisible()) {
+        if (mc.options.hideGui || mc.player == null || C.debugScreen(mc)) {
             return;
         }
         MenuConfig cfg = MenuConfig.get();
@@ -204,9 +206,9 @@ public final class NyxHud {
         content = Draw.approach(content, expanded ? 1 : 0, 10, dt);
 
         float[] pl = place("island", w, h, sw, g.guiHeight());
-        g.pose().pushMatrix();
-        g.pose().translate(pl[0], pl[1]);
-        g.pose().scale(pl[2], pl[2]);
+        G2.push(g);
+        G2.translate(g, pl[0], pl[1]);
+        G2.scale(g, pl[2], pl[2]);
         float x0 = 0, y0 = 0, x1 = w, y1 = h;
         float op = Math.max(0.1f, Math.min(1, MenuConfig.get().islandOpacity));
         float ir = Math.min(h / 2, 14);
@@ -261,7 +263,7 @@ public final class NyxHud {
             Draw.string(g, Draw.text(subtitle, Draw.REGULAR), x, y0 + 19, 0.8f, -1, Draw.alpha(0xFFB9A8C4, content));
         }
         g.disableScissor();
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     private static Component clipText(String s, float max) {
@@ -298,9 +300,9 @@ public final class NyxHud {
         float[] pl = place("stats", bw, bh, g.guiWidth(), g.guiHeight());
         // po prawej stronie ekranu wiersze wyrównane do prawej
         boolean right = pos("stats")[0] > 0.66f;
-        g.pose().pushMatrix();
-        g.pose().translate(pl[0], pl[1]);
-        g.pose().scale(pl[2], pl[2]);
+        G2.push(g);
+        G2.translate(g, pl[0], pl[1]);
+        G2.scale(g, pl[2], pl[2]);
         float y = 0;
         for (int i = 0; i < rows.size(); i++) {
             String[] r = rows.get(i);
@@ -312,7 +314,7 @@ public final class NyxHud {
             Draw.string(g, v, x0 + 6 + kw + 5, y + 3.5f, 0.75f, -1, 0xFFFFFFFF);
             y += 16;
         }
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     /** Zbroja (i przedmioty w rękach) z wytrzymałością. */
@@ -346,9 +348,9 @@ public final class NyxHud {
         float cellW = 18 + (textW > 0 ? textW + 4 : 0), cellH = 18;
         float w = vertical ? cellW + 6 : items.size() * cellW + 6, h = vertical ? items.size() * cellH + 6 : cellH + 6;
         float[] pl = place("armor", w, h, g.guiWidth(), g.guiHeight());
-        g.pose().pushMatrix();
-        g.pose().translate(pl[0], pl[1]);
-        g.pose().scale(pl[2], pl[2]);
+        G2.push(g);
+        G2.translate(g, pl[0], pl[1]);
+        G2.scale(g, pl[2], pl[2]);
         Draw.rect(g, 0, 0, w, h, 7, 0x88050307);
         for (int i = 0; i < items.size(); i++) {
             var st = items.get(i);
@@ -361,7 +363,7 @@ public final class NyxHud {
                 Draw.string(g, Draw.text(labels[i], Draw.SEMIBOLD), tx, y + 5.5f, 0.7f, -1, durabilityColor(st));
             }
         }
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     private static String durability(net.minecraft.world.item.ItemStack st, int mode) {
@@ -382,9 +384,9 @@ public final class NyxHud {
         MenuConfig cfg = MenuConfig.get();
         float w = 9 * 18 + 6, h = 3 * 18 + 6;
         float[] pl = place("inventory", w, h, g.guiWidth(), g.guiHeight());
-        g.pose().pushMatrix();
-        g.pose().translate(pl[0], pl[1]);
-        g.pose().scale(pl[2], pl[2]);
+        G2.push(g);
+        G2.translate(g, pl[0], pl[1]);
+        G2.scale(g, pl[2], pl[2]);
         if (cfg.invBg) Draw.rect(g, 0, 0, w, h, 7, 0x88050307);
         var inv = mc.player.getInventory();
         for (int i = 0; i < 27; i++) {
@@ -395,6 +397,6 @@ public final class NyxHud {
             g.renderItem(st, x + 1, y + 1);
             g.renderItemDecorations(mc.font, st, x + 1, y + 1);
         }
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 }

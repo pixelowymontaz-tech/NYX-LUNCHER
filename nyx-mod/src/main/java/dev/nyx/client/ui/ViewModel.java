@@ -13,7 +13,11 @@ public final class ViewModel {
 
     /** Miecze, siekiery, kilofy, łopaty, motyki, trójzęby… */
     public static boolean tool(ItemStack s) {
+        //#if MC >= 12111
         return s != null && !s.isEmpty() && (s.has(DataComponents.TOOL) || s.has(DataComponents.WEAPON));
+        //#else
+        //$$ return s != null && !s.isEmpty() && (s.has(DataComponents.TOOL) || s.is(net.minecraft.tags.ItemTags.SWORDS));
+        //#endif
     }
 
     /** Czy machanie tego itemu ma iść po naszemu. */

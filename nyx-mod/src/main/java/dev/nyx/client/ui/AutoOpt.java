@@ -1,8 +1,8 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.CloudStatus;
-import net.minecraft.client.GraphicsPreset;
 import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -26,7 +26,7 @@ public final class AutoOpt {
     public static String gpu() {
         if (gpu == null) {
             try {
-                gpu = RenderSystem.getDevice().getRenderer();
+                gpu = C.gpu();
             } catch (Throwable t) {
                 gpu = "";
             }
@@ -66,7 +66,7 @@ public final class AutoOpt {
         MenuConfig c = MenuConfig.get();
         Options o = mc.options;
         int t = tier();
-        o.applyGraphicsPreset(t == 0 ? GraphicsPreset.FAST : GraphicsPreset.FANCY);
+        C.graphics(o, t != 0);
         c.realDistance = t == 0 ? 8 : t == 1 ? 12 : 16;
         o.entityDistanceScaling().set(t == 0 ? 0.75 : 1.0);
         o.biomeBlendRadius().set(t == 0 ? 0 : t == 1 ? 1 : 2);
@@ -75,8 +75,7 @@ public final class AutoOpt {
         o.particles().set(t == 0 ? ParticleStatus.DECREASED : ParticleStatus.ALL);
         o.entityShadows().set(t > 0);
         o.ambientOcclusion().set(true);
-        o.improvedTransparency().set(false);
-        o.weatherRadius().set(t == 0 ? 5 : 10);
+        C.extraOptions(o, t == 0 ? 5 : 10);
         o.inactivityFpsLimit().set(InactivityFpsLimit.AFK);
         c.unlimitedFps = true;
         Perf.applyOptions(mc);
@@ -93,7 +92,7 @@ public final class AutoOpt {
         if (mc.options == null) return;
         MenuConfig c = MenuConfig.get();
         Options o = mc.options;
-        o.applyGraphicsPreset(GraphicsPreset.FAST);
+        C.graphics(o, false);
         c.realDistance = 8;
         o.entityDistanceScaling().set(0.5);
         o.biomeBlendRadius().set(0);
@@ -102,8 +101,7 @@ public final class AutoOpt {
         o.particles().set(ParticleStatus.MINIMAL);
         o.entityShadows().set(false);
         o.ambientOcclusion().set(false);
-        o.improvedTransparency().set(false);
-        o.weatherRadius().set(3);
+        C.extraOptions(o, 3);
         o.inactivityFpsLimit().set(InactivityFpsLimit.AFK);
         try {
             o.menuBackgroundBlurriness().set(0);

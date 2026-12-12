@@ -1,5 +1,6 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.G2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /** Edytor własnego celownika: rysowanie pikseli na siatce z podglądem w prawdziwym rozmiarze. */
-public class CrosshairEditor extends Screen {
+public class CrosshairEditor extends dev.nyx.client.compat.NyxScreen {
     private static final int G = Crosshair.GRID;
     private static final int[] PALETTE = {0xFFFFFFFF, 0xFF000000, 0xFF9CA3AF, 0xFFF87171, 0xFFFB923C, 0xFFFDE047, 0xFF86EFAC, 0xFF22D3EE,
             0xFF7DD3FC, 0xFF818CF8, 0xFFC084FC, 0xFFF472B6};
@@ -165,11 +166,11 @@ public class CrosshairEditor extends Screen {
         for (int i = 0; i < 3; i++) {
             float bx = px0 + i * (pw + 6);
             Draw.rect(g, bx, y, bx + pw, y + ph, 8, Draw.alpha(bgs[i], a));
-            g.pose().pushMatrix();
-            g.pose().scale((float) (1 / s), (float) (1 / s));
+            G2.push(g);
+            G2.scale(g, (float) (1 / s), (float) (1 / s));
             float cxp = (float) Math.floor((bx + pw / 2) * s) - m.size() / 2f, cyp = (float) Math.floor((y + ph / 2) * s) - m.size() / 2f;
             Crosshair.draw(g, m, Math.round(cxp), Math.round(cyp), 1, c.chOutline, 0xFF000000 | c.chOutlineColor, a * Math.max(0.05f, c.chOpacity));
-            g.pose().popMatrix();
+            G2.pop(g);
         }
         y += ph + 14;
         button(g, "cancel", px0, y, px0 + half, y + 20, false, mx, my, dt, a, () -> Minecraft.getInstance().setScreen(parent));

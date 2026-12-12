@@ -1,10 +1,11 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
+import dev.nyx.client.compat.G2;
+import dev.nyx.client.compat.W3;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -17,8 +18,6 @@ import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -157,7 +156,7 @@ public final class Hearts {
         int[] h = half(f, e);
         int[][] all = {f, h, e, gold(f), gold(h)};
         if (atlas == null) {
-            atlas = new DynamicTexture(() -> "nyx hearts", S * KINDS.length, S, false);
+            atlas = C.texture("nyx hearts", S * KINDS.length, S);
             Minecraft.getInstance().getTextureManager().register(ATLAS, atlas);
         }
         NativeImage img = atlas.getPixels();
@@ -184,14 +183,14 @@ public final class Hearts {
         else return false;
         // pół serca: vanilla rysuje je na pojemniku – nasza wersja ma już pustą połowę
         ensure();
-        g.blit(RenderPipelines.GUI_TEXTURED, ATLAS, x, y, kind * S, 0, S, S, S * KINDS.length, S);
+        G2.blit(g, ATLAS, x, y, kind * S, 0, S, S, S * KINDS.length, S);
         return true;
     }
 
     // ── serca nad głową ──
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(Hearts::render);
+        W3.afterEntities(Hearts::render);
     }
 
     /** Nazwy celów z tabeli wyników, które serwery dają na życie graczy. */
@@ -231,13 +230,13 @@ public final class Hearts {
         return r == (int) r ? Integer.toString((int) r) : String.format(java.util.Locale.ROOT, "%.1f", r);
     }
 
-    private static void render(WorldRenderContext ctx) {
+    private static void render(W3.Frame ctx) {
         MenuConfig c = MenuConfig.get();
         Minecraft mc = Minecraft.getInstance();
         if (!c.healthTags || mc.level == null || mc.player == null || mc.options.hideGui) return;
         Camera cam = mc.gameRenderer.getMainCamera();
-        Vec3 cp = cam.position();
-        Vector3fc L = cam.leftVector(), U = cam.upVector(), F = cam.forwardVector();
+        Vec3 cp = W3.pos(cam);
+        Vector3fc L = W3.left(cam), U = W3.up(cam), F = W3.forward(cam);
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float size = 0.11f * (0.6f + c.htScale * 1.2f), step = size * 0.9f, h = size / 2;
         Objective obj = hpObjective(mc.level.getScoreboard());
@@ -302,7 +301,7 @@ public final class Hearts {
         final float[] data = buf;
         final int count = n;
         final float lx = L.x() * h, ly = L.y() * h, lz = L.z() * h, ux = U.x() * h, uy = U.y() * h, uz = U.z() * h, du = 1f / KINDS.length;
-        ctx.commandQueue().submitCustomGeometry(ctx.matrices(), RenderTypes.entityCutoutNoCull(ATLAS), (pose, vc) -> {
+        ctx.quads(ATLAS, (pose, vc) -> {
             for (int i = 0; i < count; i++) {
                 float px = data[i * 4], py = data[i * 4 + 1], pz = data[i * 4 + 2], u0 = data[i * 4 + 3] * du, u1 = u0 + du;
                 vert(vc, pose, px + lx + ux, py + ly + uy, pz + lz + uz, u0, 0);
@@ -322,7 +321,7 @@ public final class Hearts {
             ps.translate((double) l[0], (double) l[1], (double) l[2]);
             ps.mulPose(cam.rotation());
             ps.scale(s, -s, s);
-            ctx.commandQueue().submitText(ps, -font.width(seq) / 2f, 0, seq, true, Font.DisplayMode.NORMAL, LightTexture.FULL_BRIGHT, 0xFFFFFFFF, 0, 0);
+            ctx.text(ps, font, -font.width(seq) / 2f, 0, seq, true, 0xFFFFFFFF);
             ps.popPose();
         }
     }

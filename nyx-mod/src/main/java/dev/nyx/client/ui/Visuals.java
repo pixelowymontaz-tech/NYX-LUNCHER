@@ -5,8 +5,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+//#if MC >= 12111
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.BlockOutlineRenderState;
+//#endif
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Items;
@@ -44,6 +46,7 @@ public final class Visuals {
         return vanilla * (0.5f + c.outlineWidth * 3.5f);
     }
 
+    //#if MC >= 12111
     /** Półprzezroczyste wypełnienie bloku pod obrysem. */
     public static void outlineFill(MultiBufferSource.BufferSource buffers, PoseStack ps, BlockOutlineRenderState st) {
         MenuConfig c = c();
@@ -65,6 +68,7 @@ public final class Visuals {
             quad(vc, m, col, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
         }
     }
+    //#endif
 
     /** Wypełnione pudełko (6 ścian) dla typu debugQuads. */
     public static void box(VertexConsumer vc, Matrix4f m, int col, float x0, float y0, float z0, float x1, float y1, float z1) {
@@ -111,8 +115,10 @@ public final class Visuals {
     // ── cząsteczki trafień ──
 
     public static void onAttack(Entity target) {
+        //#if MC >= 12111
         if (c().hitParticles) HitFx.spawn(target);
         KillFx.onAttack(target);
+        //#endif
     }
 
     // ── czas i pogoda ──

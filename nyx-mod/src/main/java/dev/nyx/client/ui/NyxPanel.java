@@ -1,5 +1,7 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
+import dev.nyx.client.compat.G2;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -24,7 +26,7 @@ import java.util.function.Supplier;
  * Menu Nyx pod prawym Shiftem – okno w stylu aplikacji (nie Minecrafta):
  * ciemne, przezroczyste szkło, pasek boczny z kategoriami, przełączniki i suwaki z płynnymi animacjami.
  */
-public class NyxPanel extends Screen {
+public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private static int lastTab;
 
     private final Screen parent;
@@ -34,7 +36,7 @@ public class NyxPanel extends Screen {
     private final Draw.Spring openSpring = new Draw.Spring(0);
     private final Draw.Spring tabSpring;
     private Supplier<PlayerSkin> skin;
-    private int tab = Math.min(lastTab, 5);
+    private int tab = Math.max(0, Math.min(lastTab, TABS.length - 1));
     private float tabAnim = 1, dt = 1 / 60f, time;
     private long last = System.nanoTime();
     private boolean closing;
@@ -57,8 +59,7 @@ public class NyxPanel extends Screen {
 
     private static final String[][] TABS = {
             {"hud", "icon_mods"},
-            {"visuals", "icon_sparkle"},
-            {"cosmetics", "icon_star"},
+            {"mods", "icon_sparkle"},
             {"look", "icon_customize"},
             {"perf", "icon_bolt"},
             {"music", "icon_note"},
@@ -79,7 +80,7 @@ public class NyxPanel extends Screen {
     @Override
     protected void init() {
         Minecraft mc = Minecraft.getInstance();
-        skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+        skin = C.skin(mc);
         NowPlaying.start();
     }
 
@@ -124,7 +125,9 @@ public class NyxPanel extends Screen {
             parent.renderBackground(g, -1000, -1000, delta);
         }
         if (Minecraft.getInstance().level != null) {
+            //#if MC >= 12111
             g.blurBeforeThisStratum();
+            //#endif
         }
         g.fill(0, 0, width, height, Draw.alpha(0x66000000, a));
     }
@@ -141,10 +144,10 @@ public class NyxPanel extends Screen {
         float x1 = x0 + W, y1 = y0 + H;
         // okno „wyskakuje” lekko ze skali 0.96 (sprężyna) – od środka
         float sc = 0.96f + 0.04f * o;
-        g.pose().pushMatrix();
-        g.pose().translate((x0 + x1) / 2, (y0 + y1) / 2);
-        g.pose().scale(sc, sc);
-        g.pose().translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+        G2.push(g);
+        G2.translate(g, (x0 + x1) / 2, (y0 + y1) / 2);
+        G2.scale(g, sc, sc);
+        G2.translate(g, -(x0 + x1) / 2, -(y0 + y1) / 2);
 
         Draw.frost(g, x0, y0, x1, y1, 18, a, 0x9A0B0B0F);
         float sw = 118;
@@ -207,8 +210,7 @@ public class NyxPanel extends Screen {
         scroll = Draw.approach(scroll, scrollTarget, 16, dt);
         float end = switch (TABS[tab][0]) {
             case "hud" -> hudTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
-            case "visuals" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, null);
-            case "cosmetics" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, "cosmetics");
+            case "mods" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, null);
             case "look" -> lookTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
             case "perf" -> perfTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
             case "music" -> musicTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
@@ -216,7 +218,7 @@ public class NyxPanel extends Screen {
         };
         g.disableScissor();
         scrollMax = Math.max(0, end + scroll - bottom);
-        g.pose().popMatrix();
+        G2.pop(g);
         Draw.clearScene();
     }
 
@@ -409,19 +411,23 @@ public class NyxPanel extends Screen {
         listening = null;
     }
 
-    private static final String[] CATS = {"all", "world", "player", "ui"};
+    private static final String[] CATS = {"all", "visuals", "world", "player", "ui", "cosmetics"};
 
     private float moduleGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String forced) {
         if (forced != null) return cosmeticsGrid(g, x0, y, x1, a, mx, my, top, bottom);
         // zakładki kategorii z przesuwaną pigułką
         float cx = x0, chH = 17;
-        float[] xs = new float[CATS.length + 1];
+        float[] xs = new float[CATS.length + 1], tw = new float[CATS.length];
+        float sum = 0;
+        for (int i = 0; i < CATS.length; i++) sum += tw[i] = Draw.width(Draw.text(Component.translatable("nyx.module.cat." + CATS[i]), Draw.SEMIBOLD), 0.72f);
+        // wąskie okno: mniejsze odstępy, żeby wszystkie kategorie zmieściły się w jednym rzędzie
+        float pad = Math.max(8, Math.min(18, (x1 - x0 - sum) / CATS.length - 4));
         for (int i = 0; i < CATS.length; i++) {
             xs[i] = cx;
-            cx += Draw.width(Draw.text(Component.translatable("nyx.module.cat." + CATS[i]), Draw.SEMIBOLD), 0.72f) + 18 + 4;
+            cx += tw[i] + pad + 4;
         }
         xs[CATS.length] = cx;
-        int sel = java.util.Arrays.asList(CATS).indexOf(cat);
+        int sel = Math.max(0, java.util.Arrays.asList(CATS).indexOf(cat));
         float sx = spring("catx", xs[sel]).update(xs[sel], dt, 300, 26);
         float sw = spring("catw", xs[sel + 1] - xs[sel] - 4).update(xs[sel + 1] - xs[sel] - 4, dt, 300, 26);
         Draw.rect(g, sx, y, sx + sw, y + chH, chH / 2, Draw.alpha(0x26FFFFFF, a));
@@ -437,21 +443,34 @@ public class NyxPanel extends Screen {
         }
         y += chH + 10;
 
+        if (cat.equals("cosmetics")) return cosmeticsGrid(g, x0, y, x1, a, mx, my, top, bottom);
         List<Modules.Module> list = new ArrayList<>();
         for (Modules.Module m : Modules.ALL) {
-            if (m.category().equals("cosmetics")) continue;
-            if (cat.equals("all") || m.category().equals(cat)) list.add(m);
+            boolean cos = m.category().equals("cosmetics");
+            // „Wszystkie”: każdy moduł, też kosmetyki (bez tych oznaczonych „Wkrótce”)
+            boolean show = switch (cat) {
+                //#if MC >= 12111
+                case "all" -> !(m.id().equals("knives") && Knives.SOON);
+                //#else
+                //$$ case "all" -> true;
+                //#endif
+                case "visuals" -> !cos;
+                default -> m.category().equals(cat);
+            };
+            if (show) list.add(m);
         }
         return cards(g, list, x0, y, x1, a, mx, my, top, bottom);
     }
 
     /** Kosmetyki: duże karty modeli 3D z podglądem, pod nimi peleryny i animacje. */
     private float cosmeticsGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        //#if MC >= 12111
         y = section(g, x0, y, a, "models");
         float gap = 8, cw = (x1 - x0 - gap) / 2, ch = 150;
         previewCard(g, Modules.get("knives"), Knives.preview(160, time), 160, 160, x0, y, x0 + cw, y + ch, a, mx, my, top, bottom, 0, Knives.SOON);
         previewCard(g, Modules.get("wings"), Wings.preview(time), 200, 140, x0 + cw + gap, y, x1, y + ch, a, mx, my, top, bottom, 1, false);
         y += ch + gap + 6;
+        //#endif
         y = section(g, x0, y, a, "capesAnims");
         List<Modules.Module> rest = new ArrayList<>();
         for (Modules.Module m : Modules.ALL) {
@@ -550,6 +569,7 @@ public class NyxPanel extends Screen {
         return y + h + 16;
     }
 
+    //#if MC >= 12111
     private float knifeSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = bigPreview(g, Knives.preview(160, time), 160, 160, x0, y, x1, a);
@@ -586,7 +606,9 @@ public class NyxPanel extends Screen {
             MenuConfig.save();
         });
     }
+    //#endif
 
+    //#if MC >= 12111
     private float wingSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = bigPreview(g, Wings.preview(time), 200, 140, x0, y, x1, a);
@@ -598,6 +620,7 @@ public class NyxPanel extends Screen {
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "wgGlow", c.wgGlow, v -> c.wgGlow = v);
         return infoRow(g, x0, y, x1, a, "nyx.panel.wg.info");
     }
+    //#endif
 
     private float cards(GuiGraphics g, List<Modules.Module> list, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         float gap = 8, cw = (x1 - x0 - gap) / 2, chh = 74;
@@ -706,10 +729,16 @@ public class NyxPanel extends Screen {
                 icx + ir + 10, y + 27, 0.66f, -1, Draw.alpha(0x88FFFFFF, a));
         y += hh + 10;
         return switch (m.id()) {
+            //#if MC >= 12111
             case "lyrics" -> lyricsSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
             case "hand" -> handSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#if MC >= 12111
             case "shaders" -> shaderSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "sky" -> skySettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
             case "crosshair" -> crosshairSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "outline" -> {
                 float yy = swatches(g, x0, y, x1, a, mx, my, top, bottom, "outlineColor", c.outlineColor, v -> c.outlineColor = v);
@@ -724,12 +753,24 @@ public class NyxPanel extends Screen {
                 float yy = swatches(g, x0, y, x1, a, mx, my, top, bottom, "hitColorRgb", c.hitColorRgb, v -> c.hitColorRgb = v);
                 yield slider(g, x0, yy, x1, a, mx, my, top, bottom, "hitAlpha", c.hitAlpha, v -> c.hitAlpha = v);
             }
+            //#if MC >= 12111
             case "hitparticles" -> hitFxSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "killfx" -> killFxSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "trail" -> trailSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "hitboxes" -> hitboxSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "knives" -> Knives.SOON ? infoRow(g, x0, y, x1, a, "nyx.panel.soon.desc") : knifeSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "wings" -> wingSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
             case "wavey" -> waveySettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "capes" -> capesSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "inspect" -> inspectSettings(g, x0, y, x1, a, mx, my, top, bottom);
@@ -761,14 +802,20 @@ public class NyxPanel extends Screen {
                 float yy = heartPreview(g, x0, y, x1, a);
                 yield button(g, x0, yy + 4, a, mx, my, top, bottom, "nyx.heartEditor.open", () -> Minecraft.getInstance().setScreen(new HeartEditor(this)));
             }
+            //#if MC >= 12111
             case "gloss" -> glossSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
+            //#if MC >= 12111
             case "aura" -> auraSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
             case "blur" -> {
                 float yy = slider(g, x0, y, x1, a, mx, my, top, bottom, "mbStrength", c.mbStrength, v -> c.mbStrength = v);
                 yield choice(g, x0, yy, x1, a, mx, my, top, bottom, "mbQuality", new String[]{"mbQuality.low", "mbQuality.mid", "mbQuality.high"},
                         c.mbQuality, v -> c.mbQuality = v);
             }
+            //#if MC >= 12111
             case "guiblur" -> blurSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            //#endif
             default -> infoRow(g, x0, y, x1, a, "nyx.module." + m.id() + ".info");
         };
     }
@@ -778,6 +825,7 @@ public class NyxPanel extends Screen {
         return y + 18;
     }
 
+    //#if MC >= 12111
     private float lyricsSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = lyricsPreview(g, x0, y, x1, a);
@@ -814,6 +862,7 @@ public class NyxPanel extends Screen {
                 String.format(java.util.Locale.ROOT, "%+.1f s", c.lyOffset / 1000f), v -> c.lyOffset = Math.round((v * 4000 - 2000) / 100f) * 100);
         return y;
     }
+    //#endif
 
     private float handSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
@@ -836,6 +885,7 @@ public class NyxPanel extends Screen {
         return y;
     }
 
+    //#if MC >= 12111
     private float shaderSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         if (!Shaders.available()) return infoRow(g, x0, y, x1, a, "nyx.shader.noiris");
         y = section(g, x0, y, a, "shaderPacks");
@@ -865,7 +915,9 @@ public class NyxPanel extends Screen {
         if (over) hits.add(new Hit(x0, y, x0 + ow, y + 18, () -> Shaders.openIrisScreen(this)));
         return y + 26;
     }
+    //#endif
 
+    //#if MC >= 12111
     private float packRow(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String name, String desc,
                           int weight, String file, boolean active, Float prog, Runnable download) {
         float rh = 34;
@@ -912,7 +964,9 @@ public class NyxPanel extends Screen {
         }
         return y + rh + 2;
     }
+    //#endif
 
+    //#if MC >= 12111
     private float blurSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         if (!BlurPlus.loaded()) {
             Float p = BlurPlus.progress;
@@ -952,6 +1006,7 @@ public class NyxPanel extends Screen {
                 v -> BlurPlus.set("fadeOutTimeMillis", Math.max(1, Math.round(v * 2000))));
         return button(g, x0, y + 4, a, mx, my, top, bottom, "nyx.blurplus.more", () -> BlurPlus.openScreen(this));
     }
+    //#endif
 
     /** Mały przycisk-pigułka. */
     private float button(GuiGraphics g, float x0, float y, float a, int mx, int my, float top, float bottom, String key, Runnable run) {
@@ -973,6 +1028,7 @@ public class NyxPanel extends Screen {
 
     private static final String[] COLOR_MODES = {"colorMode.single", "colorMode.gradient", "colorMode.rainbow"};
 
+    //#if MC >= 12111
     private float killFxSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "kfStyle", keys("kfStyle", KillFx.STYLES), c.kfStyle, v -> c.kfStyle = v);
@@ -994,7 +1050,9 @@ public class NyxPanel extends Screen {
             KillFx.play(dummy, c);
         });
     }
+    //#endif
 
+    //#if MC >= 12111
     private float trailSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "trStyle", keys("trStyle", Trails.STYLES), c.trStyle, v -> c.trStyle = v);
@@ -1009,6 +1067,7 @@ public class NyxPanel extends Screen {
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "trFirstPerson", c.trFirstPerson, v -> c.trFirstPerson = v);
         return toggle(g, x0, y, x1, a, mx, my, top, bottom, "trOthers", c.trOthers, v -> c.trOthers = v);
     }
+    //#endif
 
     private float hitboxSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
@@ -1116,6 +1175,7 @@ public class NyxPanel extends Screen {
         return configButton(g, x0, y, a, mx, my, top, bottom, Addons.INSPECT);
     }
 
+    //#if MC >= 12111
     private float hitFxSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         String[] styles = new String[HitFx.STYLES.length];
@@ -1153,6 +1213,7 @@ public class NyxPanel extends Screen {
         }
         return y;
     }
+    //#endif
 
     /** Rząd serc (pełne, pół, puste, złote) w obecnym wyglądzie. */
     private float heartPreview(GuiGraphics g, float x0, float y, float x1, float a) {
@@ -1191,11 +1252,11 @@ public class NyxPanel extends Screen {
             }
             Crosshair.Mask m = Crosshair.mask(c, i, 0, c.chColor | 0xFF000000);
             float px = (float) Math.max(1, Math.floor(Math.min(3, (th - 12) * s / Math.max(1, m.size()))));
-            g.pose().pushMatrix();
-            g.pose().scale((float) (1 / s), (float) (1 / s));
+            G2.push(g);
+            G2.scale(g, (float) (1 / s), (float) (1 / s));
             float cx = (float) Math.floor((tx + tw / 2) * s - m.size() * px / 2), cy = (float) Math.floor((ty + th / 2) * s - m.size() * px / 2);
             Crosshair.draw(g, m, cx, cy, px, c.chOutline, 0xFF000000 | c.chOutlineColor, a);
-            g.pose().popMatrix();
+            G2.pop(g);
             Draw.string(g, Draw.text(Component.translatable("nyx.panel.chStyle." + Crosshair.STYLES[i]), Draw.SEMIBOLD), tx + tw / 2, ty + th + 3,
                     0.6f, 0, Draw.alpha(sel ? 0xFFFFFFFF : 0x99FFFFFF, a));
             final int idx = i;
@@ -1230,6 +1291,7 @@ public class NyxPanel extends Screen {
         return y;
     }
 
+    //#if MC >= 12111
     private float glossSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         String[] st = new String[Gloss.STYLES.length];
@@ -1253,7 +1315,9 @@ public class NyxPanel extends Screen {
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "glossOnlyEnchanted", c.glossOnlyEnchanted, v -> c.glossOnlyEnchanted = v);
         return y;
     }
+    //#endif
 
+    //#if MC >= 12111
     private float auraSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         String[] st = new String[Aura.STYLES.length];
@@ -1283,7 +1347,9 @@ public class NyxPanel extends Screen {
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "auraOthers", c.auraOthers, v -> c.auraOthers = v);
         return y;
     }
+    //#endif
 
+    //#if MC >= 12111
     private float skySettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         if (Shaders.enabled()) {
@@ -1301,6 +1367,7 @@ public class NyxPanel extends Screen {
         y = slider(g, x0, y + 4, x1, a, mx, my, top, bottom, "skyBrightness", c.skyBrightness, v -> c.skyBrightness = v);
         return y;
     }
+    //#endif
 
     /** Siatka miniatur nieba (3 kolumny) z kafelkiem „Zwykłe” na początku. */
     private float skyGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, List<String> skies, String selected,
@@ -1336,6 +1403,7 @@ public class NyxPanel extends Screen {
         return y + ((ids.size() + cols - 1) / cols) * (ch + 16);
     }
 
+    //#if MC >= 12111
     /** Podgląd: status tekstu i aktualny wers z podświetleniem jak w grze. */
     private float lyricsPreview(GuiGraphics g, float x0, float y, float x1, float a) {
         MenuConfig c = MenuConfig.get();
@@ -1391,6 +1459,7 @@ public class NyxPanel extends Screen {
         }
         return y + h + 6;
     }
+    //#endif
 
     private float perfTab(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
@@ -1517,7 +1586,7 @@ public class NyxPanel extends Screen {
     private float aboutTab(GuiGraphics g, float x0, float y, float a) {
         String ver = FabricLoader.getInstance().getModContainer("nyx").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
         Draw.string(g, Draw.text("Nyx Client", Draw.BOLD), x0, y + 4, 1.6f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text("v" + ver + "  ·  Minecraft " + SharedConstants.getCurrentVersion().name(), Draw.REGULAR), x0, y + 22, 0.75f, -1,
+        Draw.string(g, Draw.text("v" + ver + "  ·  Minecraft " + C.gameVersion(), Draw.REGULAR), x0, y + 22, 0.75f, -1,
                 Draw.alpha(0x88FFFFFF, a));
         y += 42;
         String[][] keys = {{"Right Shift", "nyx.panel.key.menu"}, {"Esc", "nyx.panel.key.close"}};

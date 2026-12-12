@@ -15,7 +15,7 @@ import java.util.List;
  * Edytor układu HUD: przeciągnij element, kółko myszy zmienia rozmiar, PPM przywraca domyślne.
  * Przyciąga do środka i krawędzi ekranu (z liniami pomocniczymi).
  */
-public class HudEditor extends Screen {
+public class HudEditor extends dev.nyx.client.compat.NyxScreen {
     private final Screen parent;
     private String drag, hover;
     private double grabX, grabY;

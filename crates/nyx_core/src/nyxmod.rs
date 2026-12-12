@@ -10,11 +10,19 @@ use reqwest::blocking::Client;
 use serde_json::json;
 use std::fs;
 
-/// Zbudowany mod (nyx-mod/ → gradlew build).
-const NYX_JAR: &[u8] = include_bytes!("../../../nyx-mod/build/libs/nyx-1.0.0.jar");
+/// Zbudowany mod dla każdej wersji gry (nyx-mod/ → `gradlew build`, starsze: `gradlew build -Pmc=<wersja>`).
+const NYX_JARS: &[(&str, &[u8])] = &[
+    ("1.21.11", include_bytes!("../../../nyx-mod/build/libs/nyx-1.0.0.jar")),
+    ("1.21.4", include_bytes!("../../../nyx-mod/build-1.21.4/libs/nyx-1.0.0.jar")),
+];
 const NYX_FILE: &str = "nyx-1.0.0.jar";
 /// Wersje Minecrafta, dla których mod jest zbudowany.
-pub const SUPPORTED: &[&str] = &["1.21.11"];
+pub const SUPPORTED: &[&str] = &["1.21.11", "1.21.4"];
+
+/// Jar moda pasujący do wersji gry.
+fn nyx_jar(mc: &str) -> Option<&'static [u8]> {
+    NYX_JARS.iter().find(|(v, _)| *v == mc).map(|(_, b)| *b)
+}
 
 /// Mody, z których bierze się większość FPS (jak w OneClient).
 pub const PERFORMANCE: &[&str] = &[
@@ -169,10 +177,10 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
     sync_addons(inst, &mods, sink);
 
     // mod Nyx
-    let use_mod = settings.nyx_mod && supported(&inst.mc_version);
-    if use_mod {
-        if fs::read(&jar).map(|b| b != NYX_JAR).unwrap_or(true) {
-            fs::write(&jar, NYX_JAR)?;
+    let nyx = nyx_jar(&inst.mc_version).filter(|_| settings.nyx_mod);
+    if let Some(nyx) = nyx {
+        if fs::read(&jar).map(|b| b != nyx).unwrap_or(true) {
+            fs::write(&jar, nyx)?;
             sink(Event::Log(format!("[Nyx] Mod Nyx dodany do {}", inst.name)));
         }
         if !modrinth::installed_index(inst).contains_key("P7dR8mSH") {

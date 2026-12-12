@@ -1,0 +1,75 @@
+package dev.nyx.client.compat;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.GraphicsPreset;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerStatusPinger;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.network.EventLoopGroupHolder;
+
+import net.minecraft.world.entity.player.PlayerSkin;
+import java.util.function.BiConsumer;
+
+/** Drobne różnice API między wersjami gry (tu: 1.21.11). */
+public final class C {
+    private C() {
+    }
+
+    public static String gpu() {
+        return RenderSystem.getDevice().getRenderer();
+    }
+
+    public static long window(Minecraft mc) {
+        return mc.getWindow().handle();
+    }
+
+    public static String gameVersion() {
+        return SharedConstants.getCurrentVersion().name();
+    }
+
+    public static void graphics(Options o, boolean fancy) {
+        o.applyGraphicsPreset(fancy ? GraphicsPreset.FANCY : GraphicsPreset.FAST);
+    }
+
+    /** Opcje, których starsze wersje nie mają: przezroczystość i zasięg pogody. */
+    public static void extraOptions(Options o, int weatherRadius) {
+        o.improvedTransparency().set(false);
+        o.weatherRadius().set(weatherRadius);
+    }
+
+    public static boolean debugScreen(Minecraft mc) {
+        return mc.debugEntries.isOverlayVisible();
+    }
+
+    public static String keyPath(ResourceKey<?> key) {
+        return key.identifier().getPath();
+    }
+
+    public static DynamicTexture texture(String name, int w, int h) {
+        return new DynamicTexture(() -> name, w, h, false);
+    }
+
+    public static void ping(ServerStatusPinger p, ServerData d, Runnable changed, Runnable done) throws Exception {
+        p.pingServer(d, changed, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
+    }
+
+    public static void hud(String id, BiConsumer<GuiGraphics, DeltaTracker> render) {
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("nyx", id), render::accept);
+    }
+
+    public static java.util.function.Supplier<PlayerSkin> skin(Minecraft mc) {
+        return mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+    }
+
+    /** Nowa warstwa GUI (1.21.6+): to, co dalej, rysuje się nad wszystkim wcześniej. */
+    public static void layer(GuiGraphics g) {
+        g.nextStratum();
+    }
+}

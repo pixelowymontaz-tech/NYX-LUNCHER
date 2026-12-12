@@ -14,7 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ScreenEffectRenderer.class)
 public abstract class FireMixin {
     @Inject(method = "renderFire", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", shift = At.Shift.AFTER))
+    //#if MC >= 12111
     private static void nyx$lowFire(PoseStack ps, MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+    //#else
+    //$$ private static void nyx$lowFire(PoseStack ps, MultiBufferSource buffers, CallbackInfo ci) {
+    //#endif
         Visuals.fire(ps);
     }
 }

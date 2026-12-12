@@ -4,6 +4,7 @@
 
 # Gradle / mod
 nyx-mod/build/
+nyx-mod/build-*/
 nyx-mod/.gradle/
 nyx-mod/run/
 nyx-mod/out/

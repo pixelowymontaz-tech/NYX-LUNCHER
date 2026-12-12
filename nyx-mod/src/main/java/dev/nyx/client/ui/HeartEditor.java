@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Edytor tekstur serc: pełne i puste serce 9×9, pół i złote (absorpcja) liczą się same. */
-public class HeartEditor extends Screen {
+public class HeartEditor extends dev.nyx.client.compat.NyxScreen {
     private static final int S = Hearts.S;
     private static final int[] PALETTE = {0xFF1C0707, 0xFF000000, 0xFFFFFFFF, 0xFFFFC9C9, 0xFFFF1F1F, 0xFFB80E0E, 0xFF7F0A0A,
             0xFFF472B6, 0xFFDB2777, 0xFFC084FC, 0xFF7C3AED, 0xFF60A5FA, 0xFF1D4ED8, 0xFF5EEAD4, 0xFF22C55E, 0xFF15803D,

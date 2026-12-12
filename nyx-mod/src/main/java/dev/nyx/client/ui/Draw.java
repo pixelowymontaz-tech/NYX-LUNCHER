@@ -1,8 +1,8 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.G2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
@@ -18,7 +18,11 @@ public final class Draw {
     private Draw() {}
 
     private static FontDescription font(String name) {
+        //#if MC >= 12109
         return new FontDescription.Resource(Identifier.fromNamespaceAndPath("nyx", name));
+        //#else
+        //$$ return Identifier.fromNamespaceAndPath("nyx", name);
+        //#endif
     }
 
     public static Identifier tex(String path) {
@@ -106,8 +110,8 @@ public final class Draw {
         float s = scale();
         int X0 = Math.round(x0 * s), Y0 = Math.round(y0 * s), X1 = Math.round(x1 * s), Y1 = Math.round(y1 * s);
         int R = Math.max(0, Math.min(Math.round(r * s), Math.min((X1 - X0) / 2, (Y1 - Y0) / 2)));
-        g.pose().pushMatrix();
-        g.pose().scale(1 / s, 1 / s);
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
         if (R == 0) {
             g.fill(X0, Y0, X1, Y1, color);
         } else {
@@ -116,14 +120,14 @@ public final class Draw {
             g.fill(X1 - R, Y0 + R, X1, Y1 - R, color);
             corners(g, CIRCLE, X0, Y0, X1, Y1, R, color);
         }
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     private static void corners(GuiGraphics g, Identifier id, int X0, int Y0, int X1, int Y1, int R, int color) {
-        g.blit(RenderPipelines.GUI_TEXTURED, id, X0, Y0, 0f, 0f, R, R, 64, 64, 128, 128, color);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, X1 - R, Y0, 64f, 0f, R, R, 64, 64, 128, 128, color);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, X0, Y1 - R, 0f, 64f, R, R, 64, 64, 128, 128, color);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, X1 - R, Y1 - R, 64f, 64f, R, R, 64, 64, 128, 128, color);
+        G2.blit(g, id, X0, Y0, 0f, 0f, R, R, 64, 64, 128, 128, color);
+        G2.blit(g, id, X1 - R, Y0, 64f, 0f, R, R, 64, 64, 128, 128, color);
+        G2.blit(g, id, X0, Y1 - R, 0f, 64f, R, R, 64, 64, 128, 128, color);
+        G2.blit(g, id, X1 - R, Y1 - R, 64f, 64f, R, R, 64, 64, 128, 128, color);
     }
 
     /** Miękki cień pod kształtem – 9 kawałków z rozmytej tekstury. */
@@ -134,21 +138,21 @@ public final class Draw {
         int X1 = Math.round((x1 + e) * s), Y1 = Math.round((y1 + e + spread * 0.35f) * s);
         int C = Math.min(Math.round((r + spread) * 2 * s), Math.min((X1 - X0) / 2, (Y1 - Y0) / 2));
         if (C <= 0) return;
-        g.pose().pushMatrix();
-        g.pose().scale(1 / s, 1 / s);
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
         corners(g, SOFT, X0, Y0, X1, Y1, C, color);
         if (X1 - X0 > 2 * C) {
-            g.blit(RenderPipelines.GUI_TEXTURED, SOFT, X0 + C, Y0, 63f, 0f, X1 - X0 - 2 * C, C, 2, 64, 128, 128, color);
-            g.blit(RenderPipelines.GUI_TEXTURED, SOFT, X0 + C, Y1 - C, 63f, 64f, X1 - X0 - 2 * C, C, 2, 64, 128, 128, color);
+            G2.blit(g, SOFT, X0 + C, Y0, 63f, 0f, X1 - X0 - 2 * C, C, 2, 64, 128, 128, color);
+            G2.blit(g, SOFT, X0 + C, Y1 - C, 63f, 64f, X1 - X0 - 2 * C, C, 2, 64, 128, 128, color);
         }
         if (Y1 - Y0 > 2 * C) {
-            g.blit(RenderPipelines.GUI_TEXTURED, SOFT, X0, Y0 + C, 0f, 63f, C, Y1 - Y0 - 2 * C, 64, 2, 128, 128, color);
-            g.blit(RenderPipelines.GUI_TEXTURED, SOFT, X1 - C, Y0 + C, 64f, 63f, C, Y1 - Y0 - 2 * C, 64, 2, 128, 128, color);
+            G2.blit(g, SOFT, X0, Y0 + C, 0f, 63f, C, Y1 - Y0 - 2 * C, 64, 2, 128, 128, color);
+            G2.blit(g, SOFT, X1 - C, Y0 + C, 64f, 63f, C, Y1 - Y0 - 2 * C, 64, 2, 128, 128, color);
             if (X1 - X0 > 2 * C) {
                 g.fill(X0 + C, Y0 + C, X1 - C, Y1 - C, color);
             }
         }
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     /** Szklana pigułka/karta: ciemne półprzezroczyste tło, cienka jasna krawędź u góry. */
@@ -217,11 +221,11 @@ public final class Draw {
     public static void region(GuiGraphics g, Identifier id, float x, float y, float w, float h, float u, float v, int uw, int vh,
                               int texW, int texH, int color) {
         float s = scale();
-        g.pose().pushMatrix();
-        g.pose().scale(1 / s, 1 / s);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, Math.round(x * s), Math.round(y * s), u, v,
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
+        G2.blit(g, id, Math.round(x * s), Math.round(y * s), u, v,
                 Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), Math.max(1, uw), Math.max(1, vh), texW, texH, color);
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     /** Wypełnia zaokrąglony kształt rozmytym tłem przez „soczewkę” o danym powiększeniu. */
@@ -233,8 +237,8 @@ public final class Draw {
         final int V = 64;
         float ku = sceneTexW * V / (sceneW * s), kv = sceneTexH * V / (sceneH * s);
         int color = alpha(0xFFFFFFFF, a);
-        g.pose().pushMatrix();
-        g.pose().scale(1 / s, 1 / s);
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
         for (int i = 0; i < R; i++) {
             double dy = R - i - 0.5;
             int dx = (int) Math.round(R - Math.sqrt(Math.max(0, (double) R * R - dy * dy)));
@@ -242,7 +246,7 @@ public final class Draw {
             strip(g, X0 + dx, Y1 - i - 1, X1 - dx, Y1 - i, cx, cy, lens, ku, kv, s, color);
         }
         strip(g, X0, Y0 + R, X1, Y1 - R, cx, cy, lens, ku, kv, s, color);
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     private static void strip(GuiGraphics g, int x0, int y0, int x1, int y1, float cx, float cy, float lens,
@@ -254,18 +258,18 @@ public final class Draw {
         float qx1 = cx + (x1 - cx) * lens, qy1 = cy + (y1 - cy) * lens;
         float u0 = (qx0 - sceneX * s) * ku, v0 = (qy0 - sceneY * s) * kv;
         int uw = Math.max(1, Math.round((qx1 - qx0) * ku)), vh = Math.max(1, Math.round((qy1 - qy0) * kv));
-        g.blit(RenderPipelines.GUI_TEXTURED, sceneTex, x0, y0, u0, v0, x1 - x0, y1 - y0, uw, vh,
+        G2.blit(g, sceneTex, x0, y0, u0, v0, x1 - x0, y1 - y0, uw, vh,
                 sceneTexW * V, sceneTexH * V, color);
     }
 
     /** Tekstura rozciągnięta na prostokąt (w pikselach GUI), z kolorem/przezroczystością. */
     public static void image(GuiGraphics g, Identifier id, float x, float y, float w, float h, int texW, int texH, int color) {
         float s = scale();
-        g.pose().pushMatrix();
-        g.pose().scale(1 / s, 1 / s);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, Math.round(x * s), Math.round(y * s), 0f, 0f,
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
+        G2.blit(g, id, Math.round(x * s), Math.round(y * s), 0f, 0f,
                 Math.round(w * s), Math.round(h * s), texW, texH, texW, texH, color);
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     /** Tekst przeskalowany, wyrównany: align -1 lewo, 0 środek, 1 prawo. */
@@ -273,11 +277,11 @@ public final class Draw {
         var font = Minecraft.getInstance().font;
         float w = font.width(c) * size;
         float dx = align == 0 ? -w / 2 : align > 0 ? -w : 0;
-        g.pose().pushMatrix();
-        g.pose().translate(x + dx, y);
-        g.pose().scale(size, size);
+        G2.push(g);
+        G2.translate(g, x + dx, y);
+        G2.scale(g, size, size);
         g.drawString(font, c, 0, 0, color, false);
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     public static float width(Component c, float size) {

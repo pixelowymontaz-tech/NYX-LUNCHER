@@ -1,5 +1,6 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -29,16 +30,34 @@ public final class Modules {
     }
 
     public static final List<Module> ALL = List.of(
+            //#if MC >= 12111
             new Module("lyrics", "icon_note", "world", () -> c().lyrics, v -> c().lyrics = v),
+            //#endif
+            //#if MC >= 12111
             new Module("shaders", "icon_sun", "world", Shaders::enabled, Shaders::setEnabled),
+            //#endif
+            //#if MC >= 12111
             new Module("sky", "icon_moon", "world", () -> c().sky, v -> c().sky = v),
+            //#endif
+            //#if MC >= 12111
             new Module("blur", "icon_blur", "world", () -> c().motionBlur, v -> c().motionBlur = v),
+            //#endif
             new Module("time", "icon_clock", "world", () -> c().timeChanger, v -> c().timeChanger = v),
+            //#if MC >= 12111
             new Module("outline", "icon_cube", "world", () -> c().outline, v -> c().outline = v),
+            //#endif
+            //#if MC >= 12111
             new Module("aura", "icon_aura", "player", () -> c().aura, v -> c().aura = v),
+            //#endif
+            //#if MC >= 12111
             new Module("gloss", "icon_shield", "player", () -> c().glossyArmor, v -> c().glossyArmor = v),
+            //#endif
+            //#if MC >= 12111
             new Module("knives", "icon_knife", "cosmetics", () -> c().knives, v -> c().knives = v),
+            //#endif
+            //#if MC >= 12111
             new Module("wings", "icon_wings", "cosmetics", () -> c().wings, v -> c().wings = v),
+            //#endif
             new Module("wavey", "icon_cape", "cosmetics", () -> c().wavey, v -> {
                 c().wavey = v;
                 if (v) Addons.enable(Addons.WAVEY);
@@ -54,18 +73,28 @@ public final class Modules {
                 if (v) Addons.enable(Addons.INSPECT);
                 else Addons.disable(Addons.INSPECT);
             }),
+            //#if MC >= 12111
             new Module("killfx", "icon_skull", "world", () -> c().killFx, v -> c().killFx = v),
+            //#endif
+            //#if MC >= 12111
             new Module("trail", "icon_trail", "player", () -> c().trail, v -> c().trail = v),
+            //#endif
+            //#if MC >= 12111
             new Module("hitboxes", "icon_hitbox", "player", () -> c().hitboxes, v -> c().hitboxes = v),
+            //#endif
             new Module("hitcolor", "icon_hit", "player", () -> c().hitColor, v -> c().hitColor = v),
+            //#if MC >= 12111
             new Module("hitparticles", "icon_sparkle", "world", () -> c().hitParticles, v -> c().hitParticles = v),
+            //#endif
             new Module("lowfire", "icon_fire", "player", () -> c().lowFire, v -> c().lowFire = v),
             new Module("nametags", "icon_tag", "player", () -> c().nametags, v -> c().nametags = v),
             new Module("healthtags", "icon_heart", "player", () -> c().healthTags, v -> c().healthTags = v),
             new Module("hand", "icon_sword", "player", () -> c().vm, v -> c().vm = v),
             new Module("hearts", "icon_heart_edit", "ui", () -> c().customHearts, v -> c().customHearts = v),
             new Module("crosshair", "icon_crosshair", "ui", () -> c().crosshair, v -> c().crosshair = v),
+            //#if MC >= 12111
             new Module("guiblur", "icon_sparkle", "ui", () -> c().guiBlur, BlurPlus::setEnabled),
+            //#endif
             new Module("loading", "icon_refresh", "ui", () -> c().loading, v -> c().loading = v));
 
     private static final Map<Integer, Boolean> down = new HashMap<>();
@@ -101,17 +130,23 @@ public final class Modules {
 
     /** Co tick: skróty działają tylko w grze (bez otwartego ekranu i czatu). */
     public static void tick(Minecraft mc) {
+        //#if MC >= 12111
         BlurPlus.tick();
+        //#endif
         Visuals.updateOverlay();
+        //#if MC >= 12111
         KillFx.tick();
+        //#endif
         Addons.tick();
+        //#if MC >= 12111
         Knives.tick();
+        //#endif
         AutoOpt.tick(mc);
         if (mc.getWindow() == null) return;
         for (Module m : ALL) {
             int key = bind(m);
             if (key < 0) continue;
-            boolean now = GLFW.glfwGetKey(mc.getWindow().handle(), key) == GLFW.GLFW_PRESS;
+            boolean now = GLFW.glfwGetKey(C.window(mc), key) == GLFW.GLFW_PRESS;
             boolean was = down.getOrDefault(key, false);
             if (now && !was && mc.screen == null && mc.player != null) toggle(m);
             down.put(key, now);

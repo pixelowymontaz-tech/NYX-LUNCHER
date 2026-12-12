@@ -1,5 +1,6 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.G2;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec3;
@@ -153,11 +154,11 @@ public final class Crosshair {
     }
 
     private static void fill(GuiGraphics g, float x0, float y0, float x1, float y1, int color) {
-        g.pose().pushMatrix();
-        g.pose().translate(x0, y0);
-        g.pose().scale(x1 - x0, y1 - y0);
+        G2.push(g);
+        G2.translate(g, x0, y0);
+        G2.scale(g, x1 - x0, y1 - y0);
         g.fill(0, 0, 1, 1, color);
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     private static int cacheKey, cacheSize;
@@ -227,12 +228,12 @@ public final class Crosshair {
         }
         double s = mc.getWindow().getGuiScale();
         int fw = mc.getWindow().getWidth(), fh = mc.getWindow().getHeight();
-        g.pose().pushMatrix();
-        g.pose().scale((float) (1 / s), (float) (1 / s));
+        G2.push(g);
+        G2.scale(g, (float) (1 / s), (float) (1 / s));
         int x0 = fw / 2 - cacheSize / 2, y0 = fh / 2 - cacheSize / 2;
         float alpha = Math.max(0.05f, c.chOpacity);
         int[] r = cacheRects;
         for (int i = 0; i < r.length; i += 5) g.fill(x0 + r[i], y0 + r[i + 1], x0 + r[i + 2], y0 + r[i + 3], Draw.alpha(r[i + 4], alpha));
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 }

@@ -15,7 +15,7 @@
   "depends": {
     "fabricloader": ">=0.20.1",
     "fabric-api": "*",
-    "minecraft": "1.21.11"
+    "minecraft": "${mc}"
   },
   "mixins": [
     "nyx.mixins.json"

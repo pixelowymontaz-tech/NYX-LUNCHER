@@ -1,5 +1,6 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -8,7 +9,6 @@ import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.network.EventLoopGroupHolder;
 
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
@@ -88,9 +88,8 @@ public final class Favorites {
         Thread t = new Thread(() -> {
             try {
                 // wynik ustawia wywołujący (jak lista serwerów w grze)
-                PINGER.pingServer(d, () -> {}, () -> d.setState(d.protocol == net.minecraft.SharedConstants.getProtocolVersion()
-                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE),
-                        EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
+                C.ping(PINGER, d, () -> {}, () -> d.setState(d.protocol == net.minecraft.SharedConstants.getProtocolVersion()
+                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE));
             } catch (Exception e) {
                 d.setState(ServerData.State.UNREACHABLE);
             }

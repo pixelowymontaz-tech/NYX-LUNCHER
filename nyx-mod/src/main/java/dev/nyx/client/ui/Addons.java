@@ -1,5 +1,6 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -165,7 +166,7 @@ public final class Addons {
     }
 
     private static void download(Addon a, Mod m, float from, float to) throws Exception {
-        String mc = SharedConstants.getCurrentVersion().name();
+        String mc = C.gameVersion();
         String url = "https://api.modrinth.com/v2/project/" + m.project() + "/version?loaders="
                 + URLEncoder.encode("[\"fabric\"]", StandardCharsets.UTF_8) + "&game_versions="
                 + URLEncoder.encode("[\"" + mc + "\"]", StandardCharsets.UTF_8);

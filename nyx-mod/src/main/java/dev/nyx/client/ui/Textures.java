@@ -2,7 +2,9 @@ package dev.nyx.client.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+//#if MC >= 12111
 import com.mojang.blaze3d.textures.FilterMode;
+//#endif
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
@@ -56,8 +58,13 @@ public final class Textures {
 
     private static final class LinearTexture extends DynamicTexture {
         LinearTexture(String name, NativeImage img) {
+            //#if MC >= 12111
             super(() -> name, img);
             this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            //#else
+            //$$ super(img);
+            //$$ setFilter(true, false);
+            //#endif
         }
     }
 }

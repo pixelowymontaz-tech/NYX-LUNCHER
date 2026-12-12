@@ -1,5 +1,7 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.C;
+import dev.nyx.client.compat.G2;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,10 +38,12 @@ import java.util.function.Supplier;
  * Ekran główny: ciemne okrągłe przyciski, ulubione serwery, mini odtwarzacz.
  * Panele z matowego, ciemnego szkła (rozmyta tapeta pod spodem).
  */
-public class NyxMenu extends Screen {
+public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
     private static boolean unlockedOnce;
 
+    //#if MC >= 12111
     private final Petals petals = new Petals();
+    //#endif
     private final List<Btn> buttons = new ArrayList<>();
     private final List<Hit> hits = new ArrayList<>();
     private final Map<String, float[]> hover = new HashMap<>();
@@ -88,7 +92,7 @@ public class NyxMenu extends Screen {
     @Override
     protected void init() {
         Minecraft mc = Minecraft.getInstance();
-        skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+        skin = C.skin(mc);
         NowPlaying.start();
         Favorites.reload();
         buttons.clear();
@@ -204,8 +208,10 @@ public class NyxMenu extends Screen {
         updateGlitch(lock);
 
         Theme t = Theme.current();
+        //#if MC >= 12111
         petals.mode(t.id().startsWith("portal"));
         petals.update(dt, width, height);
+        //#endif
         if (prev != null && fade < 1) {
             drawScene(g, prev, 1);
         }
@@ -218,7 +224,9 @@ public class NyxMenu extends Screen {
         g.fillGradient(0, 0, width, height / 3, 0x50000000, 0x00000000);
         g.fillGradient(0, height * 2 / 3, width, height, 0x00000000, 0x70000000);
         if (cfg.petals) {
+            //#if MC >= 12111
             petals.render(g, 0.9f - lock * 0.3f, t.petal());
+            //#endif
         }
         if (lock > 0.01f) scanlines(g, lock);
         if (glitch > 0) glitchBands(g, t);
@@ -247,10 +255,10 @@ public class NyxMenu extends Screen {
         float s = (float) Minecraft.getInstance().getWindow().getGuiScale();
         int H = Math.round(height * s), W = Math.round(width * s);
         int c = Draw.alpha(0x18000000, lock);
-        g.pose().pushMatrix();
-        g.pose().scale(1 / s, 1 / s);
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
         for (int y = 0; y < H; y += 3) g.fill(0, y, W, y + 1, c);
-        g.pose().popMatrix();
+        G2.pop(g);
     }
 
     /** Glitch: przesunięte, zabarwione paski tapety i cienkie linie. */
@@ -292,12 +300,12 @@ public class NyxMenu extends Screen {
             renderHome(g, mouseX, mouseY);
         }
         if (srv > 0.01f || pick > 0.01f) {
-            g.nextStratum();
+            C.layer(g);
             if (srv > 0.01f) renderServers(g, mouseX, mouseY);
             if (pick > 0.01f) renderPicker(g, mouseX, mouseY);
         }
         if (dlg > 0.01f) {
-            g.nextStratum();
+            C.layer(g);
             renderDialog(g, mouseX, mouseY);
         }
         if (edit) {

@@ -2,27 +2,149 @@ plugins {
     id "fabric-loom" version "${loom_version}"
 }
 
+// Wersja gry: ./gradlew build -Pmc=1.21.4 (domyślnie 1.21.11). Kod wspólny w src/main,
+// kod zależny od wersji w src/mc/<wersja>.
+def mc = project.findProperty("mc") ?: "1.21.11"
+def vp = new Properties()
+file("versions/${mc}.properties").withInputStream { vp.load(it) }
+ext.minecraft_version = vp.getProperty("minecraft_version")
+ext.fabric_api_version = vp.getProperty("fabric_api_version")
+if (mc != "1.21.11") layout.buildDirectory = file("build-${mc}")
+
 version = project.mod_version
 group = "dev.nyx"
 base { archivesName = "nyx" }
+
+// ── preprocesor wersji ──
+// W kodzie: //#if MC >= 12106 … //#else … //#endif (też //#elseif, zagnieżdżanie).
+// Linie z nieaktywnej gałęzi są zakomentowane jako "//$$ ", aktywne – odkomentowane.
+// Dla starszych wersji kod z src/main/java jest przetwarzany do build-<mc>/pp; 1.21.11 kompiluje się wprost.
+static int mcNum(String v) {
+    def p = v.tokenize('.')
+    return (p[0] as int) * 10000 + (p[1] as int) * 100 + (p.size() > 2 ? (p[2] as int) : 0)
+}
+ext.MC = mcNum(minecraft_version)
+def renames = (vp.getProperty("rename") ?: "").tokenize(',').collect { it.trim().tokenize('>') }.findAll { it.size() == 2 }
+def excluded = (vp.getProperty("exclude") ?: "").tokenize(',').collect { it.trim() }.findAll { it }
+
+static boolean ppCond(String expr, int mc) {
+    def m = expr.trim() =~ /^MC\s*(>=|<=|==|!=|>|<)\s*(\d+)$/
+    if (!m.matches()) throw new GradleException("Zły warunek preprocesora: " + expr)
+    int n = m.group(2) as int
+    switch (m.group(1)) {
+        case ">=": return mc >= n
+        case "<=": return mc <= n
+        case ">": return mc > n
+        case "<": return mc < n
+        case "==": return mc == n
+        default: return mc != n
+    }
+}
+
+static String ppText(String text, int mc, String file, List renames) {
+    def out = new StringBuilder()
+    // stos: [aktywny rodzic, gałąź aktywna, czy któraś gałąź już była aktywna]
+    def stack = []
+    boolean active = true
+    text.eachLine { line ->
+        def t = line.trim()
+        if (t.startsWith("//#if ")) {
+            boolean c = ppCond(t.substring(6), mc)
+            stack.push([active, c])
+            active = active && c
+            out << line << "\n"
+        } else if (t.startsWith("//#elseif ")) {
+            def top = stack.last()
+            boolean c = !top[1] && ppCond(t.substring(10), mc)
+            if (c) top[1] = true
+            active = top[0] && c
+            out << line << "\n"
+        } else if (t == "//#else") {
+            def top = stack.last()
+            boolean c = !top[1]
+            top[1] = true
+            active = top[0] && c
+            out << line << "\n"
+        } else if (t == "//#endif") {
+            if (stack.isEmpty()) throw new GradleException("Nadmiarowe //#endif w " + file)
+            active = stack.pop()[0]
+            out << line << "\n"
+        } else {
+            def ind = line.takeWhile { it == ' ' || it == '\t' }
+            def rest = line.substring(ind.length())
+            if (active) {
+                if (rest.startsWith("//\$\$ ")) rest = rest.substring(5)
+                else if (rest == "//\$\$") rest = ""
+            } else if (!rest.startsWith("//\$\$") && !rest.isEmpty()) {
+                rest = "//\$\$ " + rest
+            }
+            out << ind << rest << "\n"
+        }
+    }
+    if (!stack.isEmpty()) throw new GradleException("Brak //#endif w " + file)
+    def s = out.toString()
+    for (r in renames) {
+        s = r[0].contains('.') ? s.replace(r[0], r[1]) : s.replaceAll("\\b" + java.util.regex.Pattern.quote(r[0]) + "\\b", r[1])
+    }
+    // nazwy przemianowane w mapowaniach Mojanga 1.21.11
+    if (mc < 12111) s = s.replaceAll(/\bIdentifier\b/, "ResourceLocation")
+    return s
+}
+
+def ppDir = layout.buildDirectory.dir("pp/java")
+tasks.register("preprocess") {
+    def src = file("src/main/java")
+    inputs.dir src
+    inputs.property "mc", MC
+    inputs.property "exclude", excluded
+    inputs.property "rename", renames.collect { it.join('>') }
+    outputs.dir ppDir
+    doLast {
+        def out = ppDir.get().asFile
+        project.delete(out)
+        src.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def rel = src.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+            if (excluded.any { rel.endsWith(it) }) return
+            def dst = new File(out, rel)
+            dst.parentFile.mkdirs()
+            dst.setText(f.name.endsWith(".java") ? ppText(f.getText("UTF-8"), MC, rel, renames) : f.getText("UTF-8"), "UTF-8")
+        }
+    }
+}
+
+sourceSets {
+    main {
+        if (mc != "1.21.11") {
+            java.srcDirs = [ppDir, "src/mc/${mc}/java"]
+        } else {
+            java { srcDir "src/mc/${mc}/java" }
+        }
+        resources { srcDir "src/mc/${mc}/resources" }
+    }
+}
+if (mc != "1.21.11") tasks.named("compileJava") { dependsOn "preprocess" }
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 }
 
 processResources {
     inputs.property "version", project.version
-    filesMatching("fabric.mod.json") { expand "version": project.version }
+    inputs.property "mc", minecraft_version
+    filesMatching("fabric.mod.json") { expand "version": project.version, "mc": minecraft_version }
 }
 
-tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.compilerArgs += ["-Xmaxerrs", "5000"]
+}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21

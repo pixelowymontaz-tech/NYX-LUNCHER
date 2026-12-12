@@ -1,11 +1,10 @@
 package dev.nyx.client;
 
+import dev.nyx.client.compat.C;
 import dev.nyx.client.ui.NyxHud;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.resources.Identifier;
 
 /** Nyx Client – menu główne i HUD z wyspą. */
 public class NyxClient implements ClientModInitializer {
@@ -15,6 +14,7 @@ public class NyxClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        //#if MC >= 12111
         // skrzydła: własna warstwa gracza (nie zależy od warstwy peleryny)
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
             if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> avatar) {
@@ -24,16 +24,21 @@ public class NyxClient implements ClientModInitializer {
                 helper.register(new dev.nyx.client.ui.WingsLayer(parent));
             }
         });
+        //#endif
         ClientTickEvents.END_CLIENT_TICK.register(NyxHud::tick);
         ClientTickEvents.END_CLIENT_TICK.register(dev.nyx.client.ui.Perf::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dev.nyx.client.ui.Lyrics.update());
         ClientTickEvents.END_CLIENT_TICK.register(dev.nyx.client.ui.Modules::tick);
+        //#if MC >= 12111
         dev.nyx.client.ui.Aura.register();
+        //#endif
         dev.nyx.client.ui.Hearts.register();
+        //#if MC >= 12111
         dev.nyx.client.ui.HitFx.register();
         dev.nyx.client.ui.Trails.register();
         dev.nyx.client.ui.Hitboxes.register();
         dev.nyx.client.ui.Lyrics3D.register();
+        //#endif
         // test: -Dnyx.world=<folder świata> otwiera świat po starcie
         String world = System.getProperty("nyx.world");
         if (world != null) {
@@ -64,7 +69,7 @@ public class NyxClient implements ClientModInitializer {
         // prawy Shift w grze → menu Nyx
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             boolean down = mc.getWindow() != null
-                    && org.lwjgl.glfw.GLFW.glfwGetKey(mc.getWindow().handle(), org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+                    && org.lwjgl.glfw.GLFW.glfwGetKey(C.window(mc), org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
             if (down && !rshift && mc.screen == null && mc.player != null) {
                 mc.setScreen(new dev.nyx.client.ui.NyxPanel(null));
             }
@@ -74,6 +79,6 @@ public class NyxClient implements ClientModInitializer {
             dev.nyx.client.ui.Wallpapers.loadAsync();
             dev.nyx.client.ui.NowPlaying.start();
         });
-        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("nyx", "island"), NyxHud::render);
+        C.hud("island", NyxHud::render);
     }
 }

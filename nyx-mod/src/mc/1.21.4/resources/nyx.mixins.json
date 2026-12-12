@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "package": "dev.nyx.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftMixin",
+    "ItemInHandRendererMixin",
+    "ConnectScreenMixin",
+    "ScreenMixin",
+    "ProgressScreenMixin",
+    "CrosshairMixin",
+    "OverlayTextureMixin",
+    "AttackMixin",
+    "ClientTimeMixin",
+    "WeatherMixin",
+    "FireMixin",
+    "SwingMixin",
+    "NameTagMixin",
+    "ShowOwnNameMixin",
+    "HeartMixin",
+    "FramerateMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
