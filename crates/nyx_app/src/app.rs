@@ -53,6 +53,8 @@ pub enum LoginState {
     Waiting(DeviceCode),
     Working(String),
     Error(String),
+    /// Logowanie przez przeglądarkę: czekamy na wklejony adres.
+    Browser,
 }
 
 pub struct Task {
@@ -204,6 +206,7 @@ pub struct NyxApp {
     pub opt_sources: Option<Vec<nyx_core::options_import::Source>>,
     pub opt_pick: usize,
     pub opt_what: [bool; 3],
+    pub login_paste: String,
 }
 
 impl NyxApp {
@@ -279,6 +282,7 @@ impl NyxApp {
             opt_sources: None,
             opt_pick: 0,
             opt_what: [true, true, false],
+            login_paste: String::new(),
         };
         let mut app = app;
         // Tylko do testów: NYX_VIEW=onboarding:3 | home | versions | instance | browse | wardrobe | settings:N | console
@@ -894,6 +898,9 @@ impl NyxApp {
                 Ok(code) => code,
                 Err(e) => return set(LoginState::Error(format!("{e:#}"))),
             };
+            if cancel.load(Ordering::Relaxed) {
+                return; // w międzyczasie wybrano logowanie przez przeglądarkę
+            }
             set(LoginState::Waiting(code.clone()));
             match msa::finish_device_login(&client, &code, &cancel, |stage| set(LoginState::Working(stage.into()))) {
                 Ok(account) => {
@@ -903,7 +910,41 @@ impl NyxApp {
                     s.login = None;
                     ctx.request_repaint();
                 }
-                Err(_) if cancel.load(Ordering::Relaxed) => set(LoginState::Idle),
+                Err(_) if cancel.load(Ordering::Relaxed) => {
+                    let mut s = shared.lock().unwrap();
+                    if matches!(s.login, Some(LoginState::Waiting(_)) | Some(LoginState::Requesting)) {
+                        s.login = None;
+                    }
+                }
+                Err(e) => set(LoginState::Error(format!("{e:#}"))),
+            }
+        });
+    }
+
+    pub fn start_browser_login(&mut self) {
+        self.login_cancel.store(true, Ordering::Relaxed); // zatrzymaj ewentualne logowanie kodem
+        self.login_paste.clear();
+        let _ = open::that(msa::browser_login_url());
+        self.shared().login = Some(LoginState::Browser);
+    }
+
+    pub fn finish_browser_login(&mut self) {
+        let pasted = std::mem::take(&mut self.login_paste);
+        self.shared().login = Some(LoginState::Working("Microsoft".into()));
+        let (client, shared, ctx) = (self.client.clone(), self.shared.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            let set = |state: LoginState| {
+                shared.lock().unwrap().login = Some(state);
+                ctx.request_repaint();
+            };
+            match msa::finish_browser_login(&client, &pasted, |stage| set(LoginState::Working(stage.into()))) {
+                Ok(account) => {
+                    let mut s = shared.lock().unwrap();
+                    s.notify(format!("Zalogowano jako {}", account.name), false);
+                    s.new_account = Some(account);
+                    s.login = None;
+                    ctx.request_repaint();
+                }
                 Err(e) => set(LoginState::Error(format!("{e:#}"))),
             }
         });

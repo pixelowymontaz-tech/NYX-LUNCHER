@@ -291,4 +291,9 @@
     ("plików do skopiowania", "files to copy"),
     ("Zamknij grę przed importem – Minecraft nadpisuje ustawienia przy wyjściu.", "Close the game before importing – Minecraft overwrites settings on exit."),
     ("Poprzednie pliki zostaną zapisane jako kopia .nyx-bak.", "Previous files are kept as a .nyx-bak copy."),
+    ("Zaloguj przez przeglądarkę", "Sign in with browser"),
+    ("Zaloguj się w otwartej przeglądarce.", "Sign in in the opened browser."),
+    ("Po zalogowaniu zobaczysz pustą stronę. Skopiuj cały jej adres z paska przeglądarki i wklej tutaj.", "After signing in you'll see a blank page. Copy its whole address from the browser bar and paste it here."),
+    ("Zaloguj", "Sign in"),
+    ("Otwórz ponownie", "Open again"),
 ]

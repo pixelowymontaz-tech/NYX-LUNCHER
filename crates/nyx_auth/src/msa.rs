@@ -100,6 +100,9 @@ pub fn finish_device_login(
                 "authorization_declined" | "access_denied" => bail!("Odmówiono dostępu"),
                 other => {
                     let desc = v.get("error_description").and_then(Value::as_str).unwrap_or("");
+                    if other == "invalid_grant" {
+                        bail!("Microsoft nie przyjął logowania kodem dla tego konta. Użyj „Zaloguj przez przeglądarkę”.");
+                    }
                     bail!("Błąd Microsoft: {other} {desc}");
                 }
             }
@@ -108,6 +111,57 @@ pub fn finish_device_login(
         let tok: MsaToken = serde_json::from_value(v)?;
         return account_from_msa(client, &tok.access_token, tok.refresh_token, &on_stage);
     }
+}
+
+const REDIRECT: &str = "https://login.live.com/oauth20_desktop.srf";
+
+/// Logowanie przez przeglądarkę (dla kont, których nie przyjmuje kod z microsoft.com/link).
+/// Po zalogowaniu Microsoft przekierowuje na pustą stronę z `?code=…` w adresie.
+pub fn browser_login_url() -> String {
+    format!(
+        "https://login.live.com/oauth20_authorize.srf?client_id={CLIENT_ID}&response_type=code&scope={}&redirect_uri={}&prompt=select_account",
+        SCOPE.replace(':', "%3A"),
+        REDIRECT.replace(':', "%3A").replace('/', "%2F")
+    )
+}
+
+/// Wyciągnij kod z wklejonego adresu (albo samego kodu).
+fn code_from_paste(pasted: &str) -> Option<String> {
+    let p = pasted.trim();
+    let code = match p.find("code=") {
+        Some(i) => p[i + 5..].split(['&', '#']).next().unwrap_or(""),
+        None if !p.contains('/') && !p.contains(' ') => p,
+        None => "",
+    };
+    let code = code.replace("%24", "$").replace("%2A", "*").replace("%21", "!");
+    (!code.is_empty()).then_some(code)
+}
+
+/// Dokończ logowanie przez przeglądarkę wklejonym adresem.
+pub fn finish_browser_login(client: &Client, pasted: &str, on_stage: impl Fn(&str)) -> Result<Account> {
+    if pasted.contains("error=") {
+        bail!("Microsoft przerwał logowanie – spróbuj jeszcze raz");
+    }
+    let code = code_from_paste(pasted).ok_or_else(|| anyhow!("Wklej cały adres strony po zalogowaniu (zawiera „code=”)"))?;
+    on_stage("Microsoft");
+    let res = client
+        .post(TOKEN_URL)
+        .form(&[
+            ("client_id", CLIENT_ID),
+            ("grant_type", "authorization_code"),
+            ("code", code.as_str()),
+            ("redirect_uri", REDIRECT),
+            ("scope", SCOPE),
+        ])
+        .send()
+        .context("Brak połączenia z login.live.com")?;
+    let v: Value = res.json()?;
+    if let Some(err) = v.get("error").and_then(Value::as_str) {
+        let desc = v.get("error_description").and_then(Value::as_str).unwrap_or("");
+        bail!("Błąd Microsoft: {err} {desc} – kod jest jednorazowy i ważny kilka minut, zaloguj się jeszcze raz");
+    }
+    let tok: MsaToken = serde_json::from_value(v)?;
+    account_from_msa(client, &tok.access_token, tok.refresh_token, &on_stage)
 }
 
 /// Odśwież wygasłą sesję bez ponownego wpisywania kodu.
