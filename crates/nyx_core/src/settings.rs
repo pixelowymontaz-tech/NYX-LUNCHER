@@ -70,7 +70,7 @@ impl Default for Settings {
         Self {
             language: "pl".into(),
             theme: "nyx-dark".into(),
-            accent: [139, 92, 246],
+            accent: [124, 127, 134],
             animations: true,
             starfield: true,
             width: 1280,

@@ -1,8 +1,44 @@
-# NyxClient
+<p align="center"><img src="docs/logo.png" width="120" alt="Nyx Launcher"></p>
 
-Minimalistyczny launcher Minecraft: Java Edition napisany w Rust (egui).
+# Nyx Launcher
+
+Launcher Minecraft: Java Edition napisany w Rust (egui), z własnym modem Nyx do gry.
+
+**[⬇ Pobierz NyxLauncher.exe](https://github.com/pixelowymontaz-tech/NYX-LUNCHER/releases/latest/download/NyxLauncher.exe)**
 
 ![Start](docs/start.png)
+
+## Pobierz
+
+1. Pobierz **[NyxLauncher.exe](https://github.com/pixelowymontaz-tech/NYX-LUNCHER/releases/latest/download/NyxLauncher.exe)**
+   (albo wejdź w [Releases](https://github.com/pixelowymontaz-tech/NYX-LUNCHER/releases/latest)).
+2. Uruchom. Masz już starszą wersję? Po prostu podmień plik – instancje, konta, światy i ustawienia
+   zostają w `%APPDATA%\NyxClient`. Nic więcej nie trzeba instalować: launcher sam pobierze Minecrafta, Javę i Fabric,
+   a mod Nyx wgra do gry przy każdym uruchomieniu.
+
+> Windows może pokazać „System Windows ochronił komputer” (plik nie ma płatnego podpisu).
+> Kliknij **Więcej informacji → Uruchom mimo to**.
+
+### Autoaktualizacja
+
+Launcher **sam sprawdza GitHuba** przy każdym starcie. Gdy w Releases jest nowsza wersja:
+
+- pobiera nowy `NyxLauncher.exe` w tle (pasek w lewym dolnym rogu),
+- podmienia się i po kliknięciu **Uruchom ponownie** włącza nową wersję,
+- mod Nyx jest wbudowany w launcher, więc aktualizuje się razem z nim.
+
+### Jak wydać nową wersję (dla twórców)
+
+1. Podbij `version` w `Cargo.toml` (np. `1.0.0` → `1.0.1`).
+2. Zbuduj mod, potem launcher:
+   ```
+   cd nyx-mod && ./gradlew build && cd ..
+   cargo build --release
+   ```
+3. Na GitHubie: **Releases → Draft a new release**, tag `v1.0.1` (taki sam numer jak w `Cargo.toml`),
+   dołącz `target/release/NyxLauncher.exe` i kliknij **Publish release**.
+
+Wszyscy dostaną aktualizację przy następnym uruchomieniu launchera.
 
 ## Funkcje
 
@@ -65,11 +101,14 @@ Układ jest inspirowany OneClient (podział auth / core / app, górny pasek z za
 
 ## Budowanie
 
+Najpierw mod (launcher ma go wbudowanego), potem launcher:
+
 ```powershell
+cd nyx-mod; .\gradlew build; cd ..
 cargo build --release
 ```
 
-Plik wynikowy: `target\release\NyxClient.exe`. Dane trzymane są w `%APPDATA%\NyxClient`.
+Plik wynikowy: `target\release\NyxLauncher.exe`. Dane trzymane są w `%APPDATA%\NyxClient`.
 
 Do testów można otworzyć wybrany ekran: `NYX_VIEW=onboarding:3 | home | versions | browse | wardrobe | settings:N | console`, opcjonalnie z `NYX_THEME` i `NYX_LANG`.
 

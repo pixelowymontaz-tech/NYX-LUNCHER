@@ -9,10 +9,19 @@ mod views;
 
 use eframe::egui;
 
+fn icon() -> Option<egui::IconData> {
+    let img = image::load_from_memory(include_bytes!("../assets/logo/icon.png")).ok()?.into_rgba8();
+    let (width, height) = img.dimensions();
+    Some(egui::IconData { rgba: img.into_raw(), width, height })
+}
+
 fn main() -> eframe::Result<()> {
+    let mut viewport = egui::ViewportBuilder::default().with_title("Nyx Launcher");
+    if let Some(i) = icon() {
+        viewport = viewport.with_icon(std::sync::Arc::new(i));
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("NyxClient")
+        viewport: viewport
             .with_inner_size([1080.0, 680.0])
             .with_min_inner_size([880.0, 560.0]),
         ..Default::default()

@@ -38,32 +38,32 @@ pub const THEMES: [Palette; 4] = [
         name: "Nyx Ciemny",
         light: false,
         pixel: false,
-        bg: rgb(9, 10, 15),
-        bar: rgb(12, 13, 19),
-        surface: rgb(17, 18, 26),
-        card: rgb(20, 21, 31),
-        card_hi: rgb(28, 30, 43),
+        bg: rgb(11, 11, 12),
+        bar: rgb(15, 15, 16),
+        surface: rgb(21, 21, 23),
+        card: rgb(25, 25, 27),
+        card_hi: rgb(35, 35, 38),
         border: Color32::from_rgba_premultiplied(14, 14, 14, 14),
-        text: rgb(214, 217, 236),
+        text: rgb(220, 220, 224),
         strong: rgb(255, 255, 255),
-        muted: rgb(126, 129, 150),
-        dim: rgb(80, 83, 102),
+        muted: rgb(138, 138, 144),
+        dim: rgb(88, 88, 94),
     },
     Palette {
         id: "nyx-light",
         name: "Nyx Jasny",
         light: true,
         pixel: false,
-        bg: rgb(238, 240, 248),
-        bar: rgb(246, 247, 252),
+        bg: rgb(240, 240, 241),
+        bar: rgb(247, 247, 248),
         surface: rgb(255, 255, 255),
         card: rgb(255, 255, 255),
-        card_hi: rgb(232, 235, 246),
+        card_hi: rgb(232, 232, 234),
         border: Color32::from_rgba_premultiplied(0, 0, 0, 22),
-        text: rgb(40, 42, 58),
-        strong: rgb(14, 15, 24),
-        muted: rgb(104, 108, 128),
-        dim: rgb(150, 154, 172),
+        text: rgb(40, 40, 44),
+        strong: rgb(14, 14, 16),
+        muted: rgb(106, 106, 112),
+        dim: rgb(154, 154, 160),
     },
     Palette {
         id: "mc-dark",
@@ -101,7 +101,7 @@ pub const THEMES: [Palette; 4] = [
 
 static PALETTE: RwLock<Palette> = RwLock::new(THEMES[0]);
 static FONT_MODE: AtomicU8 = AtomicU8::new(0);
-static ACCENT: AtomicU32 = AtomicU32::new(0x8B5CF6);
+static ACCENT: AtomicU32 = AtomicU32::new(0x7C7F86);
 
 pub fn palette() -> Palette {
     *PALETTE.read().unwrap()
@@ -127,7 +127,8 @@ pub const DANGER: Color32 = Color32::from_rgb(240, 82, 98);
 pub const OK: Color32 = Color32::from_rgb(52, 199, 140);
 pub const WARN: Color32 = Color32::from_rgb(234, 179, 8);
 
-pub const ACCENTS: [[u8; 3]; 8] = [
+pub const ACCENTS: [[u8; 3]; 9] = [
+    [124, 127, 134],
     [139, 92, 246],
     [99, 102, 241],
     [59, 130, 246],
@@ -442,17 +443,33 @@ pub fn logo(ui: &mut Ui, size: f32) {
 }
 
 pub fn paint_logo(p: &egui::Painter, c: Pos2, size: f32) {
+    static TEX: std::sync::OnceLock<Option<egui::TextureHandle>> = std::sync::OnceLock::new();
+    let tex = TEX.get_or_init(|| {
+        let img = image::load_from_memory(include_bytes!("../assets/logo/logo.png")).ok()?.into_rgba8();
+        let (w, h) = img.dimensions();
+        let ci = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], img.as_raw());
+        Some(p.ctx().load_texture("nyx_logo", ci, egui::TextureOptions::LINEAR))
+    });
     let rad = size * 0.4;
     p.circle_filled(c, rad * 1.35, alpha(accent(), 0.12));
-    p.circle_filled(c, rad, accent());
-    p.circle_filled(c + vec2(rad * 0.42, -rad * 0.32), rad * 0.82, bar());
+    match tex {
+        Some(t) => {
+            let half = size * 0.5;
+            let r = Rect::from_center_size(c, vec2(half * 2.0, half * 2.0));
+            p.image(t.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), accent());
+        }
+        None => {
+            p.circle_filled(c, rad, accent());
+            p.circle_filled(c + vec2(rad * 0.42, -rad * 0.32), rad * 0.82, bar());
+        }
+    }
 }
 
 /// TĹ‚o: gradient, poĹ›wiata w kolorze akcentu i (opcjonalnie) gwiazdy.
 /// `parallax` przesuwa warstwy za kursorem.
 pub fn backdrop(painter: &egui::Painter, rect: Rect, time: f64, stars: bool, parallax: Vec2) {
     let p = palette();
-    let top = if p.light { lerp(p.bg, accent(), 0.10) } else { lerp(rgb(14, 13, 30), accent(), 0.04) };
+    let top = if p.light { lerp(p.bg, accent(), 0.10) } else { lerp(rgb(16, 16, 18), accent(), 0.04) };
     let mut mesh = egui::Mesh::default();
     for (pos, color) in [
         (rect.left_top(), top),

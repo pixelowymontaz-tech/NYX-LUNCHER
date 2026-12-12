@@ -343,7 +343,7 @@ impl NyxApp {
     // ───────────── Launcher ─────────────
 
     fn settings_launcher(&mut self, ui: &mut egui::Ui) {
-        theme::page_title(ui, "Launcher", t("Jak zachowuje się NyxClient."));
+        theme::page_title(ui, "Launcher", t("Jak zachowuje się Nyx Launcher."));
         let root = self.paths.root.clone();
         let s = &mut self.settings;
         theme::section(ui, t("Ogólne"));
@@ -504,7 +504,7 @@ impl NyxApp {
         ui.horizontal(|ui| {
             theme::logo(ui, 64.0);
             ui.vertical(|ui| {
-                ui.label(RichText::new("NyxClient").font(theme::bold(30.0)).color(theme::strong()));
+                ui.label(RichText::new("Nyx Launcher").font(theme::bold(30.0)).color(theme::strong()));
                 ui.label(RichText::new(concat!("v", env!("CARGO_PKG_VERSION"))).color(theme::muted()));
             });
         });

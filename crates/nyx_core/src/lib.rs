@@ -14,6 +14,7 @@ pub mod nyxmod;
 pub mod packs;
 pub mod paths;
 pub mod settings;
+pub mod update;
 
 use std::sync::Arc;
 

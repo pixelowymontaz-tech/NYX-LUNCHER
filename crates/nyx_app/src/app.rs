@@ -77,6 +77,16 @@ pub struct SkinBytes {
     pub cape: Option<Vec<u8>>,
 }
 
+/// Stan autoaktualizacji launchera.
+#[derive(Default, Clone, PartialEq)]
+pub enum UpdateState {
+    #[default]
+    None,
+    Downloading(String, f32),
+    Ready(String),
+    Failed(String),
+}
+
 /// Stan dzielony z wątkami w tle.
 #[derive(Default)]
 pub struct Shared {
@@ -86,6 +96,8 @@ pub struct Shared {
     /// Drugi Minecraft (konto offline) uruchomiony obok pierwszego.
     pub second: Option<Child>,
     pub second_starting: bool,
+    /// Autoaktualizacja z GitHuba.
+    pub update: UpdateState,
     pub game_started: Option<(Instant, String)>,
     pub login: Option<LoginState>,
     pub new_account: Option<Account>,
@@ -300,7 +312,101 @@ impl NyxApp {
             }
         }
         app.load_metadata();
+        app.check_update();
         app
+    }
+
+    /// Sprawdź GitHub Releases i (jeśli jest nowsza wersja) pobierz ją w tle.
+    fn check_update(&self) {
+        nyx_core::update::cleanup();
+        if std::env::var("NYX_NO_UPDATE").is_ok() {
+            return;
+        }
+        let (client, shared, ctx) = (self.client.clone(), self.shared.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            let rel = match nyx_core::update::check(&client) {
+                Ok(Some(r)) => r,
+                Ok(None) => return,
+                Err(e) => {
+                    shared.lock().unwrap().logs.push_back(format!("[Nyx] Aktualizacja: {e:#}"));
+                    return;
+                }
+            };
+            let v = rel.version.clone();
+            shared.lock().unwrap().update = UpdateState::Downloading(v.clone(), 0.0);
+            ctx.request_repaint();
+            let res = nyx_core::update::install(&client, &rel, |f| {
+                shared.lock().unwrap().update = UpdateState::Downloading(v.clone(), f);
+                ctx.request_repaint_after(Duration::from_millis(100));
+            });
+            shared.lock().unwrap().update = match res {
+                Ok(()) => UpdateState::Ready(v),
+                Err(e) => UpdateState::Failed(format!("{e:#}")),
+            };
+            ctx.request_repaint();
+        });
+    }
+
+    /// Pasek aktualizacji (lewy dolny róg).
+    fn update_banner(&mut self, ctx: &egui::Context) {
+        let (state, running) = {
+            let s = self.shared();
+            (s.update.clone(), s.child.is_some() || s.second.is_some())
+        };
+        if matches!(state, UpdateState::None) {
+            return;
+        }
+        let mut restart = false;
+        let mut close = false;
+        egui::Area::new(egui::Id::new("nyx_update"))
+            .anchor(Align2::LEFT_BOTTOM, vec2(18.0, -18.0))
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                theme::card_frame().fill(theme::surface()).show(ui, |ui| {
+                    ui.set_width(300.0);
+                    match &state {
+                        UpdateState::Downloading(v, f) => {
+                            ui.horizontal(|ui| {
+                                ui.add(egui::Spinner::new().color(theme::accent()));
+                                ui.label(RichText::new(format!("{} {v}", t("Pobieranie aktualizacji"))).font(theme::semibold(13.5)));
+                            });
+                            theme::progress(ui, Some(*f), 300.0, ctx.input(|i| i.time));
+                        }
+                        UpdateState::Ready(v) => {
+                            ui.label(RichText::new(format!("✔ {} {v}", t("Aktualizacja gotowa:"))).font(theme::semibold(13.5)).color(theme::OK));
+                            ui.label(RichText::new(t("Nowa wersja włączy się po ponownym uruchomieniu.")).size(12.0).color(theme::muted()));
+                            ui.add_space(4.0);
+                            ui.horizontal(|ui| {
+                                if running {
+                                    ui.label(RichText::new(t("Zamknij grę, żeby zrestartować.")).size(12.0).color(theme::dim()));
+                                } else if ui.button(t("Uruchom ponownie")).clicked() {
+                                    restart = true;
+                                }
+                                if ui.button(t("Później")).clicked() {
+                                    close = true;
+                                }
+                            });
+                        }
+                        UpdateState::Failed(e) => {
+                            ui.label(RichText::new(t("Nie udało się zaktualizować")).font(theme::semibold(13.5)).color(theme::DANGER));
+                            ui.label(RichText::new(e).size(11.5).color(theme::muted()));
+                            if ui.button(t("OK")).clicked() {
+                                close = true;
+                            }
+                        }
+                        UpdateState::None => {}
+                    }
+                });
+            });
+        if close {
+            self.shared().update = UpdateState::None;
+        }
+        if restart {
+            match nyx_core::update::restart() {
+                Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                Err(e) => self.notify(format!("{e:#}"), true),
+            }
+        }
     }
 
     pub fn shared(&self) -> MutexGuard<'_, Shared> {
@@ -1136,6 +1242,7 @@ impl eframe::App for NyxApp {
             }
         });
         self.floating_task(ctx);
+        self.update_banner(ctx);
         self.toasts(ctx);
     }
 }

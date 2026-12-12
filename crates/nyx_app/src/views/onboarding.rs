@@ -120,7 +120,7 @@ impl NyxApp {
         ui.add_space(20.0);
         theme::logo(ui, 72.0);
         ui.add_space(10.0);
-        Self::heading(ui, t("Witaj w NyxClient"), t("Szybki, lekki launcher Minecrafta. Skonfigurujmy go w minutę."));
+        Self::heading(ui, t("Witaj w Nyx Launcher"), t("Szybki, lekki launcher Minecrafta. Skonfigurujmy go w minutę."));
         for (icon, title, desc) in [
             ("⚡", t("Gotowy do gry"), t("Java, biblioteki i wersje pobierają się same.")),
             ("📦", t("Mody jednym kliknięciem"), t("Modrinth wbudowany – z zależnościami i dopasowaniem wersji.")),
