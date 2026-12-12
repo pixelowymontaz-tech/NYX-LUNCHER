@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Kosmetyki widoczne dla innych graczy z Nyxem: publikujemy swoje (peleryna, skrzydła) na serwerze kosmetyków Nyx
- * i pobieramy kosmetyki graczy z listy taba. Tożsamość potwierdza sessionserver Mojang (jak przy wejściu na serwer).
+ * i pobieramy kosmetyki graczy z listy taba. Tożsamość potwierdza klucz gracza z certyfikatem Mojanga (ten od podpisu czatu).
  */
 public final class Cosmetics {
     /** Serwer kosmetyków (Cloudflare Worker z folderu server/ w repozytorium). */
@@ -42,8 +42,9 @@ public final class Cosmetics {
     private static final Map<UUID, Long> ASKED = new ConcurrentHashMap<>();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     private static volatile boolean busy;
-    private static String published, pending;
-    private static long pendingSince, lastLookup;
+    private static volatile String published, pending;
+    private static volatile long pendingSince;
+    private static long lastLookup;
     private static int ticks;
 
     private Cosmetics() {
@@ -114,24 +115,50 @@ public final class Cosmetics {
 
     private static void publish(Minecraft mc, String data) {
         busy = true;
-        String name = mc.getUser().getName();
+        UUID uuid = mc.getUser().getProfileId();
         Thread t = new Thread(() -> {
             try {
+                // klucz gracza z certyfikatem Mojanga (ten sam, którym gra podpisuje czat)
+                java.util.Optional<net.minecraft.world.entity.player.ProfileKeyPair> kp = mc.getProfileKeyPairManager().prepareKeyPair()
+                        .get(20, java.util.concurrent.TimeUnit.SECONDS);
+                if (kp.isEmpty()) {
+                    // konto bez Mojanga (tryb offline) – nie próbuj w kółko
+                    published = data;
+                    return;
+                }
+                net.minecraft.world.entity.player.ProfilePublicKey.Data pub = kp.get().publicKey().data();
                 byte[] b = new byte[16];
                 new SecureRandom().nextBytes(b);
-                String serverId = HexFormat.of().formatHex(b);
-                C.joinServer(mc, serverId);
+                String id = uuid.toString().replace("-", "");
+                JsonObject msg = new JsonObject();
+                msg.addProperty("uuid", id);
+                msg.addProperty("time", System.currentTimeMillis());
+                msg.addProperty("nonce", HexFormat.of().formatHex(b));
+                msg.add("data", JsonParser.parseString(data));
+                String payload = msg.toString();
+                java.security.Signature sig = java.security.Signature.getInstance("SHA256withRSA");
+                sig.initSign(kp.get().privateKey());
+                sig.update(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                java.util.Base64.Encoder enc = java.util.Base64.getEncoder();
                 JsonObject body = new JsonObject();
-                body.addProperty("name", name);
-                body.addProperty("serverId", serverId);
-                body.add("data", JsonParser.parseString(data));
+                body.addProperty("uuid", id);
+                body.addProperty("expires", pub.expiresAt().toEpochMilli());
+                body.addProperty("key", enc.encodeToString(pub.key().getEncoded()));
+                body.addProperty("keySignature", enc.encodeToString(pub.keySignature()));
+                body.addProperty("payload", payload);
+                body.addProperty("signature", enc.encodeToString(sig.sign()));
                 HttpResponse<String> r = post("/v1/publish", body.toString());
-                // 403: konto bez Mojanga (tryb offline) – nie próbuj w kółko
-                if (r.statusCode() == 200 || r.statusCode() == 403) published = data;
+                if (r.statusCode() == 200) {
+                    published = data;
+                    System.out.println("[Nyx] Kosmetyki wysłane");
+                } else {
+                    pendingSince = System.currentTimeMillis() + 120_000;
+                    System.out.println("[Nyx] Kosmetyki: serwer odpowiedział " + r.statusCode() + " " + r.body());
+                }
             } catch (Exception e) {
                 // bez internetu / bez logowania: spróbujemy znowu za 2 minuty
                 pendingSince = System.currentTimeMillis() + 120_000;
-                System.out.println("[Nyx] Kosmetyki: nie udało się wysłać (" + e.getMessage() + ")");
+                System.out.println("[Nyx] Kosmetyki: nie udało się wysłać (" + e + ")");
             } finally {
                 busy = false;
             }

@@ -75,8 +75,4 @@ public final class C {
         return new PlayerSkin(s.texture(), s.textureUrl(), cape, s.elytraTexture(), s.model(), s.secure());
     }
 
-    /** Logowanie w sessionserver Mojang (jak przy wejściu na serwer) – potwierdza tożsamość przed serwerem kosmetyków. */
-    public static void joinServer(Minecraft mc, String serverId) throws Exception {
-        mc.getMinecraftSessionService().joinServer(mc.getUser().getProfileId(), mc.getUser().getAccessToken(), serverId);
-    }
 }
