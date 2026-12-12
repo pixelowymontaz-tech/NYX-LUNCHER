@@ -169,6 +169,9 @@ public final class MenuConfig {
     public int wgModel = 0, wgColor = 0xFF7C3AED, wgColor2 = 0xFF22D3EE;
     public float wgSize = 0.5f, wgFlap = 0.4f;
     public boolean wavey = false, capes = false, inspect = false, wcWind = false;
+    /** Wbudowana peleryna Nyx (NyxCapes.IDS). */
+    public boolean nyxCape = false;
+    public int nyxCapeId = 0;
     public int wcMovement = 1, wcStyle = 0;
     public float wcGravity = 0.45f, wcHeight = 0.4f, wcStrafe = 0.4f;
     public java.util.List<String> disabledAddons = new java.util.ArrayList<>();

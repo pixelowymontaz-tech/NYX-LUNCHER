@@ -18,7 +18,8 @@
     "NameTagMixin",
     "ShowOwnNameMixin",
     "HeartMixin",
-    "FramerateMixin"
+    "FramerateMixin",
+    "CapeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

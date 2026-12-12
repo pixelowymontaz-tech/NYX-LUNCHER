@@ -28,7 +28,8 @@
     "ShowOwnNameMixin",
     "HeartMixin",
     "RenderPipelinesAccessor",
-    "FramerateMixin"
+    "FramerateMixin",
+    "CapeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -77,6 +77,7 @@ public class NyxClient implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
             dev.nyx.client.ui.Wallpapers.loadAsync();
+            dev.nyx.client.ui.NyxCapes.ensure();
             dev.nyx.client.ui.NowPlaying.start();
         });
         C.hud("island", NyxHud::render);

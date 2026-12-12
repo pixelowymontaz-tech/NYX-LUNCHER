@@ -60,6 +60,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private static final String[][] TABS = {
             {"hud", "icon_mods"},
             {"mods", "icon_sparkle"},
+            {"cosmetics", "icon_star"},
             {"look", "icon_customize"},
             {"perf", "icon_bolt"},
             {"music", "icon_note"},
@@ -211,6 +212,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         float end = switch (TABS[tab][0]) {
             case "hud" -> hudTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
             case "mods" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, null);
+            case "cosmetics" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, "cosmetics");
             case "look" -> lookTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
             case "perf" -> perfTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
             case "music" -> musicTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
@@ -411,7 +413,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         listening = null;
     }
 
-    private static final String[] CATS = {"all", "visuals", "world", "player", "ui", "cosmetics"};
+    private static final String[] CATS = {"all", "world", "player", "ui"};
 
     private float moduleGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String forced) {
         if (forced != null) return cosmeticsGrid(g, x0, y, x1, a, mx, my, top, bottom);
@@ -443,21 +445,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         }
         y += chH + 10;
 
-        if (cat.equals("cosmetics")) return cosmeticsGrid(g, x0, y, x1, a, mx, my, top, bottom);
         List<Modules.Module> list = new ArrayList<>();
         for (Modules.Module m : Modules.ALL) {
-            boolean cos = m.category().equals("cosmetics");
-            // „Wszystkie”: każdy moduł, też kosmetyki (bez tych oznaczonych „Wkrótce”)
-            boolean show = switch (cat) {
-                //#if MC >= 12111
-                case "all" -> !(m.id().equals("knives") && Knives.SOON);
-                //#else
-                //$$ case "all" -> true;
-                //#endif
-                case "visuals" -> !cos;
-                default -> m.category().equals(cat);
-            };
-            if (show) list.add(m);
+            if (m.category().equals("cosmetics")) continue;
+            if (cat.equals("all") || m.category().equals(cat)) list.add(m);
         }
         return cards(g, list, x0, y, x1, a, mx, my, top, bottom);
     }
@@ -772,6 +763,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             case "wings" -> wingSettings(g, x0, y, x1, a, mx, my, top, bottom);
             //#endif
             case "wavey" -> waveySettings(g, x0, y, x1, a, mx, my, top, bottom);
+            case "nyxcape" -> nyxCapeSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "capes" -> capesSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "inspect" -> inspectSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "time" -> {
@@ -1149,6 +1141,41 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             ap.run();
         });
         return y;
+    }
+
+    /** Peleryny Nyx: galeria gotowych wzorów (przód peleryny), kliknięcie wybiera i włącza. */
+    private float nyxCapeSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        y = infoRow(g, x0, y, x1, a, "nyx.panel.nyxcape.info");
+        y = section(g, x0, y + 4, a, "nyxCapes");
+        int cols = 3, k = NyxCapes.width() / 64;
+        float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, ph = cw * 0.62f * 1.6f, ch = ph + 30;
+        for (int i = 0; i < NyxCapes.IDS.length; i++) {
+            int col = i % cols, row = i / cols;
+            float cx0 = x0 + col * (cw + gap), cy0 = y + row * (ch + gap), cx1 = cx0 + cw, cy1 = cy0 + ch;
+            boolean sel = c.nyxCape && c.nyxCapeId == i;
+            boolean over = in(mx, my, cx0, cy0, cx1, cy1) && my >= top && my < bottom;
+            float hv = hov("cape" + i, over);
+            float sk = Math.max(0, Math.min(1, spring("capesel" + i, sel ? 1 : 0).update(sel ? 1 : 0, dt, 260, 22)));
+            if (sk > 0.01f) Draw.shadow(g, cx0, cy0, cx1, cy1, 12, 6, Draw.alpha(Draw.withAlpha(accent(), 0x55), a * sk));
+            Draw.rect(g, cx0, cy0, cx1, cy1, 12, Draw.alpha(Draw.lerpColor(0x12FFFFFF, Draw.withAlpha(accent(), 0x2A), sk), a));
+            if (hv > 0.01f) Draw.rect(g, cx0, cy0, cx1, cy1, 12, Draw.alpha(0x0AFFFFFF, a * hv));
+            // przód peleryny: 10×16 jednostek od (1, 1)
+            float pw = ph / 1.6f, px = (cx0 + cx1) / 2 - pw / 2, py = cy0 + 8 - hv * 2;
+            Draw.rect(g, px - 1, py - 1, px + pw + 1, py + ph + 1, 3, Draw.alpha(0x40000000, a));
+            Draw.region(g, NyxCapes.texture(i), px, py, pw, ph, k, k, 10 * k, 16 * k, NyxCapes.width(), NyxCapes.height(), Draw.alpha(0xFFFFFFFF, a));
+            Draw.string(g, Draw.text(Component.translatable("nyx.cape." + NyxCapes.IDS[i]), Draw.SEMIBOLD), (cx0 + cx1) / 2, cy1 - 17, 0.78f, 0,
+                    Draw.alpha(sel ? 0xFFFFFFFF : 0xAAFFFFFF, a));
+            final int idx = i;
+            if (over) hits.add(new Hit(cx0, cy0, cx1, cy1, () -> {
+                boolean off = c.nyxCape && c.nyxCapeId == idx;
+                c.nyxCapeId = idx;
+                c.nyxCape = !off;
+                MenuConfig.save();
+            }));
+        }
+        int rows = (NyxCapes.IDS.length + cols - 1) / cols;
+        return y + rows * (ch + gap) + 4;
     }
 
     private float capesSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {

@@ -72,4 +72,9 @@ public final class C {
     public static void layer(GuiGraphics g) {
         g.nextStratum();
     }
+
+    /** Ta sama skórka z inną peleryną (elytra bez własnej tekstury użyje peleryny). */
+    public static PlayerSkin withCape(PlayerSkin s, Identifier cape) {
+        return new PlayerSkin(s.body(), new net.minecraft.core.ClientAsset.ResourceTexture(cape, cape), s.elytra(), s.model(), s.secure());
+    }
 }

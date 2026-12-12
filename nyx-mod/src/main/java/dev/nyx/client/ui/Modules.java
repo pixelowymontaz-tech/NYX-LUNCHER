@@ -58,6 +58,7 @@ public final class Modules {
             //#if MC >= 12111
             new Module("wings", "icon_wings", "cosmetics", () -> c().wings, v -> c().wings = v),
             //#endif
+            new Module("nyxcape", "icon_cape_star", "cosmetics", () -> c().nyxCape, v -> c().nyxCape = v),
             new Module("wavey", "icon_cape", "cosmetics", () -> c().wavey, v -> {
                 c().wavey = v;
                 if (v) Addons.enable(Addons.WAVEY);
