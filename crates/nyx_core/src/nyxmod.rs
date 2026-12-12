@@ -34,6 +34,20 @@ pub const BLUR_PLUS: &str = "NK39zBp2";
 /// Gryzą się z naszym zestawem: VulkanMod (zastępuje renderer Sodium) i Voxy (drugi system LOD).
 pub const CONFLICTS: &[(&str, &str)] = &[("JYQhtZtO", "VulkanMod"), ("fxxUqruK", "Voxy")];
 
+/// Włącz / wyłącz jar moda (`.jar` ⇄ `.jar.disabled`).
+fn set_jar_enabled(mods: &std::path::Path, file: &str, on: bool, sink: &Sink) {
+    let base = file.trim_end_matches(".disabled");
+    let (jar, off) = (mods.join(base), mods.join(format!("{base}.disabled")));
+    if on && off.exists() && !jar.exists() {
+        let _ = fs::rename(&off, &jar);
+    } else if !on && jar.exists() {
+        let _ = fs::remove_file(&off);
+        if fs::rename(&jar, &off).is_ok() {
+            sink(Event::Log(format!("[Nyx] Wyłączono {base} (daleki teren wyłączony w launcherze)")));
+        }
+    }
+}
+
 pub fn supported(mc: &str) -> bool {
     SUPPORTED.contains(&mc)
 }
@@ -122,11 +136,16 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
     }
 
     // fake chunki – doinstalowane też w starszych instancjach
-    if settings.optimize && !modrinth::installed_index(inst).contains_key(FAR_CHUNKS) {
-        stage(sink, "Optymalizacja: fake chunki (Distant Horizons)");
+    // Distant Horizons tylko na życzenie – potrafi zabrać większość FPS na słabszym sprzęcie
+    let far = settings.optimize && settings.far_chunks;
+    if far && !modrinth::installed_index(inst).contains_key(FAR_CHUNKS) {
+        stage(sink, "Daleki teren (Distant Horizons)");
         if let Err(e) = modrinth::install(client, inst, FAR_CHUNKS, sink) {
             sink(Event::Log(format!("[Nyx] Distant Horizons: {e:#}")));
         }
+    }
+    if let Some(file) = modrinth::installed_index(inst).get(FAR_CHUNKS) {
+        set_jar_enabled(&mods, file, far, sink);
     }
 
     // dodatki sterowane z panelu Nyx (peleryny, inspekcja): wyłączone w grze = odłączone przy starcie

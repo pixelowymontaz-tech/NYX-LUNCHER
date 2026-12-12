@@ -298,4 +298,8 @@
     ("Otwórz ponownie", "Open again"),
     ("Zaloguj się w okienku Microsoft…", "Sign in in the Microsoft window…"),
     ("Launcher sam odbierze logowanie – nic nie trzeba kopiować.", "The launcher picks up the sign-in itself – nothing to copy."),
+    ("Daleki teren", "Far terrain"),
+    ("Distant Horizons: widać bardzo daleko, ale na słabszym komputerze mocno spada FPS.", "Distant Horizons: see very far, but FPS drops a lot on weaker computers."),
+    ("Mocna karta graficzna", "Dedicated graphics card"),
+    ("Na laptopach z dwiema kartami uruchamiaj grę na tej mocniejszej.", "On laptops with two GPUs, run the game on the stronger one."),
 ]

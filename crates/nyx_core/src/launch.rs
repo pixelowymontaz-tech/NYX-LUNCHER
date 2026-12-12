@@ -124,6 +124,10 @@ pub fn spawn(prep: &Prepared, inst: &Instance, auth: &LaunchAuth, settings: &Set
         }
     }
 
+    if settings.high_perf_gpu {
+        prefer_dedicated_gpu(&prep.java);
+    }
+
     // Wrapper (np. `prime-run`, `gamemoderun`) – java staje się jego argumentem.
     let mut wrapper = settings.wrapper_cmd.split_whitespace();
     let mut cmd = match wrapper.next() {
@@ -162,3 +166,26 @@ fn pipe(stream: impl Read + Send + 'static, sink: Sink) {
         }
     });
 }
+
+/// Windows: każ uruchamiać tę Javę na mocnej karcie graficznej (jak „Ustawienia grafiki → Wysoka wydajność”).
+/// Bez tego laptopy z dwiema kartami często odpalają grę na zintegrowanej – kilka razy mniej FPS.
+#[cfg(windows)]
+fn prefer_dedicated_gpu(java: &std::path::Path) {
+    use winreg::enums::HKEY_CURRENT_USER;
+    let Ok((key, _)) = winreg::RegKey::predef(HKEY_CURRENT_USER).create_subkey(r"Software\Microsoft\DirectX\UserGpuPreferences") else {
+        return;
+    };
+    for exe in [java.to_path_buf(), java.with_file_name("javaw.exe")] {
+        if exe.exists() {
+            let name = exe.display().to_string();
+            let cur: Option<String> = key.get_value(&name).ok();
+            // nie nadpisuj, jeśli gracz sam ustawił coś w Windowsie
+            if cur.is_none() {
+                let _ = key.set_value(&name, &"GpuPreference=2;");
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn prefer_dedicated_gpu(_: &std::path::Path) {}
