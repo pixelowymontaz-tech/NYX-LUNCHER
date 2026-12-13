@@ -842,11 +842,13 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 v -> c.lyExit = v);
         y = section(g, x0, y + 4, a, "lyPlace");
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lySize", c.lySize, Math.round((0.5f + c.lySize * 1.5f) * 100) + "%", v -> c.lySize = v);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lyDistance", c.lyDistance,
-                String.format(java.util.Locale.ROOT, "%.0f", c.lyAnchor == 2 ? 40 + c.lyDistance * 40 : 2 + c.lyDistance * 28) + " " + Component.translatable("nyx.panel.unit.blocks").getString(),
+        // na niebie odległość nie ma znaczenia (tekst jest jak niebo), a wysokość to kąt nad horyzontem
+        if (c.lyAnchor != 2) y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lyDistance", c.lyDistance,
+                String.format(java.util.Locale.ROOT, "%.0f", 2 + c.lyDistance * 28) + " " + Component.translatable("nyx.panel.unit.blocks").getString(),
                 v -> c.lyDistance = v);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lyHeight", c.lyHeight,
-                String.format(java.util.Locale.ROOT, "%+.1f", (c.lyHeight - 0.5f) * 3), v -> c.lyHeight = v);
+                c.lyAnchor == 2 ? Math.round(18 + c.lyHeight * 50) + "°" : String.format(java.util.Locale.ROOT, "%+.1f", (c.lyHeight - 0.5f) * 3),
+                v -> c.lyHeight = v);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lyHistory", c.lyHistory / 3f, String.valueOf(c.lyHistory),
                 v -> c.lyHistory = Math.round(v * 3));
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lyOffset", (c.lyOffset + 2000) / 4000f,

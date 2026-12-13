@@ -22,7 +22,8 @@ import java.util.Random;
 /**
  * Lyrics 3D: tekst aktualnie granej piosenki w świecie gry, zsynchronizowany z muzyką.
  * Tryby: cały wers, słowo po słowie (karaoke) i rozsypane słowa w przestrzeni.
- * Tekst podąża za kamerą (z miękkim opóźnieniem) albo zostaje w miejscu.
+ * Tekst podąża za kamerą (z miękkim opóźnieniem), zostaje w miejscu (i płynnie przelatuje przed ciebie) albo wisi na niebie.
+ * W walce przygasa i ucieka nad celownik.
  */
 public final class Lyrics3D {
     public static final FontDescription[] FONTS = {
@@ -53,8 +54,12 @@ public final class Lyrics3D {
     private static double clock = -1;
     private static float time, dt = 1 / 60f, vis, nextComet = 1, away;
     private static long lastNs;
-    private static Vec3 center;
-    private static Vector3f dir;
+    /** Docelowy punkt tekstu (tryb „w powietrzu”) i punkt, w którym tekst jest teraz (płynnie dogania cel). */
+    private static Vec3 center, pos;
+    private static Vector3f dir, skyDir;
+    /** Walka: 0..1 (płynnie), do kiedy trwa; przenosiny: przezroczystość przy dalekim skoku. */
+    private static float combat, combatUntil, tpAlpha = 1;
+    private static boolean tpSnap;
 
     private Lyrics3D() {
     }
@@ -124,47 +129,92 @@ public final class Lyrics3D {
         Vec3 cp = cam.position();
         Vector3f fwd = new Vector3f(cam.forwardVector());
         boolean sky = c.lyAnchor == 2;
-        float dist = sky ? 40 + c.lyDistance * 40 : 2 + c.lyDistance * 28, hOff = (c.lyHeight - 0.5f) * 3 + (sky ? dist * 0.45f : 0);
-        if (sky) {
-            // na niebie: kierunek tylko poziomy, wysoko nad horyzontem
-            float hl = (float) Math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
-            if (hl > 0.01f) fwd.set(fwd.x / hl, 0, fwd.z / hl);
-        }
+
+        // walka: oberwałeś albo uderzyłeś kogoś – tekst przygasa i ucieka wyżej, żeby nie zasłaniać celownika
+        var pl = mc.player;
+        if (pl.hurtTime > 0 || (pl.getLastHurtMob() != null && pl.tickCount - pl.getLastHurtMobTimestamp() < 10)) combatUntil = time + 4;
+        combat = Draw.approach(combat, time < combatUntil ? 1 : 0, time < combatUntil ? 4 : 1.2f, dt);
+
         Vec3 base;
-        if (c.lyAnchor == 0) {
-            // za kamerą: kierunek dogania wzrok z lekkim opóźnieniem – tekst „pływa” w przestrzeni
-            if (dir == null) dir = new Vector3f(fwd);
-            dir.lerp(fwd, 1 - (float) Math.exp(-dt * 6)).normalize();
-            base = cp.add(dir.x * dist, dir.y * dist + hOff, dir.z * dist);
-            center = null;
-        } else {
-            // w miejscu: gdy odejdziesz albo odwrócisz się na dłużej – tekst teleportuje się przed ciebie
-            if (center != null) {
-                Vec3 v = center.subtract(cp);
-                double len = v.length(), dot = len > 0 ? (v.x * fwd.x + v.y * fwd.y + v.z * fwd.z) / len : -1;
-                away = len > dist * 3 || dot < (sky ? 0.2 : 0.3) ? away + dt : 0;
-                if (away > 2f || len > dist * 5) {
-                    center = null;
-                    away = 0;
-                    for (Shown sh : shown) if (sh.died < 0) sh.born = time;
-                }
-            }
-            if (center == null) center = cp.add(fwd.x * dist, fwd.y * dist + hOff, fwd.z * dist);
-            base = center;
+        float dist;
+        if (sky) {
+            // na niebie: jak niebo – stoi nad horyzontem, idzie tylko za obrotem głowy (z opóźnieniem), nie za ruchem
+            dist = 24;
+            float hl = (float) Math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
+            Vector3f h = hl > 0.01f ? new Vector3f(fwd.x / hl, 0, fwd.z / hl) : new Vector3f(0, 0, 1);
+            if (skyDir == null) skyDir = new Vector3f(h);
+            skyDir.lerp(h, 1 - (float) Math.exp(-dt * (2.2f - combat))).normalize();
+            double elev = Math.toRadians(18 + c.lyHeight * 50 + combat * 8);
+            base = cp.add(skyDir.x * Math.cos(elev) * dist, Math.sin(elev) * dist, skyDir.z * Math.cos(elev) * dist);
+            center = pos = null;
             dir = null;
-            if (sky && center != null && Math.abs(center.y - (cp.y + hOff)) > dist) center = null;
+            tpAlpha = 1;
+        } else {
+            dist = 2 + c.lyDistance * 28;
+            float hOff = (c.lyHeight - 0.5f) * 3 + combat * (1.2f + dist * 0.12f);
+            skyDir = null;
+            if (c.lyAnchor == 0) {
+                // za kamerą: kierunek dogania wzrok z lekkim opóźnieniem – tekst „pływa” w przestrzeni; w walce wolniej i bez patrzenia w dół
+                Vector3f want = new Vector3f(fwd);
+                if (combat > 0) want.y = Math.max(want.y, -0.15f * combat);
+                want.normalize();
+                if (dir == null) dir = new Vector3f(want);
+                dir.lerp(want, 1 - (float) Math.exp(-dt * (6 - 3.5f * combat))).normalize();
+                base = cp.add(dir.x * dist, dir.y * dist + hOff, dir.z * dist);
+                center = pos = null;
+                tpAlpha = 1;
+            } else {
+                // w miejscu: gdy odejdziesz albo odwrócisz się na dłużej – tekst płynnie przelatuje przed ciebie
+                if (center != null) {
+                    Vec3 v = center.subtract(cp);
+                    double len = v.length(), dot = len > 0 ? (v.x * fwd.x + v.y * fwd.y + v.z * fwd.z) / len : -1;
+                    // w walce kręcisz się – nie przenoś tekstu za każdym obrotem, tylko gdy naprawdę odejdziesz
+                    boolean lost = len > dist * 3 || dot < 0.3;
+                    away = lost ? away + dt * (1 - 0.6f * combat) : 0;
+                    if (away > 1.2f || len > dist * 5) {
+                        center = null;
+                        away = 0;
+                    }
+                }
+                if (center == null) {
+                    Vector3f f = new Vector3f(fwd);
+                    f.y = Math.max(-0.35f, Math.min(0.6f, f.y));
+                    f.normalize();
+                    center = cp.add(f.x * dist, f.y * dist + hOff, f.z * dist);
+                    // daleki skok (teleport, perła, inny wymiar) – zgaś, przeskocz, rozjaśnij; bliski – przeleć
+                    if (pos != null && pos.distanceTo(center) > dist * 4) tpSnap = true;
+                }
+                if (pos == null) pos = center;
+                if (tpSnap) {
+                    tpAlpha = Draw.approach(tpAlpha, 0, 9, dt);
+                    if (tpAlpha < 0.03f) {
+                        pos = center;
+                        tpSnap = false;
+                    }
+                } else {
+                    tpAlpha = Draw.approach(tpAlpha, 1, 5, dt);
+                    double k = 1 - Math.exp(-dt * 5.5);
+                    pos = pos.add(center.subtract(pos).scale(k));
+                }
+                base = pos;
+                dir = null;
+            }
         }
+        float alphaMul = tpAlpha * (1 - 0.5f * combat);
 
         PoseStack ps = ctx.matrices();
         SubmitNodeCollector q = ctx.commandQueue();
-        float s = 0.06f * (0.5f + c.lySize * 1.5f) * dist / 4f * (sky ? 1.6f : 1);
+        float s = 0.06f * (0.5f + c.lySize * 1.5f) * dist / 4f * (sky ? 2.4f : 1);
         ps.pushPose();
         ps.translate(base.x - cp.x, base.y - cp.y, base.z - cp.z);
         ps.mulPose(cam.rotation());
         ps.scale(s, -s, s);
         Font font = mc.font;
-        for (Shown sh : shown) drawLine(ps, q, font, sh, c);
-        comets(ps, q, font, c);
+        float v0 = vis;
+        vis *= alphaMul;
+        for (Shown sh : shown) drawLine(ps, q, font, sh, c, sky);
+        comets(ps, q, font, c, sky);
+        vis = v0;
         ps.popPose();
     }
 
@@ -183,16 +233,17 @@ public final class Lyrics3D {
             if (back || blank || s.slot > c.lyHistory) die(s);
         }
         if (blank) return;
-        if (c.lyAnchor >= 1 && center != null) {
+        if (c.lyAnchor == 1 && center != null) {
             // w miejscu: nowy wers pojawia się tam, gdzie patrzysz, jeśli stary punkt zniknął z widoku
             Camera cam = mc.gameRenderer.getMainCamera();
             Vec3 v = center.subtract(cam.position());
             Vector3f f = new Vector3f(cam.forwardVector());
             double len = v.length();
             double dot = len > 0 ? (v.x * f.x + v.y * f.y + v.z * f.z) / len : -1;
-            float dist = c.lyAnchor == 2 ? 40 + c.lyDistance * 40 : 2 + c.lyDistance * 28;
-            if (dot < 0.6 || len > dist * 3 || len < dist * 0.4) {
+            float dist = 2 + c.lyDistance * 28;
+            if (combat < 0.5f && (dot < 0.6 || len > dist * 3 || len < dist * 0.4)) {
                 center = null;
+                pos = null;
                 shown.forEach(Lyrics3D::die);
             }
         }
@@ -216,7 +267,7 @@ public final class Lyrics3D {
         return (Math.round(Math.max(0, Math.min(1, a)) * 255) << 24) | (rgb & 0xFFFFFF);
     }
 
-    private static void drawLine(PoseStack ps, SubmitNodeCollector q, Font font, Shown sh, MenuConfig c) {
+    private static void drawLine(PoseStack ps, SubmitNodeCollector q, Font font, Shown sh, MenuConfig c, boolean sky) {
         float slot = sh.slotAnim.update(sh.slot, dt, 170, 20);
         float a = vis * (float) Math.pow(0.45, Math.max(0, slot));
         float scale = (float) Math.pow(0.78, Math.max(0, slot));
@@ -270,7 +321,7 @@ public final class Lyrics3D {
         int total = Math.max(1, sh.line.text().length()), chars = 0;
         int typed = c.lyEnter == 3 ? Math.round(enter * total) : Integer.MAX_VALUE;
         boolean current = sh.slot == 0 && sh.died < 0;
-        Font.DisplayMode mode = c.lyThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
+        Font.DisplayMode mode = c.lyThrough || sky ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
         float lineH = 12;
 
         ps.pushPose();
@@ -355,7 +406,7 @@ public final class Lyrics3D {
     }
 
     /** Komety: świecące kropki z ogonem przelatujące za tekstem. */
-    private static void comets(PoseStack ps, SubmitNodeCollector q, Font font, MenuConfig c) {
+    private static void comets(PoseStack ps, SubmitNodeCollector q, Font font, MenuConfig c, boolean sky) {
         boolean any = shown.stream().anyMatch(s -> s.died < 0);
         if (c.lyComets && any && vis > 0.5f && time > nextComet) {
             float side = RND.nextBoolean() ? 1 : -1;
@@ -363,7 +414,7 @@ public final class Lyrics3D {
                     -side * (150 + RND.nextFloat() * 90), 25 + RND.nextFloat() * 25, time, 1.3f + RND.nextFloat() * 0.5f});
             nextComet = time + 0.9f + RND.nextFloat() * 1.6f;
         }
-        Font.DisplayMode mode = c.lyThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
+        Font.DisplayMode mode = c.lyThrough || sky ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
         FormattedCharSequence dot = word("•", Draw.REGULAR).getVisualOrderText();
         float dw = font.width(word("•", Draw.REGULAR));
         int rgb = c.lyColor & 0xFFFFFF;
