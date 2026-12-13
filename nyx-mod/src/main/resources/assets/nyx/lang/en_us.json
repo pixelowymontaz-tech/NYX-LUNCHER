@@ -759,5 +759,9 @@
   "nyx.panel.hbStyle.box": "Box",
   "nyx.panel.hbStyle.glow": "Glow",
   "nyx.panel.soon": "SOON",
-  "nyx.panel.soon.desc": "This feature is still in the works."
+  "nyx.panel.soon.desc": "This feature is still in the works.",
+  "nyx.module.lockitems": "Lock items",
+  "nyx.module.lockitems.desc": "Lock hotbar slots – you can't drop or move them",
+  "nyx.panel.lockKey": "Lock key",
+  "nyx.panel.lockKey.desc": "In game locks the held slot, in inventory the slot under the cursor"
 }

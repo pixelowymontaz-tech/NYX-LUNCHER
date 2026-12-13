@@ -172,6 +172,11 @@ public final class MenuConfig {
     /** Wbudowana peleryna Nyx (NyxCapes.IDS). */
     public boolean nyxCape = false;
     public int nyxCapeId = 0;
+    /** Lock items: włączone + zablokowane sloty paska (bity 0–8). */
+    public boolean lockItems = true;
+    public int lockedSlots = 0;
+    /** Klawisz blokowania slotu (GLFW), domyślnie L. */
+    public int lockKey = 76;
     public int wcMovement = 1, wcStyle = 0;
     public float wcGravity = 0.45f, wcHeight = 0.4f, wcStrafe = 0.4f;
     public java.util.List<String> disabledAddons = new java.util.ArrayList<>();

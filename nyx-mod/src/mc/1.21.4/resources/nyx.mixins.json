@@ -19,7 +19,10 @@
     "ShowOwnNameMixin",
     "HeartMixin",
     "FramerateMixin",
-    "CapeMixin"
+    "CapeMixin",
+    "ContainerScreenAccessor",
+    "LockItemsMixin",
+    "LockDropMixin"
   ],
   "injectors": {
     "defaultRequire": 1

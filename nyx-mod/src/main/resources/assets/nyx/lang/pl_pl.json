@@ -759,5 +759,9 @@
   "nyx.panel.hbStyle.box": "Pudełko",
   "nyx.panel.hbStyle.glow": "Poświata",
   "nyx.panel.soon": "WKRÓTCE",
-  "nyx.panel.soon.desc": "Ta funkcja jest jeszcze w przygotowaniu."
+  "nyx.panel.soon.desc": "Ta funkcja jest jeszcze w przygotowaniu.",
+  "nyx.module.lockitems": "Blokada itemów",
+  "nyx.module.lockitems.desc": "Zablokuj sloty paska – nie wyrzucisz ich i nie przesuniesz",
+  "nyx.panel.lockKey": "Klawisz blokady",
+  "nyx.panel.lockKey.desc": "W grze blokuje trzymany slot, w ekwipunku slot pod kursorem"
 }

@@ -666,6 +666,28 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         Draw.rect(g, kx, ty + 2, kx + tH - 4, ty + tH - 2, (tH - 4) / 2, Draw.alpha(0xFFFFFFFF, a));
     }
 
+    /** Lock items: klawisz blokowania slotu (kliknij i naciśnij nowy). */
+    private float lockSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        float rh = 30;
+        boolean wait = "lockKey".equals(listening);
+        boolean vis = in(mx, my, x0 - 6, Math.max(y, top), x1 + 6, Math.min(y + rh, bottom));
+        float h = hov("rowlockKey", vis);
+        if (h > 0.01f) Draw.rect(g, x0 - 6, y, x1 + 6, y + rh, 9, Draw.alpha(0x0CFFFFFF, a * h));
+        Draw.string(g, Draw.text(Component.translatable("nyx.panel.lockKey"), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, Draw.text(Component.translatable("nyx.panel.lockKey.desc"), Draw.REGULAR), x0, y + 17, 0.68f, -1,
+                Draw.alpha(0x77FFFFFF, a));
+        String label = wait ? Component.translatable("nyx.module.press").getString() : Modules.keyName(c.lockKey);
+        float sz = 0.66f, ch = 13;
+        float w = Draw.width(Draw.text(label, Draw.SEMIBOLD), sz) + 22, cx = x1 - w, cy = y + rh / 2 - ch / 2;
+        int bg = wait ? Draw.withAlpha(accent(), 0x50 + (int) (0x30 * (0.5f + 0.5f * Math.sin(time * 6)))) : 0x16FFFFFF + ((int) (h * 0x14) << 24);
+        Draw.rect(g, cx, cy, x1, cy + ch, ch / 2, Draw.alpha(bg, a));
+        Draw.image(g, Draw.tex("icon_key"), cx + 6, cy + 3.5f, 6, 6, 128, 128, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, Draw.text(label, Draw.SEMIBOLD), cx + 15, cy + 3.8f, sz, -1, Draw.alpha(0xFFFFFFFF, a));
+        if (vis) hits.add(new Hit(x0 - 6, y, x1 + 6, y + rh, () -> listening = wait ? null : "lockKey"));
+        return y + rh + 2;
+    }
+
     /** Pigułka ze skrótem (wyrównana do prawej krawędzi xr). Zwraca jej szerokość. */
     private float bindChip(GuiGraphics g, Modules.Module m, float xr, float y, float a, int mx, int my, float top, float bottom, boolean small) {
         boolean wait = m.id().equals(listening);
@@ -764,6 +786,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             //#endif
             case "wavey" -> waveySettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "nyxcape" -> nyxCapeSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            case "lockitems" -> lockSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "inspect" -> inspectSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "time" -> {
                 int nyxTick = Math.round(c.tcTime * 24000) % 24000, nyxHour = (nyxTick / 1000 + 6) % 24, nyxMin = (nyxTick % 1000) * 60 / 1000;
@@ -1674,6 +1697,14 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
+        if ("lockKey".equals(listening)) {
+            if (e.key() != GLFW.GLFW_KEY_ESCAPE && e.key() != GLFW.GLFW_KEY_RIGHT_SHIFT) {
+                MenuConfig.get().lockKey = e.key();
+                MenuConfig.save();
+            }
+            listening = null;
+            return true;
+        }
         if (listening != null) {
             Modules.Module m = Modules.get(listening);
             if (m != null && e.key() != GLFW.GLFW_KEY_ESCAPE) {
