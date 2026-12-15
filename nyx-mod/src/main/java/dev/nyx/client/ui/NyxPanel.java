@@ -1208,7 +1208,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         MenuConfig c = MenuConfig.get();
         y = infoRow(g, x0, y, x1, a, "nyx.panel.nyxcape.info");
         y = section(g, x0, y + 4, a, "nyxCapes");
-        int cols = 3, k = NyxCapes.width() / 64;
+        int cols = 3;
         float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, ph = cw * 0.62f * 1.6f, ch = ph + 30;
         for (int n = 0; n < NyxCapes.ORDER.length; n++) {
             int i = NyxCapes.ORDER[n];
@@ -1226,7 +1226,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             // przód peleryny: 10×16 jednostek od (1, 1)
             float pw = ph / 1.6f, px = (cx0 + cx1) / 2 - pw / 2, py = cy0 + 8 - hv * 2;
             Draw.rect(g, px - 1, py - 1, px + pw + 1, py + ph + 1, 3, Draw.alpha(0x40000000, a));
-            Draw.region(g, NyxCapes.texture(i), px, py, pw, ph, k, k, 10 * k, 16 * k, NyxCapes.width(), NyxCapes.height(), Draw.alpha(0xFFFFFFFF, a));
+            // animuje się tylko wybrana i najechana (reszta stoi – inaczej 14 animacji naraz)
+            int k = NyxCapes.width(i) / 64;
+            Draw.region(g, NyxCapes.texture(i, sel || over), px, py, pw, ph, k, k, 10 * k, 16 * k, NyxCapes.width(i), NyxCapes.height(i),
+                    Draw.alpha(0xFFFFFFFF, a));
             Draw.string(g, Draw.text(Component.translatable("nyx.cape." + NyxCapes.IDS[i]), Draw.SEMIBOLD), (cx0 + cx1) / 2, cy1 - 17, 0.78f, 0,
                     Draw.alpha(sel ? 0xFFFFFFFF : 0xAAFFFFFF, a));
             if (NyxCapes.animated(i)) {
