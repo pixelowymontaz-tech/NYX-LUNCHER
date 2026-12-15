@@ -763,5 +763,16 @@
   "nyx.module.lockitems": "Lock items",
   "nyx.module.lockitems.desc": "Lock hotbar slots – you can't drop or move them",
   "nyx.panel.lockKey": "Lock key",
-  "nyx.panel.lockKey.desc": "In game locks the held slot, in inventory the slot under the cursor"
+  "nyx.panel.lockKey.desc": "In game locks the held slot, in inventory the slot under the cursor",
+  "nyx.module.nohurtcam": "No hurt camera",
+  "nyx.module.nohurtcam.desc": "The camera doesn't shake when you get hit",
+  "nyx.cape.nyxgold": "Nyx Gold",
+  "nyx.cape.blackhole": "Black hole",
+  "nyx.cape.lava": "Lava",
+  "nyx.cape.storm": "Storm",
+  "nyx.cape.matrix": "Matrix",
+  "nyx.cape.synthwave": "Synthwave",
+  "nyx.cape.plasma": "Plasma",
+  "nyx.cape.sakura": "Sakura",
+  "nyx.cape.animated": "ANIMATED"
 }

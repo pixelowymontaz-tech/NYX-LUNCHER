@@ -174,6 +174,10 @@ public final class MenuConfig {
     public int nyxCapeId = 0;
     /** Lock items: włączone + zablokowane sloty paska (bity 0–8). */
     public boolean lockItems = true;
+    /** No hurt camera: bez przechylenia kamery po oberwaniu. */
+    public boolean noHurtCam = false;
+    /** Flashback: mody wyłączone na czas powtórki (do przywrócenia), po przecinku. */
+    public String replayOff = "";
     public int lockedSlots = 0;
     /** Klawisz blokowania slotu (GLFW), domyślnie L. */
     public int lockKey = 76;

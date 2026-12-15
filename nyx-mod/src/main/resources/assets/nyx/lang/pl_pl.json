@@ -763,5 +763,16 @@
   "nyx.module.lockitems": "Blokada itemów",
   "nyx.module.lockitems.desc": "Zablokuj sloty paska – nie wyrzucisz ich i nie przesuniesz",
   "nyx.panel.lockKey": "Klawisz blokady",
-  "nyx.panel.lockKey.desc": "W grze blokuje trzymany slot, w ekwipunku slot pod kursorem"
+  "nyx.panel.lockKey.desc": "W grze blokuje trzymany slot, w ekwipunku slot pod kursorem",
+  "nyx.module.nohurtcam": "Bez trzęsienia kamery",
+  "nyx.module.nohurtcam.desc": "Kamera nie przechyla się, gdy oberwiesz",
+  "nyx.cape.nyxgold": "Nyx Złoty",
+  "nyx.cape.blackhole": "Czarna dziura",
+  "nyx.cape.lava": "Lawa",
+  "nyx.cape.storm": "Burza",
+  "nyx.cape.matrix": "Matrix",
+  "nyx.cape.synthwave": "Synthwave",
+  "nyx.cape.plasma": "Plazma",
+  "nyx.cape.sakura": "Sakura",
+  "nyx.cape.animated": "ANIMOWANA"
 }

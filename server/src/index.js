@@ -5,7 +5,7 @@
 
 import { MOJANG_KEYS } from "./mojang-keys.js";
 
-const CAPES = ["nyx", "galaxy", "flame", "ocean", "aurora", "sunset", "carbon", "rainbow", "ice"];
+const CAPES = ["nyx", "nyxgold", "galaxy", "blackhole", "aurora", "flame", "lava", "ocean", "storm", "matrix", "synthwave", "plasma", "sakura", "sunset", "rainbow", "ice", "carbon"];
 const MAX_LOOKUP = 100;
 
 function json(body, status = 200) {

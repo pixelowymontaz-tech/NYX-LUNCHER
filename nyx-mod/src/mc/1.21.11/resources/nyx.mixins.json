@@ -32,7 +32,8 @@
     "CapeMixin",
     "ContainerScreenAccessor",
     "LockItemsMixin",
-    "LockDropMixin"
+    "LockDropMixin",
+    "NoHurtCamMixin"
   ],
   "injectors": {
     "defaultRequire": 1

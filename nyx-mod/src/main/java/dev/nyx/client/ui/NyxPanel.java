@@ -445,12 +445,34 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         }
         y += chH + 10;
 
-        List<Modules.Module> list = new ArrayList<>();
-        for (Modules.Module m : Modules.ALL) {
-            if (m.category().equals("cosmetics")) continue;
-            if (cat.equals("all") || m.category().equals(cat)) list.add(m);
+        // „Wszystkie”: grupy według kategorii z nagłówkiem; w każdej grupie alfabetycznie
+        int idx = 0;
+        for (int ci = 1; ci < CATS.length; ci++) {
+            if (!cat.equals("all") && !cat.equals(CATS[ci])) continue;
+            List<Modules.Module> list = new ArrayList<>();
+            for (Modules.Module m : Modules.ALL) if (m.category().equals(CATS[ci])) list.add(m);
+            if (list.isEmpty()) continue;
+            list.sort(java.util.Comparator.comparing(m -> m.name().getString().toLowerCase(java.util.Locale.ROOT)));
+            if (cat.equals("all")) y = groupHeader(g, x0, y, x1, a, CATS[ci], list);
+            y = cards(g, list, x0, y, x1, a, mx, my, top, bottom, idx) + 6;
+            idx += list.size();
         }
-        return cards(g, list, x0, y, x1, a, mx, my, top, bottom);
+        return y;
+    }
+
+    /** Nagłówek grupy modów: nazwa kategorii, ile włączonych, linia. */
+    private float groupHeader(GuiGraphics g, float x0, float y, float x1, float a, String category, List<Modules.Module> list) {
+        int on = 0;
+        for (Modules.Module m : list) if (m.enabled()) on++;
+        String name = Component.translatable("nyx.module.cat." + category).getString().toUpperCase(java.util.Locale.ROOT);
+        float nw = Draw.width(Draw.text(name, Draw.BOLD), 0.66f);
+        Draw.string(g, Draw.text(name, Draw.BOLD), x0 + 2, y + 4, 0.66f, -1, Draw.alpha(Draw.withAlpha(accent(), 0xFF), a));
+        String cnt = on + " / " + list.size();
+        float cw = Draw.width(Draw.text(cnt, Draw.SEMIBOLD), 0.62f);
+        Draw.rect(g, x1 - cw - 12, y + 1, x1, y + 13, 6, Draw.alpha(on > 0 ? Draw.withAlpha(accent(), 0x40) : 0x14FFFFFF, a));
+        Draw.string(g, Draw.text(cnt, Draw.SEMIBOLD), x1 - cw / 2 - 6, y + 4.2f, 0.62f, 0, Draw.alpha(on > 0 ? 0xFFFFFFFF : 0x88FFFFFF, a));
+        Draw.rect(g, x0 + nw + 10, y + 7, x1 - cw - 20, y + 8, 0, Draw.alpha(0x14FFFFFF, a));
+        return y + 20;
     }
 
     /** Kosmetyki: duże karty modeli 3D z podglądem, pod nimi peleryny i animacje. */
@@ -614,12 +636,19 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     //#endif
 
     private float cards(GuiGraphics g, List<Modules.Module> list, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
-        float gap = 8, cw = (x1 - x0 - gap) / 2, chh = 74;
+        return cards(g, list, x0, y, x1, a, mx, my, top, bottom, 0);
+    }
+
+    /** Siatka kart: 3 kolumny w szerokim oknie, 2 w węższym; karty poza widokiem pomijane. */
+    private float cards(GuiGraphics g, List<Modules.Module> list, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, int idx0) {
+        int cols = x1 - x0 >= 520 ? 3 : 2;
+        float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, chh = 74;
         for (int i = 0; i < list.size(); i++) {
-            float mx0 = x0 + (i % 2) * (cw + gap), my0 = y + (i / 2) * (chh + gap);
-            moduleCard(g, list.get(i), mx0, my0, mx0 + cw, my0 + chh, a, mx, my, top, bottom, i);
+            float mx0 = x0 + (i % cols) * (cw + gap), my0 = y + (i / cols) * (chh + gap);
+            if (my0 + chh < top - 10 || my0 > bottom + 10) continue;
+            moduleCard(g, list.get(i), mx0, my0, mx0 + cw, my0 + chh, a, mx, my, top, bottom, Math.min(idx0 + i, 8));
         }
-        return y + ((list.size() + 1) / 2) * (chh + gap);
+        return y + ((list.size() + cols - 1) / cols) * (chh + gap);
     }
 
     private void moduleCard(GuiGraphics g, Modules.Module m, float x0, float y0, float x1, float y1, float a, int mx, int my, float top, float bottom,
@@ -638,6 +667,13 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         if (onk > 0.01f) Draw.shadow(g, x0, y0, x1, y1, 13, 6, Draw.alpha(Draw.withAlpha(accent, 0x55), a * onk * pop));
         Draw.rect(g, x0, y0, x1, y1, 13, Draw.alpha(Draw.lerpColor(0x12FFFFFF, Draw.withAlpha(accent, 0x22), onk * 0.8f), a * pop));
         if (hv > 0.01f) Draw.rect(g, x0, y0, x1, y1, 13, Draw.alpha(0x0AFFFFFF, a * hv * pop));
+        // włączony: świecący pasek akcentu u dołu karty
+        if (onk > 0.01f) {
+            float bw = (x1 - x0 - 26) * onk, bx = (x0 + x1) / 2 - bw / 2;
+            Draw.rect(g, bx, y1 - 3, bx + bw, y1 - 1.5f, 1, Draw.alpha(Draw.withAlpha(accent, 0xCC), a * pop));
+        }
+        // najechany: strzałka „ustawienia”
+        if (hv > 0.01f) Draw.string(g, Draw.text("›", Draw.BOLD), x1 - 44 + hv * 3, y0 + 15, 1.1f, 0, Draw.alpha(0x88FFFFFF, a * hv * pop));
         // ikona
         float ir = 12, icx = x0 + 10 + ir, icy = y0 + 10 + ir;
         Draw.rect(g, icx - ir, icy - ir, icx + ir, icy + ir, ir, Draw.alpha(Draw.lerpColor(0x1CFFFFFF, accent | 0xFF000000, onk), a * pop));
@@ -1174,9 +1210,12 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = section(g, x0, y + 4, a, "nyxCapes");
         int cols = 3, k = NyxCapes.width() / 64;
         float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, ph = cw * 0.62f * 1.6f, ch = ph + 30;
-        for (int i = 0; i < NyxCapes.IDS.length; i++) {
-            int col = i % cols, row = i / cols;
+        for (int n = 0; n < NyxCapes.ORDER.length; n++) {
+            int i = NyxCapes.ORDER[n];
+            int col = n % cols, row = n / cols;
             float cx0 = x0 + col * (cw + gap), cy0 = y + row * (ch + gap), cx1 = cx0 + cw, cy1 = cy0 + ch;
+            // poza widokiem: nie rysuj (i nie animuj tekstury)
+            if (cy1 < top || cy0 > bottom) continue;
             boolean sel = c.nyxCape && c.nyxCapeId == i;
             boolean over = in(mx, my, cx0, cy0, cx1, cy1) && my >= top && my < bottom;
             float hv = hov("cape" + i, over);
@@ -1190,6 +1229,13 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             Draw.region(g, NyxCapes.texture(i), px, py, pw, ph, k, k, 10 * k, 16 * k, NyxCapes.width(), NyxCapes.height(), Draw.alpha(0xFFFFFFFF, a));
             Draw.string(g, Draw.text(Component.translatable("nyx.cape." + NyxCapes.IDS[i]), Draw.SEMIBOLD), (cx0 + cx1) / 2, cy1 - 17, 0.78f, 0,
                     Draw.alpha(sel ? 0xFFFFFFFF : 0xAAFFFFFF, a));
+            if (NyxCapes.animated(i)) {
+                // znaczek „animowana” w rogu karty
+                String an = Component.translatable("nyx.cape.animated").getString();
+                float bw = Draw.width(Draw.text(an, Draw.BOLD), 0.5f) + 8;
+                Draw.rect(g, cx1 - bw - 5, cy0 + 5, cx1 - 5, cy0 + 13, 4, Draw.alpha(Draw.withAlpha(accent(), 0xCC), a));
+                Draw.string(g, Draw.text(an, Draw.BOLD), cx1 - 5 - bw / 2, cy0 + 7, 0.5f, 0, Draw.alpha(0xFFFFFFFF, a));
+            }
             final int idx = i;
             if (over) hits.add(new Hit(cx0, cy0, cx1, cy1, () -> {
                 boolean off = c.nyxCape && c.nyxCapeId == idx;
@@ -1198,7 +1244,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 MenuConfig.save();
             }));
         }
-        int rows = (NyxCapes.IDS.length + cols - 1) / cols;
+        int rows = (NyxCapes.ORDER.length + cols - 1) / cols;
         return y + rows * (ch + gap) + 4;
     }
 

@@ -31,6 +31,8 @@ public class NyxClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(dev.nyx.client.ui.Modules::tick);
         ClientTickEvents.END_CLIENT_TICK.register(dev.nyx.client.ui.Cosmetics::tick);
         dev.nyx.client.ui.LockItems.register();
+        ClientTickEvents.END_CLIENT_TICK.register(dev.nyx.client.ui.ReplayGuard::tick);
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> dev.nyx.client.ui.NyxCapes.tick());
         //#if MC >= 12111
         dev.nyx.client.ui.Aura.register();
         //#endif
