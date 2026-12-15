@@ -172,6 +172,8 @@ public final class MenuConfig {
     /** Wbudowana peleryna Nyx (NyxCapes.IDS). */
     public boolean nyxCape = false;
     public int nyxCapeId = 0;
+    /** Animacje peleryn Nyx (wyłączone = nieruchoma klatka, zero kosztu). */
+    public boolean nyxCapeAnim = true;
     /** Lock items: włączone + zablokowane sloty paska (bity 0–8). */
     public boolean lockItems = true;
     /** No hurt camera: bez przechylenia kamery po oberwaniu. */

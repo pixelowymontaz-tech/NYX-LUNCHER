@@ -33,6 +33,8 @@ public final class NyxCapes {
     });
     private static final int[][] READY = new int[64][];
     private static final boolean[] PENDING = new boolean[64];
+    /** Wolne bufory klatek do ponownego użycia (bez śmieci co klatkę). */
+    private static final int[][] SPARE = new int[64][];
     private static final Identifier[] TEX = new Identifier[IDS.length];
     private static final DynamicTexture[] DYN = new DynamicTexture[IDS.length];
     /** Kiedy (tick) tekstura była ostatnio potrzebna – animujemy tylko używane. */
@@ -86,7 +88,7 @@ public final class NyxCapes {
     public static void tick() {
         ticks++;
         // 10 klatek/s, najwyżej PER_UPDATE peleryn na raz (po kolei), tylko używane
-        if (!built || ticks % 2 != 0) return;
+        if (!built || ticks % 2 != 0 || !MenuConfig.get().nyxCapeAnim) return;
         float t = ticks / 20f;
         int done = 0;
         for (int n = 0; n < IDS.length && done < PER_UPDATE; n++) {
@@ -105,6 +107,9 @@ public final class NyxCapes {
                 int k = k(i), w = 46 * k;
                 for (int y = 0, o = 0; y < 22 * k; y++) for (int x = 0; x < w; x++, o++) if (buf[o] != 0) img.setPixel(x, y, buf[o]);
                 DYN[i].upload();
+                synchronized (READY) {
+                    SPARE[i] = buf;
+                }
             }
             // następna klatka – liczona w tle
             synchronized (READY) {
@@ -113,7 +118,12 @@ public final class NyxCapes {
             }
             final int idx = i;
             WORKER.execute(() -> {
-                int[] out = frame(idx, t);
+                int[] spare;
+                synchronized (READY) {
+                    spare = SPARE[idx];
+                    SPARE[idx] = null;
+                }
+                int[] out = frame(idx, t, spare);
                 synchronized (READY) {
                     READY[idx] = out;
                     PENDING[idx] = false;
@@ -148,10 +158,10 @@ public final class NyxCapes {
     }
 
     /** Klatka jako tablica pikseli obszaru peleryny i elytry (46k × 22k), 0 = puste. */
-    private static int[] frame(int i, float t) {
+    private static int[] frame(int i, float t, int[] reuse) {
         time = t;
         int k = k(i), w = 46 * k;
-        int[] out = new int[w * 22 * k];
+        int[] out = reuse != null && reuse.length == w * 22 * k ? reuse : new int[w * 22 * k];
         for (int y = 0, o = 0; y < 22 * k; y++) for (int x = 0; x < w; x++, o++) out[o] = pixel(i, x / (float) k, y / (float) k);
         return out;
     }

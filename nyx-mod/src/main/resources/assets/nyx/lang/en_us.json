@@ -774,5 +774,7 @@
   "nyx.cape.synthwave": "Synthwave",
   "nyx.cape.plasma": "Plasma",
   "nyx.cape.sakura": "Sakura",
-  "nyx.cape.animated": "ANIMATED"
+  "nyx.cape.animated": "ANIMATED",
+  "nyx.panel.nyxCapeAnim": "Cape animations",
+  "nyx.panel.nyxCapeAnim.desc": "Turn off if the game lags – capes stay still"
 }

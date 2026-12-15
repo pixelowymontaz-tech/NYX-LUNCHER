@@ -774,5 +774,7 @@
   "nyx.cape.synthwave": "Synthwave",
   "nyx.cape.plasma": "Plazma",
   "nyx.cape.sakura": "Sakura",
-  "nyx.cape.animated": "ANIMOWANA"
+  "nyx.cape.animated": "ANIMOWANA",
+  "nyx.panel.nyxCapeAnim": "Animacje peleryn",
+  "nyx.panel.nyxCapeAnim.desc": "Wyłącz, jeśli gra laguje – peleryny będą nieruchome"
 }
