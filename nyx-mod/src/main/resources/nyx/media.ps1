@@ -13,13 +13,16 @@ function Await($op, $type) {
 }
 [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime] | Out-Null
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$last = $null; $props = $null; $loop = 0
 while ($true) {
+    $loop++
     $s = $null
     foreach ($x in $mgr.GetSessions()) { if ($x.SourceAppUserModelId -like '*Spotify*') { $s = $x } }
     if (-not $s) { $s = $mgr.GetCurrentSession() }
     if ($s -and (Test-Path $CmdFile)) {
         $c = (Get-Content $CmdFile -Raw).Trim()
         Remove-Item $CmdFile -Force
+        $props = $null
         switch ($c) {
             'toggle' { Await ($s.TryTogglePlayPauseAsync()) ([bool]) | Out-Null }
             'next' { Await ($s.TrySkipNextAsync()) ([bool]) | Out-Null }
@@ -28,10 +31,20 @@ while ($true) {
     }
     if (-not $s) {
         [Console]::Out.WriteLine('{"active":false}')
+        $props = $null
+        [Console]::Out.Flush()
+        Start-Sleep -Milliseconds 1500
+        continue
     } else {
-        $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
         $pb = $s.GetPlaybackInfo()
         $tl = $s.GetTimelineProperties()
+        # tytuł/wykonawca tylko gdy utwór mógł się zmienić (inna długość / sesja) albo co ~3 s – mniej pracy w tle
+        $sig = "$($s.SourceAppUserModelId)|$($tl.EndTime.Ticks)|$($tl.StartTime.Ticks)"
+        if (-not $props -or $sig -ne $last -or $loop % 6 -eq 0) {
+            $props = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+            $last = $sig
+        }
+        $p = $props
         $pos = $tl.Position.TotalSeconds
         if ($pb.PlaybackStatus -eq 4) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
         $o = [ordered]@{

@@ -331,7 +331,7 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         LocalDateTime now = LocalDateTime.now();
         String date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale()));
         date = Character.toUpperCase(date.charAt(0)) + date.substring(1);
-        String clock = now.format(DateTimeFormatter.ofPattern("HH:mm"));
+        String clock = now.format(NyxHud.HHMM);
         float gj = glitch * a;
         bandRnd.setSeed(glitchSeed);
         float jx = gj > 0 ? (bandRnd.nextFloat() - 0.5f) * 8 * gj : 0;

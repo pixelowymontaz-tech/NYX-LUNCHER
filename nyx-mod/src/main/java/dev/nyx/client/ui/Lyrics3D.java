@@ -49,6 +49,17 @@ public final class Lyrics3D {
     private static final List<float[]> comets = new ArrayList<>();
     private static final List<Shown> shown = new ArrayList<>();
     private static final Random RND = new Random();
+
+    /** Stały pseudolosowy skrót (zamiast new Random w każdej klatce). */
+    private static long mix(long z) {
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
+    }
+
+    private static float unit(long bits) {
+        return (bits & 0x1FFFFF) / (float) 0x200000;
+    }
     private static int cur = Integer.MIN_VALUE;
     private static String track = "";
     private static double clock = -1;
@@ -348,10 +359,10 @@ public final class Lyrics3D {
                     wy = -2.5f * bump;
                 } else if (c.lyMode == 2) {
                     // rozsypane: każde słowo w innym miejscu przestrzeni, lekko unosi się
-                    Random rr = new Random(sh.seed * 31 + i);
-                    wx = (rr.nextFloat() * 2 - 1) * 40 - (x + ww[i] / 2) * 0.35f;
-                    wy = (rr.nextFloat() * 2 - 1) * 20;
-                    wz = (rr.nextFloat() * 2 - 1) * 50;
+                    long hs = mix(sh.seed * 31 + i);
+                    wx = (unit(hs) * 2 - 1) * 40 - (x + ww[i] / 2) * 0.35f;
+                    wy = (unit(hs >>> 21) * 2 - 1) * 20;
+                    wz = (unit(hs >>> 42) * 2 - 1) * 50;
                     wx += (float) Math.sin(time * 0.7 + i * 1.3) * 2.5f;
                     wy += (float) Math.cos(time * 0.9 + i * 1.7) * 2f;
                     if (current) {

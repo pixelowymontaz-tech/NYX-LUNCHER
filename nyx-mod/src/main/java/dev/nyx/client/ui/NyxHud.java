@@ -136,6 +136,8 @@ public final class NyxHud {
         return Component.literal(C.keyPath(dim));
     }
 
+    static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+
     private static String worldName(Minecraft mc) {
         if (mc.getSingleplayerServer() != null) {
             return mc.getSingleplayerServer().getWorldData().getLevelName();
@@ -180,7 +182,7 @@ public final class NyxHud {
         int sw = g.guiWidth();
 
         boolean expanded = System.currentTimeMillis() < expandUntil;
-        String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        String time = LocalTime.now().format(HHMM);
         Component tTime = Draw.text(time, Draw.SEMIBOLD);
         boolean music = MenuConfig.get().music && MenuConfig.get().islandMusic && NowPlaying.active && NowPlaying.playing;
         Component tName = music ? clipText(NowPlaying.title, 130) : Draw.text(worldName(mc), Draw.SEMIBOLD);
@@ -266,7 +268,19 @@ public final class NyxHud {
         G2.pop(g);
     }
 
+    private static String clipKey;
+    private static float clipMax;
+    private static Component clipVal;
+
+    /** Przycięty tytuł – liczony raz na zmianę tytułu (wcześniej co klatkę, z mierzeniem tekstu w pętli). */
     private static Component clipText(String s, float max) {
+        if (s != null && s.equals(clipKey) && max == clipMax && clipVal != null) return clipVal;
+        clipKey = s;
+        clipMax = max;
+        return clipVal = clip(s == null ? "" : s, max);
+    }
+
+    private static Component clip(String s, float max) {
         Component c = Draw.text(s, Draw.SEMIBOLD);
         while (s.length() > 1 && Draw.width(c, 0.8f) > max) {
             s = s.substring(0, s.length() - 1);
@@ -275,15 +289,23 @@ public final class NyxHud {
         return c;
     }
 
+    /** Liczba z 2 miejscami po przecinku (bez String.format w każdej klatce). */
+    private static String two(double v) {
+        long r = Math.round(Math.abs(v) * 100);
+        String s = (v < 0 && r != 0 ? "-" : "") + r / 100 + ".";
+        long f = r % 100;
+        return s + (f < 10 ? "0" : "") + f;
+    }
+
     private static void renderStats(GuiGraphics g, Minecraft mc) {
         Vec3 p = mc.player.position();
         int ping = ping(mc);
         MenuConfig cfg = MenuConfig.get();
         java.util.List<String[]> rows = new java.util.ArrayList<>();
-        if (cfg.coords) rows.add(new String[]{"XYZ", String.format("%d %d %d", (int) Math.floor(p.x), (int) Math.floor(p.y), (int) Math.floor(p.z))});
+        if (cfg.coords) rows.add(new String[]{"XYZ", (int) Math.floor(p.x) + " " + (int) Math.floor(p.y) + " " + (int) Math.floor(p.z)});
         if (cfg.ping) rows.add(new String[]{mc.isSingleplayer() ? "Single" : "Multi", ping >= 0 && !mc.isSingleplayer() ? ping + " ms" : ""});
         if (cfg.fps) rows.add(new String[]{"FPS", String.valueOf(mc.getFps())});
-        if (cfg.bps) rows.add(new String[]{"BPS", String.format("%.2f", bps)});
+        if (cfg.bps) rows.add(new String[]{"BPS", two(bps)});
         if (rows.isEmpty()) {
             boxes.remove("stats");
             return;

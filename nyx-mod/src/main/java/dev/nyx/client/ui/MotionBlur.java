@@ -63,6 +63,11 @@ public final class MotionBlur {
                 remember();
                 return;
             }
+            // kamera stoi – nie ma czego rozmywać, pomijamy cały pełnoekranowy przebieg
+            if (cam.distanceToSqr(prevCam) < 1e-10 && view.equals(prevView, 1e-6f) && proj.equals(prevProj, 1e-6f)) {
+                remember();
+                return;
+            }
             PostChain chain = mc.getShaderManager().getPostChain(ID, LevelTargetBundle.MAIN_TARGETS);
             if (chain == null) return;
             if (chain != patched) patch(chain);

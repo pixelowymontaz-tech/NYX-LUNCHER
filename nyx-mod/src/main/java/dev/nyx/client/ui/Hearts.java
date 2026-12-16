@@ -227,8 +227,11 @@ public final class Hearts {
 
     private static String fmt(float hearts) {
         float r = Math.round(hearts * 2) / 2f;
-        return r == (int) r ? Integer.toString((int) r) : String.format(java.util.Locale.ROOT, "%.1f", r);
+        return r == (int) r ? Integer.toString((int) r) : (int) r + ".5";
     }
+
+    private static final float[][] BUF = {new float[64 * 4], new float[64 * 4]};
+    private static int frame;
 
     private static void render(W3.Frame ctx) {
         MenuConfig c = MenuConfig.get();
@@ -241,7 +244,9 @@ public final class Hearts {
         float size = 0.11f * (0.6f + c.htScale * 1.2f), step = size * 0.9f, h = size / 2;
         Objective obj = hpObjective(mc.level.getScoreboard());
         // dane do jednego wspólnego wywołania: x, y, z (względem kamery), rodzaj
-        float[] buf = new float[64 * 4];
+        // dwa bufory na zmianę – rysowanie jest odroczone, więc nie nadpisujemy danych bieżącej klatki
+        frame ^= 1;
+        float[] buf = BUF[frame];
         int n = 0;
         java.util.List<Object[]> labels = c.htNumber ? new java.util.ArrayList<>() : null;
         for (Entity e : mc.level.entitiesForRendering()) {
@@ -270,7 +275,7 @@ public final class Hearts {
                 maxH = 10;
             }
             int total = maxH + (abs + 1) / 2, perRow = Math.min(10, total), rows = (total + perRow - 1) / perRow;
-            if ((n + total) * 4 > buf.length) buf = Arrays.copyOf(buf, Math.max(buf.length * 2, (n + total) * 4));
+            if ((n + total) * 4 > buf.length) buf = BUF[frame] = Arrays.copyOf(buf, Math.max(buf.length * 2, (n + total) * 4));
             for (int i = 0; i < total; i++) {
                 int kind;
                 if (i < maxH) {

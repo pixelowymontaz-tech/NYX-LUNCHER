@@ -28,7 +28,15 @@ void main() {
     float len = length(vel);
     if (len > Params.z) vel *= Params.z / len;
 
-    int n = int(Params.y);
+    // smuga krótsza niż pół piksela – bez rozmycia (1 odczyt zamiast 6–16)
+    vec2 px = vel * vec2(textureSize(InSampler, 0));
+    float pxLen = length(px);
+    if (pxLen < 0.5) {
+        fragColor = vec4(texture(InSampler, texCoord).rgb, 1.0);
+        return;
+    }
+    // próbek tyle, ile pikseli ma smuga (najwyżej ustawiona jakość)
+    int n = int(clamp(ceil(pxLen), 3.0, Params.y));
     vec3 acc = vec3(0.0);
     float total = 0.0;
     for (int i = 0; i < n; i++) {
