@@ -573,13 +573,17 @@ pub fn shadow_under(painter: &egui::Painter, center: Pos2, radius: Vec2) {
     }
 }
 
-/// Odśwież animację z limitem: ~60 FPS gdy okno jest aktywne, 10 FPS w tle, nic gdy zminimalizowane.
-/// (zamiast `request_repaint()`, które rysuje z pełną częstotliwością monitora i zabiera moc grze)
+/// Gra jest uruchomiona (ustawiane przez aplikację co klatkę).
+pub static GAME_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Odśwież animację z limitem: ~60 FPS gdy okno jest aktywne (30 FPS, gdy w tle działa gra),
+/// a w tle / zminimalizowane – wcale (rysujemy tylko po zdarzeniach), żeby nie zabierać mocy grze.
+/// (zamiast `request_repaint()`, które rysuje z pełną częstotliwością monitora)
 pub fn animate(ctx: &egui::Context) {
     let (focused, minimized) = ctx.input(|i| (i.viewport().focused.unwrap_or(true), i.viewport().minimized.unwrap_or(false)));
-    if minimized {
+    if minimized || !focused {
         return;
     }
-    let ms = if focused { 16 } else { 100 };
+    let ms = if GAME_RUNNING.load(std::sync::atomic::Ordering::Relaxed) { 33 } else { 16 };
     ctx.request_repaint_after(std::time::Duration::from_millis(ms));
 }

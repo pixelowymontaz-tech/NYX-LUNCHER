@@ -138,6 +138,12 @@ pub fn prepare(client: &Client, paths: &Paths, inst: &Instance, java_override: O
 
 fn base_version(client: &Client, paths: &Paths, id: &str) -> Result<VersionJson> {
     let path = paths.versions().join(id).join(format!("{id}.json"));
+    // JSON wersji Mojanga nigdy się nie zmienia – kopia z dysku oszczędza 2 zapytania do sieci przy każdym starcie
+    if let Some(v) = crate::paths::read_json::<VersionJson>(&path) {
+        if v.downloads.is_some() && v.asset_index.is_some() {
+            return Ok(v);
+        }
+    }
     match manifest::fetch_manifest(client, paths) {
         Ok(m) => {
             let entry = m

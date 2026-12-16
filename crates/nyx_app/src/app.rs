@@ -1025,7 +1025,7 @@ impl NyxApp {
             }
         };
         let waited = self.started.elapsed();
-        if (ready && waited > Duration::from_millis(700)) || waited > Duration::from_secs(5) {
+        if (ready && waited > Duration::from_millis(300)) || waited > Duration::from_secs(4) {
             self.splash_done = true;
             self.view_since = Instant::now();
             return false;
@@ -1048,11 +1048,13 @@ impl NyxApp {
                 ui.painter().circle_filled(c + vec2(-12.0 + i as f32 * 12.0, 76.0), 3.0, theme::alpha(theme::accent(), a));
             }
         });
-        ctx.request_repaint();
+        // ekran startowy: 60 FPS zamiast pełnej częstotliwości monitora
+        ctx.request_repaint_after(Duration::from_millis(16));
         true
     }
 
     fn sync_from_background(&mut self, ctx: &egui::Context) {
+        theme::GAME_RUNNING.store(self.shared().child.is_some(), std::sync::atomic::Ordering::Relaxed);
         let select = self.shared().select.take();
         if let Some(id) = select {
             self.reload_instances();
@@ -1307,7 +1309,7 @@ impl eframe::App for NyxApp {
             1.0
         };
         if fade < 1.0 {
-            ctx.request_repaint();
+            ctx.request_repaint_after(Duration::from_millis(16));
         }
 
         egui::CentralPanel::default().frame(Frame::new().fill(theme::bg())).show(ctx, |ui| {

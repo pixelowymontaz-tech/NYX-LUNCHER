@@ -180,7 +180,9 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
     // mod Nyx
     let nyx = nyx_jar(&inst.mc_version).filter(|_| settings.nyx_mod);
     if let Some(nyx) = nyx {
-        if fs::read(&jar).map(|b| b != nyx).unwrap_or(true) {
+        // najpierw rozmiar (bez czytania 17 MB), dopiero przy zgodnym rozmiarze porównanie zawartości
+        let same = fs::metadata(&jar).map(|m| m.len() == nyx.len() as u64).unwrap_or(false) && fs::read(&jar).map(|b| b == nyx).unwrap_or(false);
+        if !same {
             fs::write(&jar, nyx)?;
             sink(Event::Log(format!("[Nyx] Mod Nyx dodany do {}", inst.name)));
         }

@@ -95,9 +95,23 @@ fn try_fetch(client: &Client, d: &Download) -> Result<()> {
     Ok(())
 }
 
+/// Które pliki trzeba pobrać – sprawdzanie tysięcy plików (assety) równolegle na kilku wątkach.
+fn missing(jobs: Vec<Download>) -> Vec<Download> {
+    if jobs.len() < 256 {
+        return jobs.into_iter().filter(Download::needed).collect();
+    }
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(2, 8);
+    let chunk = jobs.len().div_ceil(threads);
+    let flags: Vec<bool> = std::thread::scope(|s| {
+        let parts: Vec<_> = jobs.chunks(chunk).map(|c| s.spawn(move || c.iter().map(Download::needed).collect::<Vec<_>>())).collect();
+        parts.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+    });
+    jobs.into_iter().zip(flags).filter_map(|(j, need)| need.then_some(j)).collect()
+}
+
 /// Pobierz wiele plików równolegle, raportując postęp.
 pub fn fetch_all(client: &Client, jobs: Vec<Download>, sink: &Sink) -> Result<()> {
-    let jobs: Vec<Download> = jobs.into_iter().filter(Download::needed).collect();
+    let jobs = missing(jobs);
     let total = jobs.len();
     if total == 0 {
         return Ok(());

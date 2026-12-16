@@ -24,6 +24,12 @@ pub fn profile(client: &Client, paths: &Paths, mc: &str, loader: &str) -> Result
     let id = format!("fabric-loader-{loader}-{mc}");
     let path = paths.versions().join(&id).join(format!("{id}.json"));
     let url = format!("{META}/versions/loader/{mc}/{loader}/profile/json");
+    // profil konkretnej wersji loadera się nie zmienia – bez pobierania przy każdym starcie
+    if let Some(v) = crate::paths::read_json::<VersionJson>(&path) {
+        if !v.libraries.is_empty() {
+            return Ok(v);
+        }
+    }
     net::cached_json(client, &url, &path, None)
         .with_context(|| format!("Fabric {loader} nie wspiera Minecraft {mc}"))
 }
