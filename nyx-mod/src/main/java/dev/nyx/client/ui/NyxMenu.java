@@ -98,6 +98,9 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         buttons.clear();
         buttons.add(new Btn("single", "nyx.menu.single", () -> mc.setScreen(new SelectWorldScreen(this))));
         buttons.add(new Btn("multi", "nyx.menu.multi", this::openServers));
+        if (FabricLoader.getInstance().isModLoaded("flashback")) {
+            buttons.add(new Btn("replay", "nyx.menu.replays", this::openReplays));
+        }
         if (FabricLoader.getInstance().isModLoaded("modmenu")) {
             buttons.add(new Btn("mods", "nyx.menu.mods", this::openModMenu));
         }
@@ -121,6 +124,16 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         ipBox.setValue(ip);
         nameBox.setHint(Component.translatable("nyx.servers.name").withColor(0x88FFFFFF));
         ipBox.setHint(Component.literal("play.example.com").withColor(0x88FFFFFF));
+    }
+
+    /** Lista powtórek Flashbacka. */
+    private void openReplays() {
+        try {
+            Class<?> c = Class.forName("com.moulberry.flashback.screen.select_replay.SelectReplayScreen");
+            Minecraft.getInstance().setScreen((Screen) c.getConstructor(Screen.class).newInstance(this));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            System.err.println("[Nyx] Flashback: " + e);
+        }
     }
 
     private void openModMenu() {

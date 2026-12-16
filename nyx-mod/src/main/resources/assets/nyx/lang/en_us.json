@@ -1,6 +1,7 @@
 {
   "nyx.menu.single": "Singleplayer",
   "nyx.menu.multi": "Multiplayer",
+  "nyx.menu.replays": "Replays (Flashback)",
   "nyx.menu.mods": "Mods",
   "nyx.menu.settings": "Settings",
   "nyx.menu.quit": "Quit",
