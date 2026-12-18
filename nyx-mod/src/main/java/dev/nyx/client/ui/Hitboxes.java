@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
 
 /**
  * Własne hitboxy Nyx (niezależne od F3+B): narożniki / pudełko / poświata: kolory wg typu, grubość, wypełnienie, linia oczu, kierunek patrzenia,
@@ -45,12 +44,12 @@ public final class Hitboxes {
         if (!c.hitboxes || mc.level == null || mc.player == null || mc.options.hideGui) return;
         Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 cp = cam.position();
-        Vector3fc F = cam.forwardVector();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         double maxD = 16 + c.hbDistance * 112;
         double maxD2 = maxD * maxD;
         Entity target = mc.crosshairPickEntity;
         int rainbow = java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000) / 4000f, 0.7f, 1f) & 0xFFFFFF;
+        ViewCull.begin(mc);
         // zbierz dane wszystkich pudełek do jednego wywołania (linie) i jednego (wypełnienie);
         // dwa zestawy buforów na zmianę – rysowanie jest odroczone, więc nie nadpisujemy danych bieżącej klatki
         frame ^= 1;
@@ -65,7 +64,8 @@ public final class Hitboxes {
             double rx = p.x - cp.x, ry = p.y - cp.y, rz = p.z - cp.z, d2 = rx * rx + ry * ry + rz * rz;
             if (d2 > maxD2) continue;
             // za kamerą (z zapasem na wielkość bytu)
-            if (rx * F.x() + ry * F.y() + rz * F.z() < -e.getBbWidth() - e.getBbHeight()) continue;
+            // poza ekranem (kula wokół bytu w całości poza stożkiem widzenia) – nie liczymy wcale
+            if (!ViewCull.visible(rx, ry + e.getBbHeight() / 2, rz, e.getBbWidth() + e.getBbHeight())) continue;
             if (c.hbRainbow) col = rainbow;
             if (c.hbTarget && e == target) col = c.hbTargetColor;
             if (c.hbHurt && e instanceof LivingEntity le && le.hurtTime > 0) col = HitFx.mix(col, 0xFF3B3B, le.hurtTime / 10f);

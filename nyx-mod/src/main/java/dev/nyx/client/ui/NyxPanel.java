@@ -1580,6 +1580,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "perf.far", (c.farDistance - 32) / 224f,
                 c.farDistance + " " + Component.translatable("nyx.panel.unit.chunks").getString(),
                 v -> c.farDistance = 32 + Math.round(v * 14) * 16);
+        if (c.farChunks) y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "dhLight", c.dhLight, v -> {
+            c.dhLight = v;
+            Perf.applyDh();
+        });
         y = section(g, x0, y + 4, a, "real");
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "perf.real", (c.realDistance - 2) / 30f,
                 c.realDistance + " " + Component.translatable("nyx.panel.unit.chunks").getString(),

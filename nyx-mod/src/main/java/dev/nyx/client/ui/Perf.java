@@ -51,6 +51,72 @@ public final class Perf {
         if (dhInstalled()) applyDh();
     }
 
+    /**
+     * Lekki tryb DH: wyłącza najdroższe efekty (SSAO na całym ekranie, przezroczyste LOD-y, chmury i promienie beaconów),
+     * obniża gęstość siatki LOD-ów i przejście z vanilli robi w jednym przebiegu zamiast dwóch.
+     * Wartości ustawiane przez API nie nadpisują pliku DH – po wyłączeniu wracają ustawienia gracza.
+     */
+    private static void dhQuality(Class<?> api, Object cfgs, Object g, Class<?> gfx, Method set, boolean light) throws ReflectiveOperationException {
+        String E = "com.seibel.distanthorizons.api.enums.";
+        Method clear = null;
+        try {
+            clear = Class.forName("com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue").getMethod("clearValue");
+        } catch (Exception ignored) {
+        }
+        Object[][] vals = {
+                {gfx.getMethod("transparency"), E + "rendering.EDhApiTransparency", "DISABLED"},
+                {gfx.getMethod("horizontalQuality"), E + "config.EDhApiHorizontalQuality", "LOW"},
+                {gfx.getMethod("verticalQuality"), E + "config.EDhApiVerticalQuality", "LOW"},
+                {gfx.getMethod("maxHorizontalResolution"), E + "config.EDhApiMaxHorizontalResolution", "TWO_BLOCKS"},
+        };
+        for (Object[] v : vals) {
+            try {
+                Object cv = ((Method) v[0]).invoke(g);
+                if (light) set.invoke(cv, enumValue((String) v[1], (String) v[2]));
+                else if (clear != null) clear.invoke(cv);
+            } catch (Exception e) {
+                System.err.println("[Nyx] DH " + v[2] + ": " + e);
+            }
+        }
+        try {
+            Object ao = gfx.getMethod("ambientOcclusion").invoke(g);
+            Object gen = gfx.getMethod("genericRendering").invoke(g);
+            String I = "com.seibel.distanthorizons.api.interfaces.config.client.";
+            Class<?> aoI = Class.forName(I + "IDhApiAmbientOcclusionConfig"), genI = Class.forName(I + "IDhApiGenericRenderingConfig");
+            Object[] bools = {aoI.getMethod("enabled").invoke(ao), genI.getMethod("cloudRenderingEnabled").invoke(gen),
+                    genI.getMethod("beaconRenderingEnabled").invoke(gen)};
+            for (Object cv : bools) {
+                if (light) set.invoke(cv, false);
+                else if (clear != null) clear.invoke(cv);
+            }
+        } catch (Exception e) {
+            System.err.println("[Nyx] DH SSAO: " + e);
+        }
+        // przejście vanilla → LOD: tego nie ma w API, więc wprost w konfiguracji DH (bez zapisu do pliku)
+        try {
+            Object entry = Class.forName("com.seibel.distanthorizons.core.config.Config$Client$Advanced$Graphics$Quality")
+                    .getField("vanillaFadeMode").get(null);
+            Class<?> ce = Class.forName("com.seibel.distanthorizons.core.config.types.ConfigEntry");
+            Method put = ce.getMethod("setWithoutSaving", Object.class);
+            if (light) {
+                if (dhFadeBefore == null) dhFadeBefore = ce.getMethod("get").invoke(entry);
+                put.invoke(entry, enumValue(E + "config.EDhApiMcRenderingFadeMode", "SINGLE_PASS"));
+            } else if (dhFadeBefore != null) {
+                put.invoke(entry, dhFadeBefore);
+                dhFadeBefore = null;
+            }
+        } catch (Exception e) {
+            System.err.println("[Nyx] DH fade: " + e);
+        }
+    }
+
+    private static Object dhFadeBefore;
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object enumValue(String cls, String name) throws ClassNotFoundException {
+        return Enum.valueOf((Class) Class.forName(cls), name);
+    }
+
     /** Zasięg i włączenie fake chunków w Distant Horizons. Zwraca false, gdy API nie jest jeszcze gotowe. */
     public static boolean applyDh() {
         MenuConfig c = MenuConfig.get();
@@ -64,6 +130,7 @@ public final class Perf {
             Method set = val.getMethod("setValue", Object.class);
             set.invoke(gfx.getMethod("chunkRenderDistance").invoke(g), Math.max(32, Math.min(512, c.farDistance)));
             set.invoke(gfx.getMethod("renderingEnabled").invoke(g), c.farChunks);
+            dhQuality(api, cfgs, g, gfx, set, c.dhLight);
             // mniej wątków = dużo mniej RAM-u i CPU (domyślnie DH bierze prawie wszystkie rdzenie)
             try {
                 Class<?> mt = Class.forName("com.seibel.distanthorizons.api.interfaces.config.client.IDhApiMultiThreadingConfig");

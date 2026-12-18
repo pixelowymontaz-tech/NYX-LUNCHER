@@ -23,7 +23,7 @@ import java.nio.ByteOrder;
  */
 public final class MotionBlur {
     private static final Identifier ID = Identifier.fromNamespaceAndPath("nyx", "motion_blur");
-    public static final int[] SAMPLES = {6, 10, 16};
+    public static final int[] SAMPLES = {4, 8, 12};
     private static final ByteBuffer DATA = ByteBuffer.allocateDirect(144).order(ByteOrder.nativeOrder());
     private static PostChain patched;
     private static GpuBuffer uniforms;
@@ -31,6 +31,8 @@ public final class MotionBlur {
 
     private static final Matrix4f view = new Matrix4f(), proj = new Matrix4f();
     private static final Matrix4f prevView = new Matrix4f(), prevProj = new Matrix4f();
+    /** Robocze macierze (bez nowych obiektów co klatkę). */
+    private static final Matrix4f inv = new Matrix4f(), prevVp = new Matrix4f();
     private static Vec3 cam = Vec3.ZERO, prevCam;
     private static boolean captured;
     private static long lastFrame;
@@ -72,9 +74,8 @@ public final class MotionBlur {
             if (chain == null) return;
             if (chain != patched) patch(chain);
 
-            Matrix4f inv = new Matrix4f(proj).mul(view).invert();
-            Vec3 d = cam.subtract(prevCam);
-            Matrix4f prevVp = new Matrix4f(prevProj).mul(prevView).translate((float) d.x, (float) d.y, (float) d.z);
+            inv.set(proj).mul(view).invert();
+            prevVp.set(prevProj).mul(prevView).translate((float) (cam.x - prevCam.x), (float) (cam.y - prevCam.y), (float) (cam.z - prevCam.z));
             // długość smugi jak przy 60 FPS: przy 240 FPS klatka jest 4× krótsza, więc smugę wydłużamy 4×
             float shutter = (0.15f + 1.6f * Math.max(0, Math.min(1, c.mbStrength))) * Math.min(6f, 1f / (dt * 60f));
             int samples = SAMPLES[Math.max(0, Math.min(2, c.mbQuality))];

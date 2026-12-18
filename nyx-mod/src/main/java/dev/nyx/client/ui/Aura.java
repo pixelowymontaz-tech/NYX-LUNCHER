@@ -82,16 +82,18 @@ public final class Aura {
         Vector3f left = new Vector3f(cam.leftVector()), up = new Vector3f(cam.upVector());
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         float t = (System.nanoTime() % 3_600_000_000_000L) / 1e9f * (0.3f + c.auraSpeed * 1.7f);
+        ViewCull.begin(mc);
         for (AbstractClientPlayer p : mc.level.players()) {
             boolean self = p == mc.player;
             if (self && mc.options.getCameraType().isFirstPerson() && !c.auraFirstPerson) continue;
             if (!self && !c.auraOthers) continue;
             if (p.isInvisible() || p.isSpectator() || p.distanceToSqr(cp) > 64 * 64) continue;
             Vec3 pos = p.getPosition(pt);
+            float size = 0.6f + c.auraSize * 0.9f;
+            if (!self && !ViewCull.visible(pos.x - cp.x, pos.y - cp.y + 1, pos.z - cp.z, 2.5 * size + 1)) continue;
             PoseStack ps = ctx.matrices();
             ps.pushPose();
             ps.translate(pos.x - cp.x, pos.y - cp.y, pos.z - cp.z);
-            float size = 0.6f + c.auraSize * 0.9f;
             ps.scale(size, size, size);
             float tt = t + (self ? 0 : p.getId() * 0.37f);
             float h = p.getBbHeight() / size;

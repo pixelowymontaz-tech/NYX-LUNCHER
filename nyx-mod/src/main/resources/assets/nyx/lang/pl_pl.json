@@ -137,6 +137,8 @@
   "nyx.panel.section.real": "PRAWDZIWE CHUNKI",
   "nyx.panel.farChunks": "Fake chunki",
   "nyx.panel.farChunks.desc": "Daleki teren jako lekkie LOD-y (Distant Horizons)",
+  "nyx.panel.dhLight": "Lekkie fake chunki",
+  "nyx.panel.dhLight.desc": "Bez SSAO, przezroczystości i chmur w LOD-ach – dużo więcej FPS",
   "nyx.panel.perf.far": "Zasięg fake chunków",
   "nyx.panel.perf.real": "Prawdziwe chunki",
   "nyx.panel.unlimitedFps": "FPS bez limitu",

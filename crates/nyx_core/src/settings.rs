@@ -82,7 +82,7 @@ impl Default for Settings {
             fullscreen: false,
             min_ram_mb: 1024,
             max_ram_mb: 4096,
-            jvm_args: "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:MaxGCPauseMillis=50".into(),
+            jvm_args: DEFAULT_JVM_ARGS.into(),
             game_args: String::new(),
             wrapper_cmd: String::new(),
             pre_launch_cmd: String::new(),
@@ -108,9 +108,22 @@ impl Default for Settings {
     }
 }
 
+/// Argumenty Javy pod wysokie i równe FPS: G1 z krótkimi pauzami, młodsza generacja dobrana pod grę
+/// (dużo krótko żyjących obiektów co klatkę), bez zapisu statystyk JVM na dysk. Działają na Javie 8, 17, 21 i 25.
+pub const DEFAULT_JVM_ARGS: &str = "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=37 \
+-XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1ReservePercent=20 -XX:G1HeapRegionSize=16M -XX:G1MixedGCCountTarget=4 \
+-XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:SurvivorRatio=32 -XX:MaxTenuringThreshold=1 \
+-XX:+PerfDisableSharedMem";
+
+/// Poprzednie domyślne argumenty – kto ich nie zmieniał, dostaje nowe.
+const OLD_JVM_ARGS: &[&str] = &["-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:MaxGCPauseMillis=50"];
+
 impl Settings {
     pub fn load(paths: &Paths) -> Self {
         let mut s: Self = read_json(&paths.settings_file()).unwrap_or_default();
+        if OLD_JVM_ARGS.contains(&s.jvm_args.trim()) {
+            s.jvm_args = DEFAULT_JVM_ARGS.into();
+        }
         s.picked_mods.retain(|p| !crate::bundles::ONECONFIG_MODS.contains(&p.as_str()));
         s
     }

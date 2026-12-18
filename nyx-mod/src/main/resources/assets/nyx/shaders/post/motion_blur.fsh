@@ -35,8 +35,8 @@ void main() {
         fragColor = vec4(texture(InSampler, texCoord).rgb, 1.0);
         return;
     }
-    // próbek tyle, ile pikseli ma smuga (najwyżej ustawiona jakość)
-    int n = int(clamp(ceil(pxLen), 3.0, Params.y));
+    // jedna próbka na 2 piksele smugi (filtr dwuliniowy wypełnia środek), najwyżej ustawiona jakość
+    int n = int(clamp(ceil(pxLen * 0.5) + 1.0, 3.0, Params.y));
     vec3 acc = vec3(0.0);
     float total = 0.0;
     for (int i = 0; i < n; i++) {

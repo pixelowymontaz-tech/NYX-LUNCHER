@@ -49,7 +49,11 @@ public final class NyxCapes {
     public static Identifier current() {
         MenuConfig c = MenuConfig.get();
         if (!c.nyxCape || !built) return null;
-        return use(Math.max(0, Math.min(IDS.length - 1, c.nyxCapeId)));
+        int i = Math.max(0, Math.min(IDS.length - 1, c.nyxCapeId));
+        // w pierwszej osobie własnej peleryny nie widać – nie animujemy jej (chyba że otwarty jest ekwipunek / panel)
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null || !mc.options.getCameraType().isFirstPerson()) USED[i] = ticks;
+        return TEX[i];
     }
 
     /** Tekstura peleryny po nazwie (od innych graczy) albo null. */
