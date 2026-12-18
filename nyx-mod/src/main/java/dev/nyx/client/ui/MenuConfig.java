@@ -178,6 +178,14 @@ public final class MenuConfig {
     public boolean lockItems = true;
     /** No hurt camera: bez przechylenia kamery po oberwaniu. */
     public boolean noHurtCam = false;
+    /** Ostrzeżenie o niskim życiu (głos + dźwięk + powiadomienie) i przypomnienie o jedzeniu. */
+    public boolean lowHp = false;
+    public float lhHealth = 0.33f;
+    public boolean lhVoice = true;
+    public boolean lhSound = true;
+    public boolean lhFood = true;
+    public float lhFoodLevel = 0.33f;
+    public float lhVolume = 0.8f;
     /** Flashback: mody wyłączone na czas powtórki (do przywrócenia), po przecinku. */
     public String replayOff = "";
     public int lockedSlots = 0;

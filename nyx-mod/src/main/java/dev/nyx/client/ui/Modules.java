@@ -60,6 +60,7 @@ public final class Modules {
             //#endif
             new Module("nohurtcam", "icon_hit", "player", () -> c().noHurtCam, v -> c().noHurtCam = v),
             new Module("lockitems", "icon_key", "player", () -> c().lockItems, v -> c().lockItems = v),
+            new Module("lowhp", "icon_heart", "player", () -> c().lowHp, v -> c().lowHp = v),
             new Module("nyxcape", "icon_cape_star", "cosmetics", () -> c().nyxCape, v -> c().nyxCape = v),
             new Module("wavey", "icon_cape", "cosmetics", () -> c().wavey, v -> {
                 c().wavey = v;

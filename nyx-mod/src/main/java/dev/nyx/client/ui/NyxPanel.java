@@ -823,6 +823,15 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             case "wavey" -> waveySettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "nyxcape" -> nyxCapeSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "lockitems" -> lockSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            case "lowhp" -> {
+                float yy = slider(g, x0, y, x1, a, mx, my, top, bottom, "lhHealth", c.lhHealth, LowHp.hearts(c) + " \u2764", v -> c.lhHealth = v);
+                yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "lhVoice", c.lhVoice, v -> c.lhVoice = v);
+                yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "lhSound", c.lhSound, v -> c.lhSound = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "lhVolume", c.lhVolume, v -> c.lhVolume = v);
+                yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "lhFood", c.lhFood, v -> c.lhFood = v);
+                if (c.lhFood) yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "lhFoodLevel", c.lhFoodLevel, LowHp.food(c) + " / 10", v -> c.lhFoodLevel = v);
+                yield toggle(g, x0, yy, x1, a, mx, my, top, bottom, "lhTest", false, v -> LowHp.test());
+            }
             case "inspect" -> inspectSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "time" -> {
                 int nyxTick = Math.round(c.tcTime * 24000) % 24000, nyxHour = (nyxTick / 1000 + 6) % 24, nyxMin = (nyxTick % 1000) * 60 / 1000;
