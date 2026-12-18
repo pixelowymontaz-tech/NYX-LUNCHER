@@ -61,7 +61,7 @@ public final class Lyrics3D {
         return (bits & 0x1FFFFF) / (float) 0x200000;
     }
     private static int cur = Integer.MIN_VALUE;
-    private static String track = "";
+    private static String trackArtist, trackTitle;
     private static double clock = -1;
     private static float time, dt = 1 / 60f, vis, nextComet = 1, away;
     private static long lastNs;
@@ -103,9 +103,11 @@ public final class Lyrics3D {
         Lyrics.update();
         Lyrics.State st = Lyrics.state();
         boolean have = c.lyrics && NowPlaying.active && (st == Lyrics.State.SYNCED || st == Lyrics.State.PLAIN);
-        String tk = NowPlaying.artist + "|" + NowPlaying.title;
-        if (!tk.equals(track)) {
-            track = tk;
+        // zmiana utworu – porównanie pól zamiast sklejania napisu w każdej klatce
+        String ar = NowPlaying.artist, ti = NowPlaying.title;
+        if (!java.util.Objects.equals(ar, trackArtist) || !java.util.Objects.equals(ti, trackTitle)) {
+            trackArtist = ar;
+            trackTitle = ti;
             shown.forEach(Lyrics3D::die);
             cur = Integer.MIN_VALUE;
             clock = -1;
@@ -258,7 +260,7 @@ public final class Lyrics3D {
                 shown.forEach(Lyrics3D::die);
             }
         }
-        shown.add(new Shown(ln, time, idx * 7919L + track.hashCode()));
+        shown.add(new Shown(ln, time, idx * 7919L + java.util.Objects.hash(trackArtist, trackTitle)));
     }
 
     // ── rysowanie ──

@@ -67,11 +67,21 @@ public final class AutoOpt {
         Options o = mc.options;
         int t = tier();
         C.graphics(o, t != 0);
-        c.realDistance = t == 0 ? 8 : t == 1 ? 12 : 16;
+        // zasięg pod FPS: każdy chunk więcej to dużo więcej geometrii do narysowania
+        c.realDistance = t == 0 ? 8 : t == 1 ? 10 : 12;
+        // Distant Horizons (fake chunki) zabiera najwięcej FPS – na słabszych komputerach wyłączony, na mocnych krótszy
+        if (t < 2) c.farChunks = false;
+        else c.farDistance = Math.min(c.farDistance, 96);
+        // motion blur: jakość pod komputer, na słabym wyłączony
+        c.mbQuality = Math.min(c.mbQuality, t);
+        if (t == 0) {
+            c.motionBlur = false;
+            c.auraOthers = false;
+        }
         o.entityDistanceScaling().set(t == 0 ? 0.75 : 1.0);
         o.biomeBlendRadius().set(t == 0 ? 0 : t == 1 ? 1 : 2);
         o.mipmapLevels().set(t == 0 ? 2 : 4);
-        o.cloudStatus().set(t == 0 ? CloudStatus.OFF : t == 1 ? CloudStatus.FAST : CloudStatus.FANCY);
+        o.cloudStatus().set(t == 2 ? CloudStatus.FAST : CloudStatus.OFF);
         o.particles().set(t == 0 ? ParticleStatus.DECREASED : ParticleStatus.ALL);
         o.entityShadows().set(t > 0);
         o.ambientOcclusion().set(true);
@@ -79,6 +89,7 @@ public final class AutoOpt {
         o.inactivityFpsLimit().set(InactivityFpsLimit.AFK);
         c.unlimitedFps = true;
         Perf.applyOptions(mc);
+        if (Perf.dhInstalled()) Perf.applyDh();
         c.autoOptDone = true;
         MenuConfig.save();
         System.out.println("[Nyx] Auto-optymalizacja: poziom " + t + " (" + summary() + ")");
