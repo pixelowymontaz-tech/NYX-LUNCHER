@@ -160,7 +160,6 @@ public final class NyxHud {
         }
         MenuConfig cfg = MenuConfig.get();
         try {
-            Waypoints.render(g, mc);
             if (cfg.island) island(g, mc);
             if (cfg.stats) renderStats(g, mc);
             if (cfg.armorHud) renderArmor(g, mc);

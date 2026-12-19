@@ -207,16 +207,6 @@ public final class MenuConfig {
     public int farDistance = 64;
     /** Lekkie fake chunki: bez SSAO, przezroczystości, chmur i podwójnego przejścia – kilka razy taniej na GPU. */
     public boolean dhLight = true;
-
-    // ── Komendy głosowe i waypointy ──
-    public boolean voiceCmd = false;
-    /** true = mikrofon słucha stale, false = tylko z wciśniętym klawiszem vcKey. */
-    public boolean vcAlways = false;
-    public int vcKey = 66;
-    public boolean vcReply = true;
-    public float vcVolume = 0.8f, vcSensitivity = 0.5f;
-    /** Znaczniki waypointów na ekranie. */
-    public boolean waypoints = true;
     /** Prawdziwe chunki (render distance Minecrafta). */
     public int realDistance = 10;
     public boolean unlimitedFps = true;

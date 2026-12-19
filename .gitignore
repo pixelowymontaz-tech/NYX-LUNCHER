@@ -23,6 +23,3 @@ Thumbs.db
 .env
 *.env
 accounts.json
-# klucz Google AI (Gemini) – tylko lokalnie, nigdy do repo ani do wydania
-gemini.key
-*.key
