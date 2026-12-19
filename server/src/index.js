@@ -191,20 +191,37 @@ async function voice(req, env) {
   await env.DB.prepare(
     "INSERT INTO voice (uuid, day, n, last) VALUES (?, ?, ?, ?) ON CONFLICT(uuid) DO UPDATE SET day = excluded.day, n = excluded.n, last = excluded.last"
   ).bind(uuid, day, n + 1, now).run();
-  const gemini = JSON.stringify({
-    contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "audio/wav", data: audio } }] }],
-    generationConfig: { responseMimeType: "application/json", temperature: 0 },
-  });
-  for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
-      body: gemini,
+  // bez „myślenia” modelu – komenda jest prosta, a myślenie potrafi trwać kilkanaście sekund
+  const build = (thinking) =>
+    JSON.stringify({
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: "audio/wav", data: audio } }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0, ...(thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
     });
-    if (r.status === 404) continue;
-    if (r.status === 429) return json({ error: "google limit" }, 429);
-    if (!r.ok) return json({ error: "google " + r.status }, 502);
-    return new Response(await r.text(), { headers: { "content-type": "application/json" } });
+  const t0 = Date.now();
+  for (const model of MODELS) {
+    for (const thinking of [true, false]) {
+      let r;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+          body: build(thinking),
+          signal: AbortSignal.timeout(18000),
+        });
+      } catch (e) {
+        console.log("voice", model, "timeout", Date.now() - t0, "ms");
+        return json({ error: "google timeout" }, 504);
+      }
+      console.log("voice", model, thinking ? "no-think" : "default", r.status, Date.now() - t0, "ms");
+      if (r.status === 400 && thinking) continue;
+      if (r.status === 404) break;
+      if (r.status === 429) return json({ error: "google limit" }, 429);
+      if (!r.ok) {
+        console.log("voice google error", (await r.text()).slice(0, 300));
+        return json({ error: "google " + r.status }, r.status === 400 || r.status === 403 ? 502 : 502);
+      }
+      return new Response(await r.text(), { headers: { "content-type": "application/json" } });
+    }
   }
   return json({ error: "no model" }, 502);
 }

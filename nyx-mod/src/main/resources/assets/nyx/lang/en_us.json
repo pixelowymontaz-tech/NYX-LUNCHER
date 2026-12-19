@@ -800,6 +800,7 @@
   "nyx.vc.status.ready": "Ready – enable the module and hold the key to talk",
   "nyx.vc.status.premium": "Needs a premium (Microsoft) account – the Nyx server checks Mojang's signature",
   "nyx.vc.status.server": "The Nyx server has no Google AI set up yet",
+  "nyx.vc.status.slow": "Google AI took too long – try again",
   "nyx.vc.status.listen": "Listening…",
   "nyx.vc.status.ok": "Working – last command arrived",
   "nyx.vc.status.mic": "No microphone access (Windows Settings → Privacy → Microphone)",

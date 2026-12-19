@@ -829,7 +829,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             case "lockitems" -> lockSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "voicecmd" -> {
                 float yy = infoRow(g, x0, y, x1, a, "nyx.vc.status." + switch (VoiceCmd.status()) {
-                    case "mic", "net", "key", "limit", "ok", "premium", "server" -> VoiceCmd.status();
+                    case "mic", "net", "key", "limit", "ok", "premium", "server", "slow" -> VoiceCmd.status();
                     default -> VoiceCmd.status().isEmpty() ? (c.voiceCmd ? "listen" : "ready") : "error";
                 });
                 yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "vcAlways", c.vcAlways, v -> c.vcAlways = v);

@@ -213,14 +213,17 @@ public final class VoiceCmd {
                 + "komendę o waypoincie (słowa typu: waypoint, łejpoint, punkt, znacznik). Każda inna mowa (rozmowa z kolegami, gra) = action \"none\".\n"
                 + "Pozycja gracza: " + pos + ". Istniejące waypointy: " + Waypoints.describe() + ".\n"
                 + "Zwróć wyłącznie JSON: {\"action\":\"add\"|\"remove\"|\"clear\"|\"list\"|\"none\",\"name\":string|null,"
-                + "\"x\":int|null,\"y\":int|null,\"z\":int|null,\"reply\":string}.\n"
+                + "\"x\":int|null,\"y\":int|null,\"z\":int|null,\"reply\":string,\"lang\":\"pl\"|\"en\"}.\n"
+                + "Gracz może mówić po polsku albo po angielsku (\"save waypoint\", \"remove waypoint\") – niezależnie od języka gry. "
+                + "lang = język, w którym mówił gracz.\n"
                 + "add: zapisz/dodaj waypoint. Liczby gracz zwykle mówi słownie (\"minus tysiąc czterysta\" = -1400, \"osiemset dwadzieścia\" = 820) "
                 + "i rozdziela je słowem \"na\", \"i\" albo przecinkiem. Trzy liczby = x y z, dwie liczby = x z (y null – gracz pomija wysokość). "
                 + "Przykład: \"zapisz waypoint minus tysiąc czterysta na osiemset dwadzieścia\" → x -1400, y null, z 820. "
                 + "Bez liczb albo \"tutaj\" = pozycja gracza. name = nazwa, jeśli padła (np. \"pułapka\"), inaczej null.\n"
                 + "remove: usuń waypoint – name najbardziej pasująca nazwa z listy; bez nazwy name null (usunie najbliższy).\n"
                 + "clear: usuń wszystkie waypointy. list: wymień waypointy.\n"
-                + "reply: bardzo krótkie potwierdzenie " + (pl ? "po polsku" : "in English") + ", np. \"Zapisano waypoint pułapka: 120, 64, -300\". "
+                + "reply: bardzo krótkie potwierdzenie w języku, w którym mówił gracz, np. \"Zapisano waypoint pułapka: 120, 64, -300\" "
+                + "albo \"Saved waypoint trap: 120, 64, -300\". "
                 + "Dla none reply = \"\".";
         String wavB64 = Base64.getEncoder().encodeToString(wav(pcm));
         // bez własnego klucza: przez serwer Nyx (klucz Google jest tylko tam)
@@ -285,7 +288,9 @@ public final class VoiceCmd {
                 body.addProperty("keySignature", enc.encodeToString(pub.keySignature()));
                 body.addProperty("payload", payload);
                 body.addProperty("signature", enc.encodeToString(sig.sign()));
-                HttpRequest req = HttpRequest.newBuilder(URI.create(Cosmetics.API + "/v1/voice")).timeout(Duration.ofSeconds(25))
+                // HTTP/1.1: większe nagrania przez HTTP/2 w Javie potrafią utknąć
+                HttpRequest req = HttpRequest.newBuilder(URI.create(Cosmetics.API + "/v1/voice")).version(HttpClient.Version.HTTP_1_1)
+                        .timeout(Duration.ofSeconds(40))
                         .header("content-type", "application/json").header("user-agent", "NyxClient")
                         .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
                 HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -298,6 +303,7 @@ public final class VoiceCmd {
                     case 429 -> status = "limit";
                     case 403 -> status = "premium";
                     case 503 -> status = "server";
+                    case 504 -> status = "slow";
                     default -> {
                         status = "error";
                         System.err.println("[Nyx] Komendy głosowe: serwer " + res.statusCode() + " " + res.body());
@@ -389,6 +395,8 @@ public final class VoiceCmd {
         String action = str(o, "action");
         if (action == null || action.equals("none")) return;
         String reply = str(o, "reply");
+        String l = str(o, "lang");
+        replyLang = "en".equalsIgnoreCase(l) ? "en" : "pl".equalsIgnoreCase(l) ? "pl" : null;
         String name = str(o, "name");
         Component sub;
         switch (action) {
@@ -419,14 +427,18 @@ public final class VoiceCmd {
         }
     }
 
+    /** Język odpowiedzi lektora: ten, w którym mówił gracz (z odpowiedzi AI), inaczej język gry. */
+    private static String replyLang;
+
     private static void feedback(Component title, Component sub, String reply) {
         MenuConfig c = MenuConfig.get();
         Minecraft mc = Minecraft.getInstance();
         if (c.island) NyxHud.notify(title, sub, false);
         else mc.gui.setOverlayMessage(title.copy().append(" – ").append(sub), false);
         if (c.vcReply && reply != null && !reply.isBlank()) {
-            boolean pl = !mc.options.languageCode.toLowerCase(Locale.ROOT).startsWith("en");
-            Voice.say(reply, pl ? "pl" : "en", c.vcVolume);
+            String lang = replyLang;
+            if (lang == null) lang = mc.options.languageCode.toLowerCase(Locale.ROOT).startsWith("en") ? "en" : "pl";
+            Voice.say(reply, lang, c.vcVolume);
         }
     }
 

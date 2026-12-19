@@ -800,6 +800,7 @@
   "nyx.vc.status.ready": "Gotowe – włącz moduł i trzymaj klawisz, żeby mówić",
   "nyx.vc.status.premium": "Potrzebne konto premium (Microsoft) – serwer Nyx sprawdza podpis Mojanga",
   "nyx.vc.status.server": "Serwer Nyx nie ma jeszcze skonfigurowanego Google AI",
+  "nyx.vc.status.slow": "Google AI odpowiadał za długo – spróbuj jeszcze raz",
   "nyx.vc.status.listen": "Słucham…",
   "nyx.vc.status.ok": "Działa – ostatnia komenda dotarła",
   "nyx.vc.status.mic": "Brak dostępu do mikrofonu (Ustawienia Windows → Prywatność → Mikrofon)",
