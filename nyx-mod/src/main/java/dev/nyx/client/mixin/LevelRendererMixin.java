@@ -20,5 +20,6 @@ public abstract class LevelRendererMixin {
     private void nyx$capture(GraphicsResourceAllocator pool, DeltaTracker tracker, boolean outline, Camera camera, Matrix4f view, Matrix4f projection,
                              Matrix4f culling, GpuBufferSlice fog, Vector4f fogColor, boolean sky, CallbackInfo ci) {
         MotionBlur.capture(view, projection, camera.position());
+        dev.nyx.client.ui.Waypoints.capture(view, projection, camera.position());
     }
 }
