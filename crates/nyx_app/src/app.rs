@@ -1115,7 +1115,7 @@ impl NyxApp {
                     .collect();
                 let total: f32 = widths.iter().sum::<f32>() + 6.0 * (tabs.len() as f32 - 1.0) + 8.0;
                 let bar = Rect::from_center_size(full.center(), vec2(total, 40.0));
-                ui.painter().rect_filled(bar, theme::r(12), theme::lerp(theme::card_hi(), theme::bg(), 0.4));
+                ui.painter().rect_filled(bar, theme::r(12), theme::lerp(theme::card(), theme::bar(), 0.3));
                 let mut x = bar.left() + 4.0;
                 for ((label, view), w) in tabs.iter().zip(&widths) {
                     let rect = Rect::from_min_size(pos2(x, bar.top() + 4.0), vec2(*w, 32.0));
@@ -1129,11 +1129,14 @@ impl NyxApp {
                     let t = ctx.animate_bool_with_time(id, active, 0.18);
                     let h = ctx.animate_bool_with_time(id.with("h"), resp.hovered(), 0.1);
                     if t > 0.0 {
-                        ui.painter().rect_filled(rect, theme::r(9), theme::alpha(theme::accent(), 0.9 * t));
+                        ui.painter().rect_filled(rect, theme::r(9), theme::alpha(theme::card_hi(), t));
+                        // mała kreska w kolorze akcentu pod aktywną zakładką
+                        let dot = Rect::from_center_size(pos2(rect.center().x, rect.bottom() - 3.5), vec2(14.0 * t, 2.0));
+                        ui.painter().rect_filled(dot, theme::r(1), theme::alpha(theme::accent_text(), t));
                     } else if h > 0.0 {
                         ui.painter().rect_filled(rect, theme::r(9), theme::hover_fill(h));
                     }
-                    let color = theme::lerp(theme::lerp(theme::muted(), theme::strong(), h), Color32::WHITE, t);
+                    let color = theme::lerp(theme::lerp(theme::muted(), theme::text(), h), theme::strong(), t);
                     ui.painter().text(rect.center(), Align2::CENTER_CENTER, *label, font.clone(), color);
                     if resp.clicked() {
                         self.go(view.clone());

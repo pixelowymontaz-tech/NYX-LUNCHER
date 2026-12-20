@@ -38,28 +38,28 @@ pub const THEMES: [Palette; 4] = [
         name: "Nyx Ciemny",
         light: false,
         pixel: false,
-        bg: rgb(11, 11, 12),
-        bar: rgb(15, 15, 16),
-        surface: rgb(21, 21, 23),
-        card: rgb(25, 25, 27),
-        card_hi: rgb(35, 35, 38),
-        border: Color32::from_rgba_premultiplied(14, 14, 14, 14),
-        text: rgb(220, 220, 224),
-        strong: rgb(255, 255, 255),
-        muted: rgb(138, 138, 144),
-        dim: rgb(88, 88, 94),
+        bg: rgb(10, 10, 12),
+        bar: rgb(12, 12, 14),
+        surface: rgb(19, 19, 22),
+        card: rgb(20, 20, 23),
+        card_hi: rgb(30, 30, 34),
+        border: Color32::from_rgba_premultiplied(16, 16, 17, 16),
+        text: rgb(214, 214, 219),
+        strong: rgb(250, 250, 252),
+        muted: rgb(128, 128, 136),
+        dim: rgb(84, 84, 92),
     },
     Palette {
         id: "nyx-light",
         name: "Nyx Jasny",
         light: true,
         pixel: false,
-        bg: rgb(240, 240, 241),
-        bar: rgb(247, 247, 248),
+        bg: rgb(244, 244, 246),
+        bar: rgb(250, 250, 251),
         surface: rgb(255, 255, 255),
         card: rgb(255, 255, 255),
-        card_hi: rgb(232, 232, 234),
-        border: Color32::from_rgba_premultiplied(0, 0, 0, 22),
+        card_hi: rgb(236, 236, 239),
+        border: Color32::from_rgba_premultiplied(0, 0, 0, 14),
         text: rgb(40, 40, 44),
         strong: rgb(14, 14, 16),
         muted: rgb(106, 106, 112),
@@ -245,17 +245,17 @@ pub fn apply(ctx: &egui::Context, theme_id: &str, accent_rgb: [u8; 3]) {
     v.slider_trailing_fill = true;
 
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = r(9);
+        w.corner_radius = r(8);
     }
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border);
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.text);
     v.widgets.inactive.bg_fill = p.card_hi;
     v.widgets.inactive.weak_bg_fill = p.card_hi;
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border);
+    v.widgets.inactive.bg_stroke = Stroke::NONE;
     v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.text);
     v.widgets.hovered.bg_fill = lerp(p.card_hi, p.strong, 0.06);
     v.widgets.hovered.weak_bg_fill = lerp(p.card_hi, p.strong, 0.06);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, alpha(accent(), 0.6));
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, alpha(p.strong, 0.08));
     v.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.strong);
     v.widgets.active.bg_fill = accent();
     v.widgets.active.weak_bg_fill = accent();
@@ -281,7 +281,7 @@ pub fn apply(ctx: &egui::Context, theme_id: &str, accent_rgb: [u8; 3]) {
 // â”€â”€ Kontenery â”€â”€
 
 pub fn card_frame() -> Frame {
-    Frame::new().fill(card()).stroke(Stroke::new(1.0_f32, border())).corner_radius(r(14)).inner_margin(Margin::same(18))
+    Frame::new().fill(card()).stroke(Stroke::new(1.0_f32, border())).corner_radius(r(12)).inner_margin(Margin::same(16))
 }
 
 pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -289,39 +289,39 @@ pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 pub fn page_title(ui: &mut Ui, title: &str, subtitle: &str) {
-    ui.label(RichText::new(title).font(bold(28.0)).color(strong()));
+    ui.label(RichText::new(title).font(bold(24.0)).color(strong()));
     if !subtitle.is_empty() {
-        ui.label(RichText::new(subtitle).color(muted()));
+        ui.add_space(2.0);
+        ui.label(RichText::new(subtitle).size(13.5).color(muted()));
     }
-    ui.add_space(14.0);
+    ui.add_space(18.0);
 }
 
 pub fn section(ui: &mut Ui, text: &str) {
-    ui.add_space(10.0);
-    ui.label(RichText::new(text.to_uppercase()).font(semibold(11.5)).color(dim()).extra_letter_spacing(1.2));
-    ui.add_space(2.0);
+    ui.add_space(14.0);
+    ui.label(RichText::new(text.to_uppercase()).font(semibold(11.0)).color(dim()).extra_letter_spacing(1.4));
+    ui.add_space(4.0);
 }
 
 pub fn setting_row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mut Ui)) {
     Frame::new()
         .fill(card())
-        .stroke(Stroke::new(1.0_f32, border()))
-        .corner_radius(r(12))
-        .inner_margin(Margin::symmetric(18, 14))
+        .corner_radius(r(10))
+        .inner_margin(Margin::symmetric(16, 12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.set_max_width((ui.available_width() * 0.55).max(200.0));
-                    ui.label(RichText::new(title).font(semibold(14.5)).color(strong()));
+                    ui.label(RichText::new(title).font(semibold(14.0)).color(strong()));
                     if !desc.is_empty() {
-                        ui.label(RichText::new(desc).size(12.5).color(muted()));
+                        ui.label(RichText::new(desc).size(12.0).color(muted()));
                     }
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
             });
         });
-    ui.add_space(4.0);
+    ui.add_space(3.0);
 }
 
 // â”€â”€ Kontrolki â”€â”€
@@ -333,7 +333,7 @@ pub fn toggle(ui: &mut Ui, on: &mut bool) -> Response {
         response.mark_changed();
     }
     let t = ui.ctx().animate_bool_with_time(response.id, *on, 0.15);
-    let off = if palette().light { rgb(200, 203, 216) } else { rgb(48, 50, 68) };
+    let off = if palette().light { rgb(210, 210, 216) } else { rgb(44, 44, 50) };
     let p = ui.painter();
     p.rect_filled(rect, r(12), lerp(off, accent(), t));
     let x = egui::lerp(rect.left() + 12.0..=rect.right() - 12.0, t);
@@ -349,12 +349,9 @@ pub fn primary(ui: &mut Ui, text: &str, size: Vec2) -> Response {
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let enabled = ui.is_enabled();
     let hover = ui.ctx().animate_bool_with_time(response.id, response.hovered() && enabled, 0.12);
-    let fill = if enabled { lerp(accent(), lerp(accent(), Color32::WHITE, 0.14), hover) } else { lerp(accent(), bg(), 0.6) };
+    let fill = if enabled { lerp(accent(), lerp(accent(), Color32::WHITE, 0.10), hover) } else { lerp(accent(), bg(), 0.6) };
     let p = ui.painter();
-    if enabled && !pixel() {
-        p.rect_filled(rect.expand(hover * 5.0), r(14), alpha(accent(), 0.16 * hover));
-    }
-    p.rect_filled(rect, r(11), fill);
+    p.rect_filled(rect, r(10), fill);
     if pixel() {
         // obramowanie jak przycisk w grze
         p.rect_stroke(rect, 0.0, Stroke::new(2.0_f32, lerp(accent(), Color32::BLACK, 0.45)), StrokeKind::Inside);
@@ -368,8 +365,8 @@ pub fn secondary(ui: &mut Ui, text: &str) -> Response {
     ui.add(
         egui::Button::new(RichText::new(text).font(semibold(13.5)).color(text_color()))
             .fill(card_hi())
-            .stroke(Stroke::new(1.0_f32, border()))
-            .corner_radius(r(10)),
+            .stroke(Stroke::NONE)
+            .corner_radius(r(9)),
     )
 }
 
@@ -380,9 +377,9 @@ fn text_color() -> Color32 {
 pub fn danger(ui: &mut Ui, text: &str) -> Response {
     ui.add(
         egui::Button::new(RichText::new(text).font(semibold(13.5)).color(DANGER))
-            .fill(alpha(DANGER, 0.08))
-            .stroke(Stroke::new(1.0_f32, alpha(DANGER, 0.3)))
-            .corner_radius(r(10)),
+            .fill(alpha(DANGER, 0.10))
+            .stroke(Stroke::NONE)
+            .corner_radius(r(9)),
     )
 }
 
@@ -469,7 +466,7 @@ pub fn paint_logo(p: &egui::Painter, c: Pos2, size: f32) {
 /// `parallax` przesuwa warstwy za kursorem.
 pub fn backdrop(painter: &egui::Painter, rect: Rect, time: f64, stars: bool, parallax: Vec2) {
     let p = palette();
-    let top = if p.light { lerp(p.bg, accent(), 0.10) } else { lerp(rgb(16, 16, 18), accent(), 0.04) };
+    let top = if p.light { lerp(p.bg, accent(), 0.06) } else { lerp(rgb(13, 13, 15), accent(), 0.03) };
     let mut mesh = egui::Mesh::default();
     for (pos, color) in [
         (rect.left_top(), top),
@@ -484,8 +481,8 @@ pub fn backdrop(painter: &egui::Painter, rect: Rect, time: f64, stars: bool, par
     painter.add(Shape::mesh(mesh));
 
     let glow = pos2(rect.right() - rect.width() * 0.27, rect.top() + rect.height() * 0.42) + parallax * 10.0;
-    radial_glow(painter, glow, rect.height() * 0.85, alpha(accent(), if p.light { 0.16 } else { 0.24 }));
-    radial_glow(painter, pos2(rect.left() + rect.width() * 0.15, rect.bottom()) - parallax * 6.0, rect.height() * 0.6, alpha(accent(), if p.light { 0.06 } else { 0.08 }));
+    radial_glow(painter, glow, rect.height() * 0.85, alpha(accent(), if p.light { 0.10 } else { 0.14 }));
+    radial_glow(painter, pos2(rect.left() + rect.width() * 0.15, rect.bottom()) - parallax * 6.0, rect.height() * 0.6, alpha(accent(), if p.light { 0.04 } else { 0.05 }));
 
     if stars && !p.light {
         let mut seed = 0x9E3779B9u32;

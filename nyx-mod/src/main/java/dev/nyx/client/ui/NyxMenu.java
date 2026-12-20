@@ -489,9 +489,9 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
             boolean on = (b.icon().equals("customize") && picker) || (b.icon().equals("multi") && servers);
             float sc = bounce(key, over) * (0.5f + 0.5f * pop);
             float cx = x0 + size / 2, cy = rowY + (1 - pop) * 16 - h * 1.5f, r = size / 2 * sc;
-            Draw.frost(g, cx - r, cy - r, cx + r, cy + r, r, appear, 0xB81C1C20);
-            if (h > 0.01f) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(0x1CFFFFFF, appear * h));
-            if (on) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(Draw.withAlpha(Theme.current().accent(), 0x44), appear));
+            Draw.frost(g, cx - r, cy - r, cx + r, cy + r, r, appear, 0xA8141417);
+            if (h > 0.01f) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(0x14FFFFFF, appear * h));
+            if (on) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(Draw.withAlpha(Theme.current().accent(), 0x30), appear));
             float is = size * 0.42f * sc;
             Draw.image(g, Draw.tex("icon_" + b.icon()), cx - is / 2, cy - is / 2, is, is, 128, 128, Draw.alpha(0xFFFFFFFF, appear));
             if (h > 0.01f) {
@@ -577,14 +577,11 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
             boolean over = live && in(mouseX, mouseY, x, y, x + cw, y + ch);
             String key = "fav" + d.ip;
             float h = hov(key, over);
-            float lift = -3 * spring(key, 0).update(over ? 1 : 0, dt, 260, 14) + (1 - pop) * 12;
+            float lift = -1.5f * spring(key, 0).update(over ? 1 : 0, dt, 260, 14) + (1 - pop) * 10;
             float y0 = y + lift, y1 = y0 + ch;
-            if (h > 0.01f) {
-                Draw.shadow(g, x, y0, x + cw, y1, 12, 8, Draw.alpha(Draw.withAlpha(Theme.current().accent(), 0x50), ca * h));
-                Draw.rect(g, x - 1, y0 - 1, x + cw + 1, y1 + 1, 13, Draw.alpha(Draw.withAlpha(Theme.current().accent(), 0xA0), ca * h));
-            }
+            if (h > 0.01f) Draw.shadow(g, x, y0, x + cw, y1, 12, 6, Draw.alpha(0x50000000, ca * h));
             Draw.frost(g, x, y0, x + cw, y1, 12, ca);
-            if (h > 0.01f) Draw.rect(g, x, y0, x + cw, y1, 12, Draw.alpha(0x12FFFFFF, ca * h));
+            if (h > 0.01f) Draw.rect(g, x, y0, x + cw, y1, 12, Draw.alpha(0x10FFFFFF, ca * h));
             float is = 24, ix = x + 6, iy = y0 + 6;
             serverIcon(g, d, ix, iy, is, ca);
             if (h > 0.01f) {
