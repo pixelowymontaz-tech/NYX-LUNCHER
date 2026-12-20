@@ -591,7 +591,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         float bx = x0;
         float y2 = button(g, bx, y, a, mx, my, top, bottom, "nyx.panel.kn.inspect", Knives::inspect);
         Component t = Draw.text(Component.translatable("nyx.panel.kn.inspect"), Draw.SEMIBOLD);
-        button(g, bx + Draw.width(t, 0.75f) + 32, y, a, mx, my, top, bottom, "nyx.panel.kn.equip", Knives::previewEquip);
+        Component t2 = Draw.text(Component.translatable("nyx.panel.kn.equip"), Draw.SEMIBOLD);
+        float bx2 = bx + Draw.width(t, 0.75f) + 32;
+        button(g, bx2, y, a, mx, my, top, bottom, "nyx.panel.kn.equip", Knives::previewEquip);
+        button(g, bx2 + Draw.width(t2, 0.75f) + 32, y, a, mx, my, top, bottom, "nyx.panel.kn.spin", Knives::demoSpin);
         y = y2 + 6;
         y = chips(g, x0, y, x1, a, mx, my, top, bottom, "knModel", keys("knModel", Knives.MODELS), c.knModel, 3, null, v -> c.knModel = v);
         int[] dots = new int[Knives.SKINS.length];
@@ -605,6 +608,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = section(g, x0, y + 4, a, "knAnim");
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "knKey", Knives.KEY_NAMES.clone(), c.knKey, v -> c.knKey = v);
         y = infoRow(g, x0, y, x1, a, "nyx.panel.kn.help");
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "knRightSpin", c.knRightSpin, v -> c.knRightSpin = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "knEquip", c.knEquip, v -> c.knEquip = v);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "knSpin", c.knSpin, v -> c.knSpin = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "knSound", c.knSound, v -> c.knSound = v);

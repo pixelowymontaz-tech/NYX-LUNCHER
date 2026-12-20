@@ -21,7 +21,7 @@ import java.util.List;
  * animacja wyjęcia, inspekcja (klawisz), kręcenie (przytrzymanie) i dźwięki.
  */
 public final class Knives {
-    public static final String[] MODELS = {"karambit", "butterfly", "bayonet", "flip", "bowie", "stiletto"};
+    public static final String[] MODELS = {"karambit", "butterfly", "bayonet", "flip", "bowie", "stiletto", "tanto", "kukri", "gut"};
     public static final String[] SKINS = {"steel", "fade", "doppler", "tiger", "marble", "gold", "crimson", "ocean", "night", "nyx", "custom"};
     public static final int[] KEYS = {GLFW.GLFW_KEY_V, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_R};
     public static final String[] KEY_NAMES = {"V", "G", "Y", "R"};
@@ -40,7 +40,12 @@ public final class Knives {
 
     // stan animacji (sekundy)
     private static float equipT = 9, inspectT = 9, spin, spinVel;
-    private static boolean spinning;
+    private static boolean spinning, keySpun;
+    /** Po złapaniu noża: krótkie „bujnięcie” (sekundy od złapania). */
+    private static float catchT = 9;
+    /** Podgląd kręcenia w panelu (do tej chwili, ms). */
+    private static long demoUntil;
+    private static int spinCount;
     private static long lastNs;
     private static int lastSlot = -1;
     private static ItemStack lastStack = ItemStack.EMPTY;
@@ -56,7 +61,7 @@ public final class Knives {
     }
 
     /** Noże są jeszcze w przygotowaniu – w panelu karta „Wkrótce”, w grze wyłączone. */
-    public static final boolean SOON = true;
+    public static final boolean SOON = false;
 
     public static boolean isKnife(ItemStack s) {
         return !SOON && c().knives && !s.isEmpty() && s.is(ItemTags.SWORDS);
@@ -147,6 +152,30 @@ public final class Knives {
                 m.fixed.box(0, 0.03f, -0.004f, 0.085f, 0.022f, 0.75f, 1f, W);
                 handle(m.fixed, 0, -0.33f, 0.012f, 0.04f, 0.005f, 0.026f, 8);
                 m.fixed.box(-0.365f, -0.325f, -0.013f, 0.047f, 0.03f, 0.75f, 1f, W);
+            }
+            case 6 -> { // tanto: prosty grzbiet i ścięty czubek
+                m.moving.blade(new B(t -> 0.03f + 0.48f * t, t -> t < 0.84f ? 0.03f : 0.03f - 0.012f * (t - 0.84f) / 0.16f,
+                        t -> t < 0.76f ? -0.03f : -0.03f + 0.048f * pw((t - 0.76f) / 0.24f, 0.9f), t -> 0.013f * (1 - 0.45f * t)), 20, 0.45f, 0, 0, 0.5f, W);
+                m.fixed.box(0, 0.03f, 0, 0.068f, 0.02f, 0.75f, 1f, W);
+                handle(m.fixed, 0, -0.31f, 0, 0.032f, 0.004f, 0.022f, 6);
+                m.fixed.box(-0.33f, -0.305f, 0, 0.036f, 0.025f, 0.75f, 1f, W);
+            }
+            case 7 -> { // kukri: ostrze wygięte do przodu
+                m.moving.blade(new B(t -> 0.03f + 0.5f * t, t -> -0.06f * t * t + (0.012f + 0.03f * t) * (1 - pw(t, 6)) + 0.002f,
+                        t -> -0.06f * t * t - (0.02f + 0.03f * (float) Math.sin(Math.PI * t * 0.8f)) * (1 - pw(t, 5)) - 0.001f,
+                        t -> 0.014f * (1 - 0.55f * t)), 22, 0.35f, 0, 0, 0.5f, W);
+                m.fixed.box(0, 0.03f, -0.002f, 0.06f, 0.022f, 0.75f, 1f, W);
+                handle(m.fixed, 0, -0.3f, -0.02f, 0.036f, 0.008f, 0.024f, 8);
+                m.fixed.box(-0.33f, -0.29f, 0.02f, 0.05f, 0.028f, 0.75f, 1f, W);
+            }
+            case 8 -> { // nóż z hakiem: szeroki, z wycięciem na grzbiecie
+                m.moving.blade(new B(t -> 0.035f + 0.5f * t, t -> {
+                    float sp = 0.036f - 0.017f * Math.max(0, 1 - Math.abs(t - 0.55f) / 0.08f);
+                    return t > 0.72f ? sp - 0.032f * pw((t - 0.72f) / 0.28f, 1.4f) : sp;
+                }, t -> -0.034f * (1 - pw(t, 3)) + 0.004f * pw(t, 3), t -> 0.013f * (1 - 0.5f * t)), 24, 0.4f, 0, 0, 0.5f, W);
+                m.fixed.box(0, 0.035f, -0.004f, 0.078f, 0.02f, 0.75f, 1f, W);
+                handle(m.fixed, 0, -0.32f, 0.008f, 0.035f, 0.006f, 0.026f, 8);
+                m.fixed.box(-0.35f, -0.315f, -0.004f, 0.04f, 0.028f, 0.75f, 1f, W);
             }
             default -> { // stiletto (sprężynowy)
                 m.moving.blade(new B(t -> 0.02f + 0.52f * t, t -> 0.021f * (1 - pw(t, 1.6f)), t -> -0.021f * (1 - pw(t, 1.6f)),
@@ -274,17 +303,28 @@ public final class Knives {
             if (c.knSound) Sfx.play(Sfx.SLASH, c.knVolume * 0.8f);
         }
         wasSwinging = sw;
-        // klawisz: krótko = inspekcja, przytrzymanie = kręcenie
-        boolean down = knife && mc.screen == null && mc.getWindow() != null
-                && GLFW.glfwGetKey(mc.getWindow().handle(), KEYS[Math.max(0, Math.min(KEYS.length - 1, c.knKey))]) == GLFW.GLFW_PRESS;
+        // klawisz: krótko = inspekcja, przytrzymanie = kręcenie; prawy przycisk myszy (przytrzymany) = kręcenie
+        boolean game = knife && mc.screen == null && mc.getWindow() != null;
+        long win = game ? mc.getWindow().handle() : 0;
+        boolean down = game && GLFW.glfwGetKey(win, KEYS[Math.max(0, Math.min(KEYS.length - 1, c.knKey))]) == GLFW.GLFW_PRESS;
+        boolean rmb = game && c.knRightSpin && GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
         long now = System.currentTimeMillis();
         if (down && keyDownAt < 0) keyDownAt = now;
-        if (down && now - keyDownAt > 220) spinning = true;
+        if (down && now - keyDownAt > 220) keySpun = true;
         if (!down && keyDownAt >= 0) {
-            if (!spinning) inspect();
-            spinning = false;
+            if (!keySpun) inspect();
+            keySpun = false;
             keyDownAt = -1;
         }
+        boolean was = spinning;
+        spinning = (down && keySpun) || rmb;
+        if (spinning && !was && c.knSound) Sfx.play(Sfx.TICK, c.knVolume * 0.7f);
+    }
+
+    /** Podgląd kręcenia w panelu. */
+    public static void demoSpin() {
+        demoUntil = System.currentTimeMillis() + 1600;
+        inspectT = 9;
     }
 
     public static void inspect() {
@@ -324,21 +364,31 @@ public final class Knives {
         lastNs = now;
         equipT += dt;
         inspectT += dt;
-        // kręcenie: rozpędza się, po puszczeniu dokręca do pełnego obrotu
-        float target = 360 * (1.4f + c().knSpin * 2.6f);
-        if (spinning) spinVel = Math.min(target, spinVel + target * dt * 3);
+        catchT += dt;
+        MenuConfig c = c();
+        boolean spinNow = spinning || System.currentTimeMillis() < demoUntil;
+        // kręcenie: rozpędza się, po puszczeniu dokręca do pełnego obrotu i nóż zostaje „złapany”
+        float target = 360 * (1.4f + c.knSpin * 2.6f);
+        if (spinNow) spinVel = Math.min(target, spinVel + target * dt * 3);
         if (spinVel > 0) {
             float before = spin;
             spin += spinVel * dt;
-            if ((int) (before / 360) != (int) (spin / 360)) {
-                if (c().knSound) Sfx.play(model == 1 ? Sfx.CLACK : Sfx.WHOOSH, c().knVolume * 0.6f);
-                if (!spinning) {
-                    spin = 0;
-                    spinVel = 0;
-                }
+            float sp = spinVel / target;
+            float step = model == 1 ? 180 : 360;
+            if ((int) (before / step) != (int) (spin / step) && c.knSound) {
+                spinCount++;
+                float pitch = 0.82f + 0.36f * sp + (float) Math.random() * 0.06f;
+                if (model == 1) Sfx.play(Sfx.CLACK, c.knVolume * (0.45f + 0.3f * sp), pitch);
+                else Sfx.play(spinCount % 3 == 0 ? Sfx.WHOOSH : Sfx.SPIN, c.knVolume * (0.35f + 0.35f * sp), pitch);
+            }
+            if (!spinNow && (int) (before / 360) != (int) (spin / 360)) {
+                spin = 0;
+                spinVel = 0;
+                catchT = 0;
+                if (c.knSound) Sfx.play(Sfx.CATCH, c.knVolume * 0.8f);
             }
         }
-        if (spinning) inspectT = 9;
+        if (spinNow) inspectT = 9;
         switch (model) {
             case 1 -> {
                 sounds(prevEquip, equipT, new float[]{0, 0.5f, 0.9f}, new int[]{Sfx.TICK, Sfx.CLACK, Sfx.CLACK});
@@ -349,7 +399,7 @@ public final class Knives {
                 sounds(prevInspect, inspectT, new float[]{0.1f, 2.05f, 2.45f}, new int[]{Sfx.TICK, Sfx.WHOOSH, Sfx.FLIP});
             }
             default -> {
-                sounds(prevEquip, equipT, new float[]{0}, new int[]{Sfx.DEPLOY});
+                sounds(prevEquip, equipT, new float[]{0}, new int[]{model == 6 || model == 8 ? Sfx.SHING : Sfx.DEPLOY});
                 sounds(prevInspect, inspectT, new float[]{0.1f, 0.5f, 2.0f, 2.45f}, new int[]{Sfx.TICK, Sfx.WHOOSH, Sfx.WHOOSH, Sfx.RING});
             }
         }
@@ -398,7 +448,31 @@ public final class Knives {
                 }
             }
         }
-        if (spin != 0) all.rotateAround(Axis.ZP.rotationDegrees(-spin), m.spinX, m.spinY, 0);
+        if (spin != 0) {
+            float ph = (spin % 360) / 360f;
+            switch (model) {
+                // karambit: obrót na palcu w pierścieniu
+                case 0 -> all.rotateAround(Axis.ZP.rotationDegrees(-spin), m.spinX, m.spinY, 0);
+                // motylek: rękojeści otwierają się i zamykają w rytmie, a cały nóż obraca się na osi
+                case 1 -> {
+                    float s1 = (float) Math.sin(Math.PI * ph), s2 = (float) Math.sin(2 * Math.PI * ph);
+                    g += 180 * s1 * s1;
+                    b += 180 * s2 * s2;
+                    all.rotateAround(Axis.ZP.rotationDegrees(-spin), m.pivotX - 0.1f, 0, 0);
+                }
+                // pozostałe: kręcenie wokół rękojeści, co drugi obrót dodatkowy przewrót w powietrzu
+                default -> {
+                    all.rotateAround(Axis.ZP.rotationDegrees(-spin), m.spinX, m.spinY, 0);
+                    if (((int) (spin / 360)) % 2 == 1) all.rotateAround(Axis.XP.rotationDegrees(360 * ease(ph)), m.spinX, 0, 0);
+                    if (model == 3 || model == 5) fold = 150 * (float) Math.pow(Math.sin(Math.PI * ph), 2);
+                }
+            }
+        }
+        // złapanie: krótkie, gasnące bujnięcie
+        if (catchT < 0.5f) {
+            float w = 9 * (float) Math.sin(catchT * 30) * (float) Math.exp(-catchT * 8);
+            all.rotateAround(Axis.ZP.rotationDegrees(w), m.spinX, m.spinY, 0);
+        }
         if (model == 1) {
             moving.rotateAround(Axis.ZP.rotationDegrees(g), m.pivotX, 0, 0);
             hb.set(moving).rotateAround(Axis.ZP.rotationDegrees(b), m.pivotX, 0, 0).translate(0, 0, -m.handleZ);

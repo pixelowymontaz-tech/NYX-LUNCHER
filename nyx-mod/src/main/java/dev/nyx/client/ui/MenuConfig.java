@@ -162,6 +162,8 @@ public final class MenuConfig {
     public int hbStyle = 0;
     /** Noże (kosmetyka w pierwszej osobie). */
     public boolean knives = false, knSound = true, knEquip = true;
+    /** Przytrzymanie prawego przycisku myszy kręci nożem. */
+    public boolean knRightSpin = true;
     public int knModel = 0, knSkin = 1, knKey = 0, knColor = 0xFFC084FC, knColor2 = 0xFF22D3EE;
     public float knGloss = 0.6f, knVolume = 0.7f, knSpin = 0.5f, knX = 0.5f, knY = 0.5f, knZ = 0.5f, knRoll = 0f, knScale = 0.5f;
     /** Skrzydła. */

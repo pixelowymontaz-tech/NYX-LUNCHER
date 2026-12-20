@@ -12,7 +12,7 @@ import java.util.Random;
  * Bufory tworzone raz na kontekst audio (po przeładowaniu dźwięku – od nowa).
  */
 public final class Sfx {
-    public static final int DEPLOY = 0, CLACK = 1, WHOOSH = 2, SLASH = 3, TICK = 4, FLIP = 5, RING = 6;
+    public static final int DEPLOY = 0, CLACK = 1, WHOOSH = 2, SLASH = 3, TICK = 4, FLIP = 5, RING = 6, SPIN = 7, CATCH = 8, SHING = 9;
     private static final int RATE = 44100, SOURCES = 6;
     private static long ctx;
     private static int[] buffers;
@@ -56,7 +56,7 @@ public final class Sfx {
         if (cur == ctx && buffers != null) return true;
         ctx = cur;
         AL10.alGetError();
-        short[][] all = {deploy(), clack(), whoosh(0.30f, 1f), slash(), tick(), flip(), ring()};
+        short[][] all = {deploy(), clack(), whoosh(0.30f, 1f), slash(), tick(), flip(), ring(), spin(), caught(), shing()};
         buffers = new int[all.length];
         for (int i = 0; i < all.length; i++) {
             buffers[i] = AL10.alGenBuffers();
@@ -177,6 +177,34 @@ public final class Sfx {
         float[] o = buf(0.4f);
         click(o, 0, 1f, 2800);
         metal(o, 0.004f, 0.4f, 2650, 0.2f, 0);
+        return pcm(o);
+    }
+
+    /** Kręcenie: krótki, wysoki świst powietrza. */
+    private static short[] spin() {
+        float[] o = buf(0.17f);
+        noise(o, 0, 0.17f, 1f, 1500, 7000, true);
+        metal(o, 0.06f, 0.05f, 3900, 0.04f, 0);
+        return pcm(o);
+    }
+
+    /** Złapanie noża: głuche uderzenie w dłoń i lekki brzęk. */
+    private static short[] caught() {
+        float[] o = buf(0.35f);
+        for (int i = 0; i < o.length; i++) {
+            float t = i / (float) RATE;
+            o[i] += (float) Math.sin(2 * Math.PI * 140 * t) * (float) Math.exp(-t / 0.035f) * 0.9f;
+        }
+        click(o, 0, 0.55f, 1900);
+        metal(o, 0.004f, 0.16f, 3500, 0.1f, 0);
+        return pcm(o);
+    }
+
+    /** Wyciągnięcie ostrza: dłuższe szuranie i czysty dźwięk stali. */
+    private static short[] shing() {
+        float[] o = buf(0.8f);
+        noise(o, 0, 0.3f, 0.8f, 3000, 11000, true);
+        metal(o, 0.2f, 0.5f, 2600, 0.38f, 0.02f);
         return pcm(o);
     }
 
