@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-W, H = 3072, 1536
+W, H = 2048, 1024
 CHUNK = 256
 N = 128
 _LAT = {}
