@@ -203,9 +203,6 @@ impl NyxApp {
         theme::setting_row(ui, t("Optymalizacja"), t("Przy pierwszym starcie instancji: mody wybrane w kreatorze (zawsze z pakietem Wydajność) i tryb FPS w opcjach gry."), |ui| {
             theme::toggle(ui, &mut s.optimize);
         });
-        theme::setting_row(ui, t("Daleki teren"), t("Distant Horizons: widać bardzo daleko, ale na słabszym komputerze mocno spada FPS."), |ui| {
-            theme::toggle(ui, &mut s.far_chunks);
-        });
         theme::setting_row(ui, t("Mocna karta graficzna"), t("Na laptopach z dwiema kartami uruchamiaj grę na tej mocniejszej."), |ui| {
             theme::toggle(ui, &mut s.high_perf_gpu);
         });

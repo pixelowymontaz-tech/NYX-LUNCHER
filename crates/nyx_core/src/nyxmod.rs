@@ -38,24 +38,47 @@ pub const PERFORMANCE: &[&str] = &[
 /// Wersja pakietu Wydajność – podbij, gdy dochodzą nowe mody, żeby trafiły też do starszych instancji.
 const PERF_REV: &str = "2";
 
-/// Fake chunki: Distant Horizons (daleki teren jako lekkie LOD-y) – zawsze przy optymalizacji.
+/// Distant Horizons (fake chunki) – usunięty z Nyx: zabierał większość FPS. Launcher kasuje go z instancji.
 pub const FAR_CHUNKS: &str = "uCdwusMi";
 /// Blur+ – rozmyte tło GUI (ekwipunek, skrzynki); domyślnie zamiast rozmycia z Nyx.
 pub const BLUR_PLUS: &str = "NK39zBp2";
 /// Gryzą się z naszym zestawem: VulkanMod (zastępuje renderer Sodium) i Voxy (drugi system LOD).
 pub const CONFLICTS: &[(&str, &str)] = &[("JYQhtZtO", "VulkanMod"), ("fxxUqruK", "Voxy")];
 
-/// Włącz / wyłącz jar moda (`.jar` ⇄ `.jar.disabled`).
-fn set_jar_enabled(mods: &std::path::Path, file: &str, on: bool, sink: &Sink) {
-    let base = file.trim_end_matches(".disabled");
-    let (jar, off) = (mods.join(base), mods.join(format!("{base}.disabled")));
-    if on && off.exists() && !jar.exists() {
-        let _ = fs::rename(&off, &jar);
-    } else if !on && jar.exists() {
-        let _ = fs::remove_file(&off);
-        if fs::rename(&jar, &off).is_ok() {
-            sink(Event::Log(format!("[Nyx] Wyłączono {base} (daleki teren wyłączony w launcherze)")));
+/// Usuń Distant Horizons z instancji: jar (też wyłączony), wpis w indeksie, konfigurację i zapisane LOD-y.
+fn remove_far_chunks(inst: &Instance, mods: &std::path::Path, sink: &Sink) {
+    let mut removed = false;
+    let mut index = modrinth::installed_index(inst);
+    if let Some(file) = index.remove(FAR_CHUNKS) {
+        let base = file.trim_end_matches(".disabled").to_string();
+        let _ = fs::remove_file(mods.join(&base));
+        let _ = fs::remove_file(mods.join(format!("{base}.disabled")));
+        let _ = crate::paths::write_json(&mods.join(".nyx-index.json"), &index);
+        removed = true;
+    }
+    for entry in fs::read_dir(mods).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        if name.starts_with("distanthorizons") && (name.ends_with(".jar") || name.ends_with(".jar.disabled")) {
+            removed |= fs::remove_file(entry.path()).is_ok();
         }
+    }
+    // zapisane dane: LOD-y z serwerów, LOD-y światów jednoosobowych i konfiguracja
+    let data = inst.dir.join("Distant_Horizons_server_data");
+    if data.exists() {
+        removed |= fs::remove_dir_all(&data).is_ok();
+    }
+    for entry in fs::read_dir(inst.dir.join("saves")).into_iter().flatten().flatten() {
+        for f in fs::read_dir(entry.path().join("data")).into_iter().flatten().flatten() {
+            if f.file_name().to_string_lossy().starts_with("DistantHorizons") && f.path().is_file() {
+                removed |= fs::remove_file(f.path()).is_ok();
+            }
+        }
+    }
+    for cfg in ["DistantHorizons.toml", "distanthorizons.toml"] {
+        let _ = fs::remove_file(inst.dir.join("config").join(cfg));
+    }
+    if removed {
+        sink(Event::Log("[Nyx] Usunięto Distant Horizons (fake chunki) i jego zapisane dane".into()));
     }
 }
 
@@ -85,7 +108,7 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
             false
         } else if CONFLICTS.iter().any(|c| c.0 == pid.as_str()) {
             let _ = fs::remove_file(mods.join(file.as_str()));
-            sink(Event::Log(format!("[Nyx] Usunięto {file} (konflikt z Sodium / Distant Horizons)")));
+            sink(Event::Log(format!("[Nyx] Usunięto {file} (konflikt z Sodium)")));
             false
         } else {
             true
@@ -161,18 +184,8 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
         }
     }
 
-    // fake chunki – doinstalowane też w starszych instancjach
-    // Distant Horizons tylko na życzenie – potrafi zabrać większość FPS na słabszym sprzęcie
-    let far = settings.optimize && settings.far_chunks;
-    if far && !modrinth::installed_index(inst).contains_key(FAR_CHUNKS) {
-        stage(sink, "Daleki teren (Distant Horizons)");
-        if let Err(e) = modrinth::install(client, inst, FAR_CHUNKS, sink) {
-            sink(Event::Log(format!("[Nyx] Distant Horizons: {e:#}")));
-        }
-    }
-    if let Some(file) = modrinth::installed_index(inst).get(FAR_CHUNKS) {
-        set_jar_enabled(&mods, file, far, sink);
-    }
+    // fake chunki (Distant Horizons) – nie ma ich w Nyx: usuń mod i jego zapisane dane
+    remove_far_chunks(inst, &mods, sink);
 
     // dodatki sterowane z panelu Nyx (peleryny, inspekcja): wyłączone w grze = odłączone przy starcie
     sync_addons(inst, &mods, sink);

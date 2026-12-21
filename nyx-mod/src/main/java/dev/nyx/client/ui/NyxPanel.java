@@ -1571,25 +1571,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         Draw.string(g, Draw.text(String.valueOf(mc.getFps()), Draw.BOLD), x0 + 14, y + 12, 2f, -1, Draw.alpha(0xFFFFFFFF, a));
         float fw = Draw.width(Draw.text(String.valueOf(mc.getFps()), Draw.BOLD), 2f);
         Draw.string(g, Draw.text("FPS", Draw.SEMIBOLD), x0 + 18 + fw, y + 24, 0.7f, -1, Draw.alpha(0x88FFFFFF, a));
-        String far = Perf.dhInstalled() && c.farChunks ? String.valueOf(c.farDistance) : "–";
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.perf.summary", mc.options.renderDistance().get(), far), Draw.SEMIBOLD),
-                x1 - 14, y + 15, 0.72f, 1, Draw.alpha(0xCCFFFFFF, a));
-        Draw.string(g, Draw.text(Component.translatable(Perf.dhInstalled() ? "nyx.panel.perf.dh" : "nyx.panel.perf.nodh"), Draw.REGULAR),
-                x1 - 14, y + 28, 0.62f, 1, Draw.alpha(Perf.dhInstalled() ? 0x7786EFAC : 0x88FACC15, a));
+        Draw.string(g, Draw.text(Component.translatable("nyx.panel.perf.summary", mc.options.renderDistance().get()), Draw.SEMIBOLD),
+                x1 - 14, y + 21, 0.72f, 1, Draw.alpha(0xCCFFFFFF, a));
         y += h + 8;
-        y = section(g, x0, y, a, "far");
-        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "farChunks", c.farChunks, v -> {
-            c.farChunks = v;
-            Perf.applyDh();
-        });
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "perf.far", (c.farDistance - 32) / 224f,
-                c.farDistance + " " + Component.translatable("nyx.panel.unit.chunks").getString(),
-                v -> c.farDistance = 32 + Math.round(v * 14) * 16);
-        if (c.farChunks) y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "dhLight", c.dhLight, v -> {
-            c.dhLight = v;
-            Perf.applyDh();
-        });
-        y = section(g, x0, y + 4, a, "real");
+        y = section(g, x0, y, a, "real");
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "perf.real", (c.realDistance - 2) / 30f,
                 c.realDistance + " " + Component.translatable("nyx.panel.unit.chunks").getString(),
                 v -> c.realDistance = 2 + Math.round(v * 30));

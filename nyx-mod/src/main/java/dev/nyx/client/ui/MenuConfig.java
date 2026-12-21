@@ -204,11 +204,6 @@ public final class MenuConfig {
     public java.util.Map<String, Integer> binds = new java.util.HashMap<>();
 
     // ── Wydajność ──
-    /** Fake chunki (Distant Horizons) i ich zasięg w chunkach. */
-    public boolean farChunks = true;
-    public int farDistance = 64;
-    /** Lekkie fake chunki: bez SSAO, przezroczystości, chmur i podwójnego przejścia – kilka razy taniej na GPU. */
-    public boolean dhLight = true;
     /** Prawdziwe chunki (render distance Minecrafta). */
     public int realDistance = 10;
     public boolean unlimitedFps = true;

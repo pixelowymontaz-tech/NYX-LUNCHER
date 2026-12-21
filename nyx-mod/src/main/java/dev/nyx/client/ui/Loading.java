@@ -19,7 +19,7 @@ public final class Loading {
     private static long start = System.nanoTime(), lastFrame;
     private static float shown;
     private static final String[] TIPS = {"nyx.loading.tip.menu", "nyx.loading.tip.lyrics", "nyx.loading.tip.bind",
-            "nyx.loading.tip.far", "nyx.loading.tip.sky", "nyx.loading.tip.fav"};
+            "nyx.loading.tip.sky", "nyx.loading.tip.fav"};
 
     private Loading() {
     }

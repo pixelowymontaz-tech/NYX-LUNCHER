@@ -45,8 +45,6 @@ pub struct Settings {
     pub nyx_mod: bool,
     /// Przy pierwszym starcie instaluj mody wydajnościowe i tryb FPS.
     pub optimize: bool,
-    /// Distant Horizons (daleki teren). Ciężki dla słabszych komputerów – domyślnie wyłączony.
-    pub far_chunks: bool,
     /// Uruchamiaj grę na mocnej karcie graficznej (laptopy z dwiema kartami).
     pub high_perf_gpu: bool,
     /// Mody wybrane w kreatorze (projekty Modrinth) – instalowane w nowych instancjach.
@@ -90,7 +88,6 @@ impl Default for Settings {
             java_path: String::new(),
             nyx_mod: true,
             optimize: true,
-            far_chunks: false,
             high_perf_gpu: true,
             picked_mods: crate::bundles::default_picks(),
             nyx_menu: true,

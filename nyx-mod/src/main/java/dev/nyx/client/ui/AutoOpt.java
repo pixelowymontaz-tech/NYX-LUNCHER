@@ -69,9 +69,6 @@ public final class AutoOpt {
         C.graphics(o, t != 0);
         // zasięg pod FPS: każdy chunk więcej to dużo więcej geometrii do narysowania
         c.realDistance = t == 0 ? 8 : t == 1 ? 10 : 12;
-        // Distant Horizons (fake chunki) zabiera najwięcej FPS – na słabszych komputerach wyłączony, na mocnych krótszy
-        if (t < 2) c.farChunks = false;
-        else c.farDistance = Math.min(c.farDistance, 96);
         // motion blur: jakość pod komputer, na słabym wyłączony
         c.mbQuality = Math.min(c.mbQuality, t);
         if (t == 0) {
@@ -89,7 +86,6 @@ public final class AutoOpt {
         o.inactivityFpsLimit().set(InactivityFpsLimit.AFK);
         c.unlimitedFps = true;
         Perf.applyOptions(mc);
-        if (Perf.dhInstalled()) Perf.applyDh();
         c.autoOptDone = true;
         MenuConfig.save();
         System.out.println("[Nyx] Auto-optymalizacja: poziom " + t + " (" + summary() + ")");
@@ -131,12 +127,10 @@ public final class AutoOpt {
         c.glossyArmor = false;
         c.outline = false;
         c.wgGlow = false;
-        c.farChunks = false;
         c.adaptive = false;
         c.unlimitedFps = true;
         c.autoOptDone = true;
         Perf.applyOptions(mc);
-        if (Perf.dhInstalled()) Perf.applyDh();
         MenuConfig.save();
         System.out.println("[Nyx] Tryb Maks FPS (" + summary() + ")");
     }

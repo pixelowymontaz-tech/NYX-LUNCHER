@@ -53,7 +53,7 @@ pub fn find_profiles() -> Vec<ExternalProfile> {
 }
 
 /// Pliki konfiguracji grafiki i optymalizacji, których nie przenosimy –
-/// w nowej instancji obowiązują ustawienia Nyx (Sodium, Distant Horizons, culling…).
+/// w nowej instancji obowiązują ustawienia Nyx (Sodium, culling…).
 const OUR_CONFIGS: &[&str] = &[
     "sodium-options.json",
     "sodium-extra-options.json",
@@ -86,7 +86,7 @@ fn copy_dir(from: &Path, to: &Path, skip: &dyn Fn(&str) -> bool) -> std::io::Res
     Ok(())
 }
 
-/// Nasze ustawienia grafiki w options.txt: mało prawdziwych chunków (resztę robią fake chunki),
+/// Nasze ustawienia grafiki w options.txt: zasięg pod FPS,
 /// FPS bez limitu i bez V-Sync. Reszta opcji (klawisze, dźwięk, skórka…) zostaje z importu.
 pub fn tune_options(inst: &Instance) {
     let path = inst.dir.join("options.txt");
