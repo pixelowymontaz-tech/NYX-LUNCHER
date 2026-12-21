@@ -23,7 +23,9 @@
     "ContainerScreenAccessor",
     "LockItemsMixin",
     "LockDropMixin",
-    "NoHurtCamMixin"
+    "NoHurtCamMixin",
+    "SkyRendererMixin",
+    "CloudsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

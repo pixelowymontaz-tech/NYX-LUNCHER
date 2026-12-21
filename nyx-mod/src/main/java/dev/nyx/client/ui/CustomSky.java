@@ -24,12 +24,12 @@ import java.util.OptionalInt;
 
 /**
  * Custom sky: panorama (zorza, galaktyka, zachód, kosmos, czarno-białe) zamiast nieba Minecrafta.
- * Rysowana tak jak niebo Endu – w przebiegu nieba, więc teren i fake chunki rysują się normalnie na wierzchu.
+ * Rysowana tak jak niebo Endu – w przebiegu nieba, więc teren rysuje się normalnie na wierzchu.
  */
 public final class CustomSky {
-    public static final List<String> SKIES = List.of("aurora", "galaxy", "nebula", "moonlit", "synth", "sunset", "space", "mono");
-    public static final List<String> DAY_SKIES = List.of("clear", "anime", "pastel", "golden", "mono_day");
-    private static final int SEG = 48, RING = 24;
+    public static final List<String> SKIES = SkyIds.NIGHT;
+    public static final List<String> DAY_SKIES = SkyIds.DAY;
+    private static final int SEG = 64, RING = 32;
     private static GpuBuffer buffer;
     private static int indexCount;
 

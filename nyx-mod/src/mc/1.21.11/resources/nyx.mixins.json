@@ -6,6 +6,7 @@
     "MinecraftMixin",
     "ItemInHandRendererMixin",
     "SkyRendererMixin",
+    "CloudsMixin",
     "LevelLoadingScreenMixin",
     "ConnectScreenMixin",
     "ScreenMixin",

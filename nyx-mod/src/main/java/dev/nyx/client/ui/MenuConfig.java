@@ -75,6 +75,8 @@ public final class MenuConfig {
 
     // ── Custom sky ──
     public boolean sky = false;
+    /** Chowa chmury Minecrafta (bez zmiany opcji gry). */
+    public boolean noClouds = false;
     /** Niebo nocne i dzienne ("" = zwykłe niebo Minecrafta). */
     public String skyId = "aurora", skyDayId = "clear";
     public float skyBrightness = 1f;

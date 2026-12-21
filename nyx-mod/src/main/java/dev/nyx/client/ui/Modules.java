@@ -36,9 +36,7 @@ public final class Modules {
             //#if MC >= 12111
             new Module("shaders", "icon_sun", "world", Shaders::enabled, Shaders::setEnabled),
             //#endif
-            //#if MC >= 12111
             new Module("sky", "icon_moon", "world", () -> c().sky, v -> c().sky = v),
-            //#endif
             //#if MC >= 12111
             new Module("blur", "icon_blur", "world", () -> c().motionBlur, v -> c().motionBlur = v),
             //#endif

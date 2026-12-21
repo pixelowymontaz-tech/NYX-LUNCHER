@@ -790,9 +790,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             //#if MC >= 12111
             case "shaders" -> shaderSettings(g, x0, y, x1, a, mx, my, top, bottom);
             //#endif
-            //#if MC >= 12111
             case "sky" -> skySettings(g, x0, y, x1, a, mx, my, top, bottom);
-            //#endif
             case "crosshair" -> crosshairSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "outline" -> {
                 float yy = swatches(g, x0, y, x1, a, mx, my, top, bottom, "outlineColor", c.outlineColor, v -> c.outlineColor = v);
@@ -1450,9 +1448,9 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
     //#endif
 
-    //#if MC >= 12111
     private float skySettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
+        //#if MC >= 12111
         if (Shaders.enabled()) {
             // shadery rysują własne niebo i przykrywają nasze
             Draw.rect(g, x0, y, x1, y + 30, 10, Draw.alpha(0x30FBBF24, a));
@@ -1461,14 +1459,15 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                     Draw.alpha(0xAAFFFFFF, a));
             y += 38;
         }
-        y = section(g, x0, y, a, "skyDay");
+        //#endif
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "noClouds", c.noClouds, v -> c.noClouds = v);
+        y = section(g, x0, y + 4, a, "skyDay");
         y = skyGrid(g, x0, y, x1, a, mx, my, top, bottom, CustomSky.DAY_SKIES, c.skyDayId, id -> c.skyDayId = id, "d");
         y = section(g, x0, y + 4, a, "skyNight");
         y = skyGrid(g, x0, y, x1, a, mx, my, top, bottom, CustomSky.SKIES, c.skyId, id -> c.skyId = id, "n");
         y = slider(g, x0, y + 4, x1, a, mx, my, top, bottom, "skyBrightness", c.skyBrightness, v -> c.skyBrightness = v);
         return y;
     }
-    //#endif
 
     /** Siatka miniatur nieba (3 kolumny) z kafelkiem „Zwykłe” na początku. */
     private float skyGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, List<String> skies, String selected,
@@ -1575,6 +1574,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 x1 - 14, y + 21, 0.72f, 1, Draw.alpha(0xCCFFFFFF, a));
         y += h + 8;
         y = section(g, x0, y, a, "real");
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "noClouds", c.noClouds, v -> c.noClouds = v);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "perf.real", (c.realDistance - 2) / 30f,
                 c.realDistance + " " + Component.translatable("nyx.panel.unit.chunks").getString(),
                 v -> c.realDistance = 2 + Math.round(v * 30));
