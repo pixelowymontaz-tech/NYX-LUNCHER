@@ -8,7 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import static dev.nyx.client.ui.Shape3D.*;
 
 /**
- * Katalog kosmetyków 3D: 50 modeli budowanych w kodzie. Układ każdego modelu w pikselach postaci, Y w górę, przód = −Z:
+ * Katalog kosmetyków 3D: 50 modeli budowanych w kodzie, z klocków jak skórka Minecrafta ({@link Voxel}).
+ * Układ każdego modelu w pikselach postaci, Y w górę, przód = −Z:
  * głowa – zero w szyi (czubek 8), ręka – zero pod dłonią (+X na zewnątrz), stopa – zero na ziemi, szyja – zero na górze tułowia (w dół ujemne).
  */
 public final class Gear {
@@ -42,10 +43,11 @@ public final class Gear {
         return variant <= 0 || variant >= COLORS.length ? p.color : COLORS[variant];
     }
 
-    /** Model (z pamięci); {@code detail} 1 – panel, 0.5 – świat z bliska, 0.3 – z daleka. */
+    /** Model (z pamięci). {@code detail} (1 – panel, 0.5 – świat z bliska, 0.3 – z daleka) dotyczy tylko gładkiego płomienia; klocki są lekkie zawsze. */
     public static Shape3D shape(Piece p, int variant, float detail) {
-        return CACHE.computeIfAbsent(p.id + "|" + variant + "|" + detail, k -> {
-            Shape3D s = new Shape3D(detail);
+        float d = p.id.equals("flamehands") ? detail : 1;
+        return CACHE.computeIfAbsent(p.id + "|" + variant + "|" + d, k -> {
+            Shape3D s = new Shape3D(d);
             s.mat(Mat.CLOTH);
             p.build.at(s, color(p, variant));
             return s;
@@ -58,61 +60,41 @@ public final class Gear {
         BY_ID.put(id, p);
     }
 
-    // ── faktury (kafelki atlasu 4×4) ──
+    // ── faktury: kafelki 4×4, w każdym 32×32 piksele modelu ──
 
-    static final int PLAIN = 0, COTTON = 1, KNIT = 2, LEATHER = 3, FELT = 4, STRAW = 5, BRUSHED = 6, FUR = 7, WOOD = 8, TWILL = 9, HAMMER = 10, CARBON = 11, STONE = 12, SCALES = 13;
+    static final int PLAIN = 0, CLOTH = 1, KNIT = 2, LEATHER = 3, FUR = 4, STRAW = 5, METAL = 6, ICE = 7;
 
     /** Atlas faktur: jasność mnoży kolor wierzchołka. */
     public static int[] atlas(int size) {
         int[] px = new int[size * size];
-        int t = size / 4;
+        int t = size / 4, cell = t / CELLS;
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
-                float u = (x % t + 0.5f) / t, v = (y % t + 0.5f) / t;
-                float k = Math.max(0, Math.min(1, detail(y / t * 4 + x / t, u, v)));
-                int c = Math.round(k * 255);
+                int c = Math.round(tone(y / t * 4 + x / t, x % t / cell, y % t / cell) * 255);
                 px[y * size + x] = 0xFF000000 | c << 16 | c << 8 | c;
             }
         }
         return px;
     }
 
-    private static float detail(int tile, float u, float v) {
-        double T = Math.PI * 2;
-        float n = fbm(u * 8, v * 8, 8), f = fbm(u * 32, v * 32, 32);
+    /** Kilka odcieni na piksel, jak w teksturach bloków. */
+    private static float tone(int tile, int a, int b) {
+        float h = hash(a + tile * 57, b + tile * 31);
+        int step = (int) (h * 4);
         return switch (tile) {
-            case COTTON -> 0.92f + 0.05f * (float) (Math.sin(u * T * 40) * Math.sin(v * T * 40)) + 0.04f * n;
-            case KNIT -> {
-                // oczka w kształcie V
-                float cu = u * 40, cv = v * 20 + Math.abs(frac(cu) - 0.5f) * 1.1f;
-                yield 0.66f + 0.34f * (float) Math.pow(Math.sin(Math.PI * frac(cu)), 0.7) * (0.72f + 0.28f * (float) Math.sin(T * cv));
+            case CLOTH -> 0.91f + 0.03f * step;
+            case KNIT -> (a & 1) == 0 ? 0.96f + 0.02f * (step & 1) : 0.82f + 0.03f * (step & 1);
+            case LEATHER -> 0.82f + 0.06f * step;
+            case FUR -> 0.86f + 0.10f * hash(a, b / 2 + 91) + 0.04f * (step & 1);
+            case STRAW -> ((a / 2 + b) & 1) == 0 ? 0.98f - 0.04f * (step & 1) : 0.83f + 0.03f * (step & 1);
+            case METAL -> {
+                // ukośny połysk jak na bloku złota
+                int d = Math.floorMod(a + b, 8);
+                yield d < 2 ? 1 : d == 2 ? 0.95f : 0.89f + 0.03f * (step & 1);
             }
-            case LEATHER -> 0.84f + 0.14f * n - 0.10f * (Math.abs(f - 0.5f) < 0.05f ? 1 : 0) + 0.06f * f;
-            case FELT -> 0.86f + 0.13f * f + 0.05f * n;
-            case STRAW -> {
-                float a = u * 36, b = v * 18;
-                boolean over = (((int) a + (int) b) & 1) == 0;
-                float r = over ? (float) Math.sin(Math.PI * frac(b)) : (float) Math.sin(Math.PI * frac(a));
-                yield 0.68f + 0.30f * r + 0.06f * f;
-            }
-            case BRUSHED -> 0.90f + 0.10f * fbm(u * 4, v * 64, 64);
-            case FUR -> 0.80f + 0.22f * fbm(u * 40, v * 12, 40);
-            case WOOD -> 0.78f + 0.2f * (float) Math.abs(Math.sin((v * 6 + n * 1.6f) * Math.PI));
-            case TWILL -> 0.90f + 0.07f * (float) Math.sin((u * 40 + v * 24) * T) + 0.05f * n;
-            case HAMMER -> 0.82f + 0.24f * fbm(u * 16, v * 16, 16);
-            case CARBON -> (((int) (u * 40) + (int) (v * 24)) & 1) == 0 ? 0.72f + 0.28f * frac(u * 40) : 0.72f + 0.28f * frac(v * 24);
-            case STONE -> 0.70f + 0.32f * n - (Math.abs(n - 0.5f) < 0.018f ? 0.25f : 0);
-            case SCALES -> {
-                float b = v * 12, a = u * 24 + (((int) b & 1) == 0 ? 0 : 0.5f);
-                float dx = frac(a) - 0.5f, dy = 1 - frac(b);
-                yield 0.60f + 0.40f * Math.min(1, (float) Math.sqrt(Math.max(0, 1 - (dx * dx * 2 + dy * dy * 0.7f))));
-            }
+            case ICE -> Math.floorMod(a + b * 2, 11) == 0 ? 1 : 0.87f + 0.04f * step;
             default -> 1;
         };
-    }
-
-    private static float frac(float x) {
-        return x - (float) Math.floor(x);
     }
 
     private static float hash(int x, int y) {
@@ -121,58 +103,397 @@ public final class Gear {
         return ((h ^ (h >>> 16)) & 0xFFFFFF) / (float) 0xFFFFFF;
     }
 
-    private static float noise(float x, float y, int per) {
-        int xi = (int) Math.floor(x), yi = (int) Math.floor(y);
-        float fx = x - xi, fy = y - yi;
-        fx = fx * fx * (3 - 2 * fx);
-        fy = fy * fy * (3 - 2 * fy);
-        int x0 = Math.floorMod(xi, per), x1 = Math.floorMod(xi + 1, per), y0 = Math.floorMod(yi, per), y1 = Math.floorMod(yi + 1, per);
-        float a = hash(x0, y0), b = hash(x1, y0), c = hash(x0, y1), e = hash(x1, y1);
-        return a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
+    // ── wspólne ──
+
+    static final int GOLD = 0xFFF9C22E, SILVER = 0xFFD5DAE4, STEEL = 0xFF9AA2B2, WHITE = 0xFFF6F6F8, INK = 0xFF1C1C22, WOOD = 0xFF6B4426, GEM_RED = 0xFFE8203F, DIAMOND = 0xFF5DECE0, EMERALD = 0xFF2BDB6A;
+    private static final int[] RAINBOW = {0xFFE63946, 0xFFFF9F1C, 0xFFFFD93D, 0xFF3FC463, 0xFF2D8CFF, 0xFFA24BF0};
+
+    static {
+        hats();
+        crowns();
+        faces();
+        necks();
+        hands();
+        feet();
     }
 
-    private static float fbm(float x, float y, int per) {
-        return noise(x, y, per) * 0.57f + noise(x * 2, y * 2, per * 2) * 0.29f + noise(x * 4, y * 4, per * 4) * 0.14f;
+    /** Odległość komórki od środka siatki (0 = przy osi), taka sama po obu stronach. */
+    private static int mid(int i) {
+        return i < 0 ? -1 - i : i;
     }
 
-    // ── wspólne kształty ──
+    // ── czapki ──
 
-    static final int GOLD = 0xFFFFC23A, SILVER = 0xFFD5DAE4, STEEL = 0xFF9AA2B2, WHITE = 0xFFF6F6F8, INK = 0xFF17171C;
-    private static final float TAU = (float) (Math.PI * 2);
-
-    /** Czapka przylegająca do głowy: kwadratowa u dołu, okrągła na górze. */
-    private static Shape3D dome(Shape3D s, float y0, float R, float h) {
-        return s.loft(32, r(y0, R, 12), r((y0 + 8.6f) / 2, R + 0.06f, 11), r(8.6f, R, 9), r(8.6f + h * 0.55f, R * 0.86f, 5), r(8.6f + h * 0.88f, R * 0.5f, 3), r(8.6f + h, 0, 2.5f));
-    }
-
-    /** Opaska wokół głowy (zewnętrzna strona i zaokrąglone brzegi). */
-    private static Shape3D band(Shape3D s, float y0, float y1, float R, float t, float p) {
-        float m = Math.min(0.18f, (y1 - y0) / 4);
-        return s.loft(32, 1, r(y0, R - 0.1f, p), r(y0, R + t - m * 0.5f, p), r(y0 + m, R + t, p), r(y1 - m, R + t, p), r(y1, R + t - m * 0.5f, p), r(y1, R - 0.1f, p));
-    }
-
-    private static Mod shaggy(float amp, int freq) {
-        return (p, a) -> {
-            float k = 1 + amp * (hash(Math.round(a * freq), Math.round((p[1] + 3) * 7)) - 0.4f);
-            p[0] *= k;
-            p[2] *= k;
-        };
-    }
-
-    private static Shape3D pompom(Shape3D s, float x, float y, float z, float R, int c) {
-        s.mat(Mat.CLOTH).tile(FUR).col(c);
-        s.mod((p, a) -> {
-            float k = 1 + 0.16f * (hash(Math.round(a * 9), Math.round(p[1] * 11)) - 0.5f);
-            for (int i = 0; i < 3; i++) p[i] *= k;
+    private static void hats() {
+        add("cap", "hats", Slot.HEAD, 0xFF6A4BF2, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            int d = sh(c, 0.72f);
+            v.box(-5, 6, -5, 5, 10, 5, c).box(-4, 10, -4, 4, 11, 4, c).box(-1, 11, -1, 1, 12, 1, d);
+            v.box(-4, 6, -8, 4, 7, -5, d).corners(-4, 6, -8, 4, 7, 5, 1);
+            // szwy, otwór z tyłu i naszywka
+            v.paint(-5, 6, -5, 5, 10, 5, (x, y, z) -> mid(z) == 0 && (x == -5 || x == 4) ? d : 0);
+            v.cut(-2, 6, 4, 2, 8, 5).box(-2, 6, 4, 2, 7, 5, d);
+            v.key('w', WHITE).key('d', d).front(-3, 10, -5, "wwwwww", "wwddww", "wwddww");
+            v.emit(s);
         });
-        return s.ball(x, y, z, R, R, R, 18, 12).tile(PLAIN);
+        add("beanie", "hats", Slot.HEAD, 0xFFE24B5B, (s, c) -> {
+            Voxel v = new Voxel(1, KNIT);
+            v.box(-5, 7, -5, 5, 10, 5, c).box(-4, 10, -4, 4, 11, 4, c).box(-5, 5, -5, 5, 7, 5, sh(c, 0.78f));
+            // wzór w ząbki
+            v.paint(-5, 8, -5, 5, 10, 5, (x, y, z) -> ((x + z + y) & 1) == 0 ? WHITE : 0);
+            v.solid(FUR).box(-2, 11, -2, 2, 14, 2, WHITE).corners(-2, 11, -2, 2, 12, 2, 1).corners(-2, 13, -2, 2, 14, 2, 1);
+            v.emit(s);
+        });
+        add("bucket", "hats", Slot.HEAD, 0xFF5E7F4C, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-5, 7, -5, 5, 10, 5, c).box(-4, 10, -4, 4, 11, 4, sh(c, 1.08f));
+            v.box(-6, 6, -6, 6, 7, 6, sh(c, 0.9f)).ring(-7, 5, -7, 7, 6, 7, c).corners(-7, 5, -7, 7, 6, 7, 1);
+            v.paint(-7, 5, -7, 7, 6, 7, (x, y, z) -> ((x + z) & 1) == 0 ? sh(c, 1.22f) : 0);
+            v.paint(-5, 7, -5, 5, 8, 5, (x, y, z) -> sh(c, 0.68f));
+            v.key('k', INK).side(4, 10, -2, "k..k").front(-2, 10, -5, "k..k");
+            v.emit(s);
+        });
+        add("cowboy", "hats", Slot.HEAD, 0xFF9B6237, (s, c) -> {
+            Voxel v = new Voxel(1, LEATHER);
+            v.box(-8, 7, -7, 8, 8, 7, c).corners(-8, 7, -7, 8, 8, 7, 3);
+            v.both(7, 7, -5, 8, 9, 5, c).both(8, 8, -4, 9, 10, 4, sh(c, 1.1f)).both(9, 9, -3, 10, 11, 3, sh(c, 1.18f));
+            v.box(-5, 8, -5, 5, 12, 5, c).box(-4, 12, -5, 4, 13, 4, sh(c, 1.08f)).cut(-1, 12, -4, 1, 13, 4).corners(-5, 11, -5, 5, 13, 5, 1);
+            v.box(-5, 8, -5, 5, 9, 5, 0xFF33201A).solid(METAL).key('g', GOLD).front(-1, 10, -5, "gg", "gg").key('w', SILVER).front(-4, 9, -5, "w").front(3, 9, -5, "w").side(4, 9, -3, "w.w.w.w");
+            v.emit(s);
+        });
+        add("tophat", "hats", Slot.HEAD, 0xFF26262F, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-7, 7, -7, 7, 8, 7, c).corners(-7, 7, -7, 7, 8, 7, 1).box(-5, 8, -5, 5, 16, 5, c);
+            v.paint(-5, 15, -5, 5, 16, 5, (x, y, z) -> sh(c, 1.14f));
+            v.box(-5, 8, -5, 5, 11, 5, 0xFFC02139).solid(METAL).key('g', GOLD).front(-2, 11, -5, "gggg", "g..g", "gggg");
+            v.emit(s);
+        });
+        add("wizard", "hats", Slot.HEAD, 0xFF3F45C8, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-8, 7, -8, 8, 8, 8, sh(c, 0.85f)).corners(-8, 7, -8, 8, 8, 8, 2);
+            v.box(-5, 8, -5, 5, 11, 5, c).box(-4, 11, -4, 4, 14, 4, c).box(-3, 14, -2, 3, 17, 4, c).box(-2, 17, 0, 2, 19, 5, c).box(-1, 18, 4, 1, 20, 7, c);
+            v.box(-5, 8, -5, 5, 9, 5, 0xFF4A2A16).solid(METAL).key('g', GOLD).front(-2, 10, -5, "gggg", "g..g", "gggg");
+            v.glow().key('y', 0xFFFFDF5A).key('o', 0xFFFFB92E).front(-3, 14, -4, "..y...", ".yyy..", "..y..y").front(-1, 17, -2, "y..", "..y");
+            v.side(3, 14, -2, "y..y.", "...yy", ".y.y.").side(-4, 14, -3, ".y...", "yyy.y", ".y...").side(4, 11, -3, "..y....y").side(-5, 11, -2, "y....y").side(2, 17, -1, "..y", "y..").side(1, 19, 2, "y");
+            v.box(-1, 20, 6, 1, 22, 8, 0xFFFFDF5A).box(-3, 12, 3, -2, 13, 4, 0xFFFFDF5A).box(1, 11, 3, 2, 12, 4, 0xFFFFDF5A);
+            v.emit(s);
+        });
+        add("santa", "hats", Slot.HEAD, 0xFFD3202F, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-5, 8, -5, 5, 10, 5, c).box(-4, 10, -4, 5, 12, 4, c).box(-2, 12, -3, 6, 14, 3, c).box(1, 14, -2, 8, 16, 2, sh(c, 1.06f)).box(6, 11, -2, 9, 15, 2, sh(c, 0.9f));
+            v.solid(FUR).box(-6, 6, -6, 6, 8, 6, WHITE).corners(-6, 6, -6, 6, 8, 6, 1);
+            v.box(6, 7, -2, 10, 11, 2, WHITE).corners(6, 7, -2, 10, 8, 2, 1).corners(6, 10, -2, 10, 11, 2, 1);
+            v.emit(s);
+        });
+        add("party", "hats", Slot.HEAD, 0xFFFF4FA0, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            int[] p = {c, 0xFFFFD93D, 0xFF35C8F0};
+            Voxel.Paint q = (x, y, z) -> p[Math.floorMod(x + y + z, 6) / 2];
+            v.box(-4, 8, -4, 4, 10, 4, q).box(-3, 10, -3, 3, 13, 3, q).box(-2, 13, -2, 2, 16, 2, q).box(-1, 16, -1, 1, 18, 1, q);
+            v.solid(FUR).ring(-4, 8, -4, 4, 9, 4, (x, y, z) -> ((x + z) & 1) == 0 ? WHITE : 0);
+            v.box(-2, 18, -2, 2, 20, 2, (x, y, z) -> RAINBOW[Math.floorMod(x * 5 + y * 3 + z, 6)]).corners(-2, 18, -2, 2, 20, 2, 1).box(-1, 20, -1, 1, 21, 1, 0xFFFFD93D);
+            v.emit(s);
+        });
+        add("chef", "hats", Slot.HEAD, 0xFFF7F7F9, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-5, 6, -5, 5, 10, 5, sh(c, 0.86f)).box(-6, 10, -6, 6, 11, 6, c).box(-7, 11, -7, 7, 14, 7, c).corners(-7, 11, -7, 7, 14, 7, 2).box(-6, 14, -6, 6, 15, 6, c).corners(-6, 14, -6, 6, 15, 6, 2);
+            // zakładki
+            v.paint(-7, 10, -7, 7, 13, 7, (x, y, z) -> Math.floorMod(z == -7 || z == 6 ? mid(x) : mid(z), 3) == 2 ? sh(c, 0.82f) : 0);
+            v.emit(s);
+        });
+        add("pirate", "hats", Slot.HEAD, 0xFF2B2833, (s, c) -> {
+            Voxel v = new Voxel(1, LEATHER);
+            v.box(-8, 7, -6, 8, 8, 6, c).corners(-8, 7, -6, 8, 8, 6, 2).box(-5, 8, -5, 5, 11, 5, sh(c, 0.85f));
+            int g = 0xFFE9B436;
+            v.key('k', c).key('g', g).key('w', WHITE).key('i', INK);
+            String[] flap = {"....gggg", "..ggkkkk", "ggkkkkkk", "kkkkkkkk", "kkkkkkkk"};
+            v.mirror(13, -6, flap).mirror(13, 5, flap);
+            v.front(-3, 13, -7, ".wwww.", "wiwwiw", "wwwwww", ".wiiw.").front(-4, 9, -7, "w......w", ".wwwwww.");
+            v.both(7, 8, -4, 8, 9, 4, g);
+            v.emit(s);
+        });
+        add("sombrero", "hats", Slot.HEAD, 0xFFE0A94E, (s, c) -> {
+            Voxel v = new Voxel(1, STRAW);
+            int r = 0xFFD62F3A, gr = 0xFF2F9E5B;
+            v.box(-10, 7, -10, 10, 8, 10, (x, y, z) -> {
+                int d = Math.max(mid(x), mid(z)), a = mid(x) + mid(z);
+                return d == 7 ? ((a & 1) == 0 ? r : gr) : d == 9 ? r : c;
+            }).corners(-10, 7, -10, 10, 8, 10, 3);
+            v.ring(-11, 8, -11, 11, 9, 11, r).cut(-11, 8, -11, -7, 9, -7).cut(7, 8, -11, 11, 9, -7).cut(-11, 8, 7, -7, 9, 11).cut(7, 8, 7, 11, 9, 11);
+            v.paint(-11, 8, -11, 11, 9, 11, (x, y, z) -> Math.floorMod(x + z, 3) == 0 ? WHITE : 0);
+            v.box(-10, 8, -10, 10, 9, 10, (x, y, z) -> mid(x) + mid(z) == 16 && Math.max(mid(x), mid(z)) < 10 ? r : 0);
+            v.box(-5, 8, -5, 5, 11, 5, c).box(-4, 11, -4, 4, 14, 4, c).box(-3, 14, -3, 3, 15, 3, c);
+            v.ring(-5, 8, -5, 5, 9, 5, r).ring(-5, 9, -5, 5, 10, 5, (x, y, z) -> ((x + z) & 1) == 0 ? gr : WHITE);
+            v.emit(s);
+        });
+        add("viking", "hats", Slot.HEAD, 0xFFB4BBC9, (s, c) -> {
+            Voxel v = new Voxel(1, METAL);
+            v.box(-5, 6, -5, 5, 10, 5, c).box(-4, 10, -4, 4, 11, 4, c);
+            v.box(-1, 7, -5, 1, 10, 5, GOLD).box(-1, 10, -4, 1, 12, 4, GOLD).box(-4, 10, -1, 4, 11, 1, GOLD).box(-5, 7, -1, 5, 10, 1, GOLD);
+            v.ring(-5, 6, -5, 5, 7, 5, (x, y, z) -> ((x + z) & 1) == 0 ? 0xFFFFE08A : 0xFFB9801C).box(-1, 3, -5, 1, 6, -4, GOLD);
+            int b = 0xFFEFE3C6;
+            v.solid(LEATHER).both(5, 7, -2, 6, 10, 2, 0xFF7A4B27);
+            v.both(6, 8, -1, 9, 10, 1, sh(b, 0.80f)).both(8, 10, -1, 10, 12, 1, sh(b, 0.92f)).both(9, 12, -1, 10, 14, 1, b).both(9, 14, 0, 10, 15, 1, WHITE);
+            v.emit(s);
+        });
+        add("propeller", "hats", Slot.HEAD, 0xFFE63946, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            int[] q = {c, 0xFFFFD02E, 0xFF2D7DF6, 0xFF38B45C};
+            Voxel.Paint p = (x, y, z) -> q[(x < 0 ? 0 : 1) + (z < 0 ? 0 : 2)];
+            v.box(-5, 6, -5, 5, 9, 5, p).box(-4, 9, -4, 4, 10, 4, p).box(-3, 6, -8, 3, 7, -5, 0xFF2D7DF6);
+            v.emit(s);
+            Voxel t = new Voxel(0.5f, METAL);
+            t.box(-0.5f, 10, -0.5f, 0.5f, 12, 0.5f, STEEL).emit(s);
+            Voxel w = new Voxel(0.5f, CLOTH);
+            w.box(0, 12, -1, 5, 12.5f, 1, 0xFFFFD02E).box(-5, 12, -1, 0, 12.5f, 1, c).box(-1, 12, -1, 1, 13, 1, 0xFF2D7DF6);
+            w.emit(s, Anim.SPIN, 0, 12, 0, 6);
+        });
+        add("grad", "hats", Slot.HEAD, 0xFF34374C, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-5, 6, -5, 5, 9, 5, sh(c, 0.85f)).box(-7, 9, -7, 7, 10, 7, c);
+            v.emit(s);
+            Voxel t = new Voxel(0.5f, METAL);
+            t.box(-0.5f, 10, -0.5f, 0.5f, 10.5f, 0.5f, GOLD).box(0, 10, -0.5f, 7, 10.5f, 0, GOLD).box(7, 6, -0.5f, 7.5f, 10.5f, 0, GOLD).box(6.5f, 6, -1, 8, 6.5f, 0.5f, sh(GOLD, 0.75f));
+            t.box(6.5f, 3, -1, 8, 6, 0.5f, (x, y, z) -> ((x + z) & 1) == 0 ? GOLD : sh(GOLD, 0.8f)).emit(s);
+        });
+        add("headphones", "hats", Slot.HEAD, 0xFF2A2A34, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-5, 9, -1, 5, 10, 1, c).both(5, 6, -1, 6, 9, 1, c).box(-3, 10, -1, 3, 11, 1, sh(c, 1.15f));
+            v.both(4, 1, -3, 5, 6, 3, INK).both(5, 1, -2, 7, 6, 2, c).both(5, 2, -3, 7, 5, 3, c);
+            v.emit(s);
+            // świecący pierścień i mikrofon
+            Voxel g = new Voxel(0.5f, PLAIN).glow();
+            for (int k = -1; k <= 1; k += 2) {
+                float x = k < 0 ? -7.5f : 7;
+                g.box(x, 1.5f, -2, x + 0.5f, 5.5f, 2, (a, y, z) -> {
+                    int dy = mid(y - 7), dz = mid(z), m = Math.max(dy, dz);
+                    return m == 3 && dy + dz < 6 ? RAINBOW[Math.floorMod((int) Math.round(Math.atan2(y - 6.5, z + 0.5) / Math.PI * 3), 6)] : 0;
+                });
+            }
+            g.emit(s);
+            Voxel m = new Voxel(0.5f, CLOTH);
+            m.box(-6, 1, -5.5f, -5.5f, 1.5f, -2, INK).box(-6, 1, -6, -3, 1.5f, -5.5f, INK).box(-3, 0.5f, -6.5f, -1.5f, 2, -5, sh(c, 0.8f)).emit(s);
+        });
+        add("straw", "hats", Slot.HEAD, 0xFFEBC468, (s, c) -> {
+            Voxel v = new Voxel(1, STRAW);
+            v.box(-8, 7, -8, 8, 8, 8, (x, y, z) -> Math.max(mid(x), mid(z)) == 7 && hash(x, z) < 0.22f ? 0 : c).corners(-8, 7, -8, 8, 8, 8, 3);
+            v.box(-5, 8, -5, 5, 11, 5, c).box(-4, 11, -4, 4, 12, 4, sh(c, 1.08f)).solid(CLOTH).ring(-5, 8, -5, 5, 10, 5, 0xFFD0263A);
+            v.emit(s);
+        });
     }
 
-    private static Shape3D star5(Shape3D s, float x, float y, float z, float R, float d, int face, int side) {
-        s.push().move(x, y, z);
-        s.extrude(star(5, R, R * 0.45f), 0, d, 0.18f, face, side);
-        return s.pop();
+    // ── korony i aureole ──
+
+    private static void crowns() {
+        add("crown", "crowns", Slot.HEAD, 0xFFFFC22E, (s, c) -> {
+            Voxel v = new Voxel(1, METAL);
+            int[] h = {3, 1, 0, 1, 3};
+            v.ring(-5, 7, -5, 5, 13, 5, (x, y, z) -> {
+                int a = z == -5 || z == 4 ? mid(x) : mid(z), top = 10 + h[a];
+                return y >= top ? 0 : y == 7 ? sh(c, 0.78f) : y == top - 1 ? sh(c, 1.35f) : c;
+            });
+            v.solid(PLAIN).ring(-5, 8, -5, 5, 9, 5, (x, y, z) -> {
+                int a = z == -5 || z == 4 ? mid(x) : mid(z);
+                return a == 0 ? GEM_RED : a == 2 ? DIAMOND : 0;
+            });
+            v.emit(s);
+        });
+        add("royal", "crowns", Slot.HEAD, 0xFFB3152F, (s, c) -> {
+            Voxel v = new Voxel(1, CLOTH);
+            v.box(-4, 8, -4, 4, 12, 4, c).box(-3, 12, -3, 3, 13, 3, sh(c, 1.1f));
+            v.solid(FUR).box(-6, 6, -6, 6, 8, 6, (x, y, z) -> y == 7 && Math.floorMod(x + z * 3, 4) == 0 ? INK : WHITE).corners(-6, 6, -6, 6, 8, 6, 1);
+            v.solid(METAL).ring(-5, 8, -5, 5, 10, 5, GOLD);
+            for (int k = 0; k < 2; k++) {
+                float a = k == 0 ? 1 : 5, b = k == 0 ? 5 : 1, a2 = k == 0 ? 1 : 4, b2 = k == 0 ? 4 : 1;
+                v.box(-a, 10, -b, a, 13, b, (x, y, z) -> mid(x) == 4 || mid(z) == 4 ? GOLD : 0).box(-a2, 13, -b2, a2, 14, b2, GOLD);
+            }
+            v.solid(PLAIN).ring(-5, 8, -5, 5, 9, 5, (x, y, z) -> {
+                int a = z == -5 || z == 4 ? mid(x) : mid(z);
+                return a == 0 ? DIAMOND : a == 2 ? EMERALD : 0;
+            });
+            v.solid(METAL).box(-1, 14, -1, 1, 16, 1, sh(GOLD, 1.2f));
+            v.emit(s);
+            new Voxel(0.5f, METAL).box(-0.5f, 16, -0.5f, 0.5f, 19, 0.5f, GOLD).box(-1.5f, 17, -0.5f, 1.5f, 18, 0.5f, GOLD).emit(s);
+        });
+        add("icecrown", "crowns", Slot.HEAD, 0xFF7FD8FF, (s, c) -> {
+            Voxel v = new Voxel(1, ICE);
+            int[] h = {6, 2, 4, 1, 5};
+            v.ring(-5, 7, -5, 5, 15, 5, (x, y, z) -> {
+                int a = z == -5 || z == 4 ? mid(x) : mid(z), top = 8 + h[a] - (z == 4 ? 1 : 0);
+                return y > top ? 0 : mix(sh(c, 0.80f), WHITE, Math.max(0, (y - 7) / 7f));
+            });
+            // odłamki na zewnątrz
+            v.box(-2, 7, -6, -1, 11, -5, sh(c, 1.3f)).box(2, 7, -6, 3, 10, -5, c).both(5, 7, -3, 6, 10, -2, sh(c, 1.2f)).both(5, 7, 1, 6, 11, 2, c).box(0, 7, 5, 2, 10, 6, c);
+            v.glow().key('w', 0xFFE8FBFF).front(-1, 9, -6, "ww", "ww");
+            v.emit(s);
+        });
+        add("firecrown", "crowns", Slot.HEAD, 0xFFFF5A1F, (s, c) -> {
+            Voxel v = new Voxel(1, LEATHER);
+            v.ring(-5, 7, -5, 5, 9, 5, 0xFF2A2330).glow().ring(-5, 7, -5, 5, 9, 5, (x, y, z) -> hash(x * 3 + y, z * 7 + y) < 0.26f ? sh(c, 1.15f) : 0);
+            v.emit(s);
+            // cztery ściany ognia, każda faluje osobno
+            for (int k = 0; k < 4; k++) {
+                int side = k;
+                Voxel f = new Voxel(1, PLAIN).glow();
+                f.ring(-5, 9, -5, 5, 15, 5, (x, y, z) -> {
+                    int w = z == -5 ? 0 : z == 4 ? 1 : x == -5 ? 2 : 3;
+                    if (w != side) return 0;
+                    int a = w < 2 ? x : z;
+                    float h = 1.6f + ((a & 1) == 0 ? 2.4f : 0.6f) + 1.9f * hash(a, w + 5), t = (y - 9) / h;
+                    return t >= 1 ? 0 : t < 0.22f ? mix(c, 0xFFFFF3B0, 0.85f) : t < 0.5f ? mix(c, 0xFFFFD84A, 0.7f) : t < 0.78f ? mix(c, 0xFFFFA02E, 0.35f) : c;
+                });
+                f.emit(s, Anim.FLICKER, k < 2 ? 0 : k == 2 ? -4.5f : 4.5f, 9, k == 0 ? -4.5f : k == 1 ? 4.5f : 0, 7 + k);
+            }
+        });
+        add("flowers", "crowns", Slot.HEAD, 0xFFFF7FB4, (s, c) -> {
+            Voxel v = new Voxel(1, LEATHER);
+            v.ring(-5, 7, -5, 5, 9, 5, (x, y, z) -> hash(x * 5 + y, z * 3) < 0.18f && y == 8 ? 0 : hash(x, z + y) < 0.5f ? 0xFF3F8A35 : 0xFF57A845);
+            int[] p = {c, 0xFFFFD93D, 0xFFE8323C, 0xFF6C8CFF, WHITE};
+            v.solid(CLOTH);
+            for (int k = 0; k < 5; k++) {
+                int m = p[k], y = k == 0 || k == 3 ? 10 : 9;
+                v.key('p', m).key('q', sh(m, 0.82f)).key('y', k == 1 ? 0xFFB86A1C : 0xFFFFD02E);
+                String[] f = {".p.", "pyq", ".q."};
+                switch (k) {
+                    case 0 -> v.front(-1, y, -6, f).front(-2, y, 5, f);
+                    case 1 -> v.front(-5, y + 1, -6, f).side(5, y, 1, f).side(-6, y + 1, -4, f);
+                    case 2 -> v.front(3, y + 1, -6, f).side(-6, y, 2, f);
+                    case 3 -> v.side(5, y, -4, f).front(2, y - 1, 5, f);
+                    default -> v.side(-6, y, -1, f).front(-5, y, 5, f).front(1, y - 1, -6, "p", "p");
+                }
+            }
+            v.emit(s);
+        });
+        add("halo", "crowns", Slot.HEAD, 0xFFFFE07A, (s, c) -> {
+            Voxel v = new Voxel(1, PLAIN).glow();
+            v.box(-5, 12, -5, 5, 13, 5, (x, y, z) -> Math.max(mid(x), mid(z)) >= 3 ? Math.floorMod(x + z, 5) == 0 ? sh(c, 1.7f) : c : 0).corners(-5, 12, -5, 5, 13, 5, 1);
+            v.emit(s, Anim.BOB, 0, 0, 0, 2);
+        });
+        add("horns", "crowns", Slot.HEAD, 0xFFB4122B, (s, c) -> {
+            Voxel v = new Voxel(1, LEATHER);
+            v.both(2, 8, -3, 6, 9, 1, INK).both(3, 9, -2, 6, 10, 0, sh(c, 0.7f)).both(4, 10, -2, 7, 12, 0, sh(c, 0.82f)).both(5, 12, -2, 8, 13, 0, sh(c, 0.92f)).both(6, 13, -2, 8, 15, 0, c).both(6, 15, -2, 7, 17, -1, sh(c, 1.3f));
+            v.emit(s);
+        });
+        add("catears", "crowns", Slot.HEAD, 0xFF2A2A33, (s, c) -> {
+            Voxel v = new Voxel(1, FUR);
+            v.box(-5, 8, 0, 5, 9, 1, sh(c, 0.75f)).both(4, 5, 0, 5, 8, 1, sh(c, 0.75f));
+            v.key('k', c).key('p', 0xFFFF9DBB).mirror(13, 0, ".kk..", ".kk..", "kkkk.", "kkkk.", "kkkk.").mirror(13, -1, ".....", ".kk..", "kppk.", "kppk.", "kppk.");
+            v.emit(s);
+        });
     }
+
+    // ── okulary ──
+
+    /** Zauszniki wzdłuż głowy. */
+    private static Voxel arms(Voxel v, float y, int c) {
+        return v.both(4.5f, y, -4.5f, 5, y + 0.5f, 1, c).both(4.5f, y - 1, 0.5f, 5, y, 1, c);
+    }
+
+    private static void faces() {
+        add("shades", "face", Slot.FACE, 0xFF2B2B36, (s, c) -> {
+            Voxel v = new Voxel(0.5f, CLOTH);
+            int l = 0xFF0D0E16;
+            v.key('k', c).key('d', l).key('w', 0xFFB9C6E8).key('b', 0xFF3A4568);
+            v.mirror(5, -5, "kkkkkkkkkk", "kkddddddkk", ".kddddddk.", ".kddddddk.", "..kkkkkk..");
+            v.front(-3.5f, 4.5f, -5, "wb", "b").front(1.5f, 4.5f, -5, "wb", "b");
+            arms(v, 4.5f, c).emit(s);
+        });
+        add("aviators", "face", Slot.FACE, 0xFFE8B23C, (s, c) -> {
+            Voxel v = new Voxel(0.5f, PLAIN);
+            v.key('g', c).key('h', sh(c, 1.35f)).key('a', 0xFF4A2F16).key('b', 0xFF7A4E20).key('w', 0xFFFFE3A8);
+            v.mirror(5, -5, "hhhhhhhhhh", "gaaaaaaagg", "gaaaaaaag.", ".gabbbbag.", ".gbbbbbg..", "..ggggg...");
+            v.front(-4, 4.5f, -5, ".w", "w").front(1.5f, 4.5f, -5, ".w", "w");
+            arms(v, 4.5f, c).emit(s);
+        });
+        add("hearts", "face", Slot.FACE, 0xFFFF3E86, (s, c) -> {
+            Voxel v = new Voxel(0.5f, PLAIN);
+            v.key('h', c).key('d', mix(c, INK, 0.45f)).key('w', WHITE);
+            v.mirror(5.5f, -5, "..hh.hh...", ".hddhddhhh", "hdddddddh.", "hdddddddh.", ".hdddddh..", "..hdddh...", "...hdh....", "....h.....");
+            v.front(-4, 4.5f, -5, "ww", "w").front(1.5f, 4.5f, -5, "ww", "w");
+            arms(v, 4, c).emit(s);
+        });
+        add("pixel", "face", Slot.FACE, 0xFF0E0E12, (s, c) -> {
+            Voxel v = new Voxel(1, PLAIN);
+            v.key('k', c).key('w', WHITE).front(-5, 5, -5, "kkkkkkkkkk", ".kwwk.kwwk", "..kkk..kkk").both(4, 4, -4, 5, 5, 1, c);
+            v.emit(s);
+        });
+        add("glasses3d", "face", Slot.FACE, 0xFFF4F4F6, (s, c) -> {
+            Voxel v = new Voxel(0.5f, CLOTH);
+            v.key('w', c).key('r', 0xFFE3202F).key('b', 0xFF19B9E6).key('R', 0xFFFF7680).key('B', 0xFF8CE8FF);
+            v.front(-5, 5.5f, -5, "wwwwwwwwwwwwwwwwwwww", "wwRrrrrrwwwwBbbbbbww", "wwrrrrrrwwwwbbbbbbww", "wwrrrrrrwwwwbbbbbbww", "wwrrrrrrw..wbbbbbbww", "wwwwwwww....wwwwwwww");
+            v.both(4.5f, 4, -4.5f, 5, 5.5f, 1, sh(c, 0.92f)).emit(s);
+        });
+        add("ski", "face", Slot.FACE, 0xFFFF7A2B, (s, c) -> {
+            Voxel v = new Voxel(0.5f, CLOTH);
+            v.ring(-5, 3, -5, 5, 5, 5, (x, y, z) -> y == 7 || y == 8 ? 0xFF3A3A46 : INK);
+            String[] f = {".fffffffff", "ffffffffff", "ffffffffff", "ffffffffff", "ffffffffff", "ffffffffff", ".fffffff.."};
+            v.key('f', c).mirror(6, -5, f).mirror(6, -5.5f, f);
+            v.solid(PLAIN).box(-4, 3, -6, 4, 5.5f, -5.5f, (x, y, z) -> (mid(x) == 0 || mid(x) == 7) && y == 6 ? 0 : (x + y == 6 || x + y == 7 || x + y == 0) ? 0xFFE6F2FF : mix(0xFF2EA8FF, 0xFFD93BD0, Math.min(1, Math.max(0, (Math.floorDiv(x + 8, 2) * 0.11f + (10 - y) * 0.06f)))));
+            v.emit(s);
+        });
+        add("monocle", "face", Slot.FACE, 0xFFF0B93A, (s, c) -> {
+            Voxel v = new Voxel(0.5f, PLAIN);
+            v.key('g', c).key('h', sh(c, 1.4f)).key('m', 0xFF3B2416).key('n', 0xFF553620);
+            v.front(0.5f, 5.5f, -5, ".hhhh.", "h....g", "h....g", "h....g", "h....g", ".gggg.");
+            v.front(3.5f, 3, -5, "g.", ".g", "h.", ".g", "g.", ".h", ".g", ".g");
+            v.mirror(2, -5, "......nnn.", "n...nmmmmm", "mnnmmmmm..", ".mmmm.....");
+            v.glass().box(1, 3, -5, 3, 5, -4.5f, 0x70CFEFFF).emit(s);
+        });
+        add("cyber", "face", Slot.FACE, 0xFF20E3FF, (s, c) -> {
+            Voxel v = new Voxel(0.5f, METAL);
+            int d = 0xFF2B2E3B;
+            v.box(-5, 2.5f, -5, 5, 5.5f, -4.5f, d).both(4.5f, 2.5f, -4.5f, 5, 5.5f, -1, d).both(5, 2.5f, -3, 6, 5.5f, 0, 0xFF3C4152).ring(-5, 3.5f, -5, 5, 4.5f, 5, (x, y, z) -> z > -2 ? INK : 0);
+            v.glow().box(-4.5f, 3, -5.5f, 4.5f, 5, -5, (x, y, z) -> y == 6 && mid(x) < 2 ? 0 : y == 9 && x > -8 && x < -2 ? sh(c, 1.75f) : y == 8 && x == 4 ? sh(c, 1.75f) : c);
+            v.both(6, 3.5f, -2, 6.5f, 4.5f, -1, c).emit(s);
+        });
+        add("stars", "face", Slot.FACE, 0xFFFFC928, (s, c) -> {
+            Voxel v = new Voxel(0.5f, PLAIN);
+            v.key('y', c).key('d', 0xFF3A2358).key('w', WHITE).key('e', 0xFF5B3A86);
+            v.mirror(6, -5, "....y.....", "...yey....", "...yey....", "yyyyeyyyyy", "yeeedddyy.", ".yedddy...", ".yddddy...", ".ydyydy...", ".yy..yy...");
+            v.front(-3, 4.5f, -5, "w").front(3, 4.5f, -5, "w");
+            arms(v, 4, c).emit(s);
+        });
+    }
+
+    // ── szyja ──
+
+    private static void necks() {
+        add("chain", "neck", Slot.NECK, 0xFFFFC22E, (s, c) -> {
+            Voxel v = new Voxel(0.5f, PLAIN);
+            int hi = sh(c, 1.45f), lo = sh(c, 0.62f);
+            // ogniwa: na przemian jasne i ciemne
+            for (int k = 0; k < 9; k++) {
+                float x = 3.5f - (k < 2 ? 0 : (k - 1) * 0.5f), y = -0.5f - k * 0.5f;
+                int m = (k & 1) == 0 ? c : lo;
+                v.both(Math.max(0, x), y, -3, Math.max(0, x) + 1, y + 0.5f, -2.5f, m);
+                if ((k & 1) == 0) v.both(Math.max(0, x), y, -3.5f, Math.max(0, x) + 0.5f, y + 0.5f, -3, hi);
+            }
+            v.box(-4, -0.5f, 2.5f, 4, 0, 3, (x, y, z) -> (x & 1) == 0 ? c : lo).both(3.5f, -0.5f, -2.5f, 4.5f, 0, 2.5f, c);
+            v.key('g', c).key('h', hi).key('l', lo).key('d', DIAMOND).key('w', WHITE).key('e', 0xFF2BB8AE);
+            v.front(-2, -4.5f, -3, "..llll..", ".llllll.", "llllllll", "llllllll", "llllllll", "llllllll", ".llllll.", "..llll..");
+            v.front(-2, -4.5f, -3.5f, "..hhhh..", ".hggggg.", "hggwdggl", "hgwddegl", "hgdddegl", "gggdeggl", ".gggggl.", "..llll..");
+            v.emit(s);
+        });
+        add("scarf", "neck", Slot.NECK, 0xFFC4303F, (s, c) -> {
+            Voxel v = new Voxel(1, KNIT);
+            int w = 0xFFF0E8DC, d = sh(c, 0.8f);
+            v.box(-5, -2, -4, 5, 0, 4, c).ring(-5, 0, -5, 5, 1, 5, c).box(-5, -1, -5, 5, 0, 5, c);
+            v.paint(-5, -2, -5, 5, 1, 5, (x, y, z) -> Math.floorMod(x + z, 5) == 0 ? w : 0);
+            Voxel.Paint tail = (x, y, z) -> Math.floorMod(y, 4) == 0 ? w : c;
+            v.box(1, -9, -4, 4, -2, -3, tail).box(-1, -7, -3, 2, -2, -2, (x, y, z) -> Math.floorMod(y, 4) == 1 ? w : d).box(0, -3, -6, 4, 0, -4, sh(c, 1.1f));
+            v.box(1, -10, -4, 4, -9, -3, (x, y, z) -> (x & 1) == 1 ? w : 0).box(-1, -8, -3, 2, -7, -2, (x, y, z) -> (x & 1) == 0 ? 0 : w);
+            v.emit(s);
+        });
+        add("bowtie", "neck", Slot.NECK, 0xFFD01F3C, (s, c) -> {
+            Voxel v = new Voxel(0.5f, CLOTH);
+            v.key('r', c).key('d', sh(c, 0.68f)).key('w', WHITE).key('k', sh(c, 0.5f)).key('h', sh(c, 1.2f));
+            String[] a = {"rrr.....", "hrwrr...", "rrrrrrd.", "rwrrrdd.", "rrrrrrd.", "rrrwr...", "rrr....."};
+            v.mirror(-0.5f, -3, a).mirror(-0.5f, -3.5f, a);
+            v.box(-1, -3, -4, 1, -1.5f, -2.5f, (x, y, z) -> y == -4 ? sh(c, 1.1f) : sh(c, 0.8f)).emit(s);
+        });
+    }
+
+    // ── ręce ──
 
     /** Płomień: kropla ze szpicem, od czerwieni po jasny środek. */
     private static void flame(Shape3D s, float x, float y, float z, float R, float h, float leanX, float leanZ, int lo, int mid, int hi) {
@@ -183,870 +504,84 @@ public final class Gear {
         s.pop();
     }
 
-    private static float[][] shift(float[][] o, float x, float y, float z) {
-        float[][] n = new float[o.length][];
-        for (int i = 0; i < o.length; i++) n[i] = new float[]{o[i][0] + x, o[i][1] + y, z};
-        return n;
-    }
-
-    /** Oprawka okularów: rurka po obrysie, szkło w środku. */
-    private static void lens(Shape3D s, float[][] o, float x, float y, float z, float w, Mat fm, int frame, int glass) {
-        s.mat(fm).tile(PLAIN).col(frame).pipe(8, true, w, w, shift(o, x, y, z));
-        s.mat(Mat.GLASS);
-        s.push().move(x, y, z + 0.02f);
-        s.extrude(o, 0, 0.12f, 0.02f, glass, glass);
-        s.pop();
-    }
-
-    /** Zauszniki od oprawki za ucho. */
-    private static void temples(Shape3D s, float x, float y, float z, float w, Mat m, int c) {
-        s.mat(m).tile(PLAIN).col(c);
-        s.both(() -> s.pipe(6, false, w, w * 0.8f, v(x, y, z), v(4.72f, y, z + 0.35f), v(4.78f, y, z + 1.2f), v(4.78f, y, -0.6f), v(4.74f, y - 0.35f, 0.5f), v(4.7f, y - 1.2f, 1.1f)));
-    }
-
-    /** Cholewka buta: zaokrąglony nos z przodu, u góry kwadrat wokół nogi. {@code top} – wysokość. */
-    private static Shape3D upper(Shape3D s, float top, float nose, int c, int lining) {
-        float f = nose;
-        return s.loft(24, r(0.7f, 2.5f, 2.5f + f / 2, 3.4f).at(0, -f / 2).c(c), r(1.35f, 2.56f, 2.52f + f / 2, 3.2f).at(0, -f / 2).c(c),
-                r(2.1f, 2.5f, 2.5f + f * 0.36f, 4).at(0, -f * 0.36f).c(c), r(2.75f, 2.46f, 2.5f + f * 0.12f, 7).at(0, -f * 0.12f).c(c), r(3.3f, 2.5f, 2.52f, 10).c(c),
-                r(top, 2.62f, 2.66f, 10).c(c), r(top + 0.22f, 2.5f, 2.54f, 10).c(lining), r(top - 0.1f, 2.34f, 2.36f, 10).c(lining));
-    }
-
-    private static Shape3D sole(Shape3D s, float h, float grow, float nose, int c, int edge) {
-        float w = 2.62f + grow, l = 2.62f + grow + nose / 2, z = -nose / 2;
-        s.loft(24, 1, r(0.02f, w - 0.12f, l - 0.12f, 3.4f).at(0, z).c(c), r(0.14f, w, l, 3.4f).at(0, z).c(c), r(h * 0.6f, w, l, 3.4f).at(0, z).c(c), r(h * 0.6f, w + 0.05f, l + 0.05f, 3.4f).at(0, z).c(edge),
-                r(h - 0.1f, w + 0.03f, l + 0.03f, 3.4f).at(0, z).c(edge), r(h, w - 0.14f, l - 0.14f, 3.4f).at(0, z).c(edge));
-        return s.disc(24, r(0.02f, w - 0.12f, l - 0.12f, 3.4f).at(0, z).c(c), false);
-    }
-
-    private static void laces(Shape3D s, int n, float y0, float z0, float y1, float z1, int c) {
-        s.mat(Mat.CLOTH).tile(COTTON).col(c);
-        for (int i = 0; i < n; i++) {
-            float t = i / (n - 1f), y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t;
-            s.pipe(5, false, 0.15f, 0.15f, v(-1.15f, y - 0.12f, z + 0.12f), v(-0.5f, y + 0.12f, z - 0.05f), v(0.5f, y + 0.12f, z - 0.05f), v(1.15f, y - 0.12f, z + 0.12f));
-        }
-        float y = y1 + 0.12f, z = z1 - 0.12f;
-        s.both(() -> {
-            s.pipe(5, true, 0.12f, 0.12f, v(0.05f, y, z), v(0.65f, y + 0.4f, z - 0.15f), v(1.15f, y + 0.12f, z - 0.2f), v(0.7f, y - 0.2f, z - 0.2f));
-            s.pipe(5, false, 0.11f, 0.11f, v(0.05f, y, z - 0.05f), v(0.4f, y - 0.4f, z - 0.4f), v(0.62f, y - 0.85f, z - 0.55f));
-        });
-    }
-
-    // ── katalog ──
-
-    static {
-        hats();
-        crowns();
-        face();
-        neck();
-        hands();
-        feet();
-    }
-
-    private static void hats() {
-        add("cap", "hats", Slot.HEAD, 0xFF6A4BF2, (s, c) -> {
-            s.tile(TWILL).col(c);
-            dome(s, 5.5f, 4.95f, 2.0f);
-            for (int i = 0; i < 6; i++) {
-                double a = TAU * i / 6 + TAU / 12;
-                float[][] pts = new float[9][];
-                for (int k = 0; k < 9; k++) {
-                    float t = k / 8f, y = t < 0.5f ? 5.7f + t * 6.2f : 8.8f + (float) Math.sin((t - 0.5f) * Math.PI) * 1.82f, R = t < 0.5f ? 5.0f : 5.0f * (float) Math.cos((t - 0.5f) * Math.PI * 0.94f);
-                    float[] q = superPoint(R, R, t < 0.5f ? 11 : 11 - 8 * (t - 0.5f) * 2, a);
-                    pts[k] = v(q[0], y, q[2]);
-                }
-                s.tile(PLAIN).col(sh(c, 0.72f)).pipe(4, false, 0.07f, 0.07f, pts);
-            }
-            s.col(sh(c, 0.85f)).ball(0, 10.6f, 0, 0.5f, 0.28f, 0.5f, 12, 6);
-            visor(s, c, sh(c, 0.55f), 4.6f, 1.15f);
-            s.mat(Mat.SATIN).tile(PLAIN);
-            star5(s, 0, 7.75f, -5.12f, 1.35f, 0.34f, WHITE, 0xFFC9C9D6);
-        });
-        add("beanie", "hats", Slot.HEAD, 0xFFE24B5B, (s, c) -> {
-            s.tile(KNIT).col(c);
-            dome(s, 5.6f, 5.0f, 2.7f);
-            s.col(sh(c, 1.12f)).loft(32, 2, r(4.7f, 4.8f, 11), r(4.75f, 5.4f, 10), r(5.6f, 5.62f, 9), r(6.7f, 5.5f, 10), r(6.95f, 4.95f, 11));
-            pompom(s, 0, 12.1f, 0, 1.75f, WHITE);
-            s.mat(Mat.CLOTH).tile(LEATHER);
-            s.push().move(0, 5.75f, -5.62f);
-            s.extrude(round(16, 1.2f, 0.6f, 6), 0, 0.2f, 0.06f, 0xFF9A6236, 0xFF6E4322);
-            s.pop();
-        });
-        add("bucket", "hats", Slot.HEAD, 0xFF5E7F4C, (s, c) -> {
-            s.tile(TWILL).col(c);
-            s.loft(32, r(6.3f, 5.05f, 11), r(8.6f, 4.95f, 9), r(9.7f, 4.6f, 5), r(9.95f, 4.3f, 4.5f), r(9.95f, 4.3f, 4.5f));
-            s.disc(32, r(9.95f, 4.3f, 4.5f), true);
-            int d = sh(c, 0.78f);
-            s.loft(32, r(6.5f, 5.0f, 11).c(c), r(5.7f, 6.1f, 6).c(c), r(4.6f, 7.3f, 3.6f).c(c), r(4.6f, 7.3f, 3.6f), r(4.4f, 7.2f, 3.6f).c(d), r(5.5f, 5.95f, 6).c(d), r(6.2f, 4.9f, 11).c(d));
-            s.col(sh(c, 1.3f)).tile(PLAIN);
-            for (float[] q : new float[][]{{5.62f, 6.28f, 5.6f}, {5.18f, 6.72f, 4.6f}, {4.8f, 7.12f, 3.9f}}) s.pipe(4, true, 0.05f, 0.05f, loop(48, q[0], q[1], q[1], q[2]));
-            s.pipe(4, true, 0.05f, 0.05f, loop(48, 9.72f, 4.62f, 4.62f, 4.9f));
-            s.mat(Mat.METAL).col(SILVER);
-            s.both(() -> {
-                for (int i = 0; i < 2; i++) s.push().move(5.05f, 7.9f, -0.9f + i * 1.8f).rot(0, 90, 0).pipe(6, true, 0.1f, 0.1f, shift(round(12, 0.3f, 0.3f, 2), 0, 0, 0)).pop();
-            });
-        });
-        add("cowboy", "hats", Slot.HEAD, 0xFF9B6237, (s, c) -> {
-            int d = sh(c, 0.72f);
-            Mod curl = (p, a) -> {
-                float k = Math.max(0, Math.abs(p[0]) - 4.6f) / 4.2f;
-                p[1] += k * k * 3.4f;
-                if (Math.abs(p[0]) > 4.6f) p[0] *= 1 - 0.10f * k * k;
-                p[1] -= Math.max(0, Math.abs(p[2]) - 5) * 0.16f;
-            };
-            s.tile(LEATHER);
-            s.mod(curl).brim(48, 6.5f, 0.42f, 4.9f, 11, 8.8f, 8.2f, 2.2f, c, d);
-            s.mod((p, a) -> {
-                // wgniecenie z przodu i rowek na środku
-                float up = Math.max(0, Math.min(1, (p[1] - 9.2f) / 3));
-                p[1] -= up * 1.5f * (float) Math.exp(-p[0] * p[0] * 1.1f);
-                if (p[2] < 0) p[0] *= 1 - 0.22f * up * Math.min(1, -p[2] / 3);
-            });
-            s.col(c).loft(32, r(6.4f, 5.0f, 11), r(8.6f, 4.92f, 9), r(10.6f, 4.3f, 4.5f, 4), r(12.2f, 3.7f, 4.2f, 3), r(12.85f, 2.6f, 3.2f, 2.6f), r(12.9f, 0, 0, 2.4f));
-            s.col(0xFF3A2416).tile(PLAIN);
-            band(s, 6.7f, 7.7f, 5.0f, 0.18f, 11);
-            s.mat(Mat.METAL).tile(PLAIN);
-            star5(s, 0, 7.25f, -5.42f, 0.95f, 0.3f, GOLD, 0xFFB87A14);
-            s.col(SILVER);
-            for (int i = 0; i < 16; i++) {
-                float[] q = superPoint(5.2f, 5.2f, 11, TAU * i / 16);
-                if (q[2] < -4.5f && Math.abs(q[0]) < 2) continue;
-                s.ball(q[0], 7.2f, q[2], 0.22f, 0.22f, 0.22f, 8, 5);
-            }
-        });
-        add("tophat", "hats", Slot.HEAD, 0xFF1E1E26, (s, c) -> {
-            s.mat(Mat.SATIN).tile(FELT);
-            s.mod((p, a) -> p[1] += Math.max(0, Math.abs(p[0]) - 5) * 0.28f - Math.max(0, Math.abs(p[2]) - 5) * 0.08f);
-            s.brim(40, 6.5f, 0.45f, 4.9f, 11, 7.4f, 7.2f, 2.6f, sh(c, 1.05f), sh(c, 0.7f));
-            s.col(c).loft(32, r(6.4f, 5.0f, 11), r(8.6f, 4.92f, 9), r(11.5f, 4.75f, 4.5f), r(14.6f, 5.15f, 3.2f), r(14.95f, 5.0f, 3.2f), r(14.95f, 5.0f, 3.2f));
-            s.disc(32, r(14.95f, 5.0f, 3.2f), true);
-            s.col(0xFFC2213A).tile(COTTON);
-            band(s, 6.75f, 8.7f, 5.0f, 0.12f, 10.5f);
-            s.mat(Mat.METAL).tile(PLAIN).col(GOLD);
-            s.pipe(8, true, 0.2f, 0.2f, shift(round(24, 1.25f, 0.95f, 8), 0, 7.7f, -5.3f));
-            s.pipe(6, false, 0.14f, 0.14f, v(0, 6.8f, -5.35f), v(0, 8.6f, -5.35f));
-        });
-        add("wizard", "hats", Slot.HEAD, 0xFF3A3FB8, (s, c) -> {
-            int d = sh(c, 0.62f);
-            s.tile(FELT);
-            s.mod((p, a) -> p[1] += 0.45f * (float) Math.sin(a * 3 + 0.6f) * Math.max(0, (float) Math.hypot(p[0], p[2]) - 5) / 4);
-            s.brim(48, 6.4f, 0.42f, 4.9f, 11, 9, 9, 2, c, d);
-            s.col(c).loft(32, r(6.4f, 5.0f, 11), r(8.7f, 4.7f, 7), r(11.2f, 3.6f, 3).at(0, 0.2f), r(13.6f, 2.9f, 2).at(-0.2f, 0.5f).tilt(4, 10), r(15.7f, 2.05f, 2).at(-0.9f, 0.9f).tilt(8, 28),
-                    r(17.2f, 1.3f, 2).at(-2.2f, 1.1f).tilt(8, 55), r(17.6f, 0.65f, 2).at(-3.8f, 1.1f).tilt(5, 82), r(17.1f, 0, 2).at(-5.0f, 1.0f).tilt(0, 100));
-            s.col(0xFF5B3318).tile(LEATHER);
-            band(s, 6.7f, 7.9f, 4.98f, 0.14f, 10);
-            s.mat(Mat.METAL).tile(PLAIN).col(GOLD).pipe(8, true, 0.18f, 0.18f, shift(round(20, 1.0f, 0.8f, 8), 0, 7.3f, -5.3f));
-            s.mat(Mat.GLOW);
-            float[][] st = {{-28, 9.7f, 0.85f}, {20, 11.6f, 0.7f}, {38, 9.3f, 0.62f}, {-10, 13.4f, 0.55f}, {-75, 11.0f, 0.75f}, {85, 10.6f, 0.8f}, {150, 10.2f, 0.85f}, {-150, 12.0f, 0.7f}, {4, 9.2f, 0.4f}};
-            for (float[] q : st) {
-                float k = q[1] < 11.2f ? (q[1] - 8.7f) / 2.5f : (q[1] - 11.2f) / 2.4f;
-                float R = q[1] < 11.2f ? 4.7f - k * 1.1f : 3.6f - k * 0.7f, p = q[1] < 11.2f ? 7 - 4 * k : 3 - k, off = q[1] < 11.2f ? 0.2f * k : 0.2f + 0.3f * k;
-                float[] z = superPoint(R + 0.12f, R + 0.12f, p, Math.toRadians(q[0] - 90));
-                s.push().move(z[0], q[1], z[2] + off).rot(0, -q[0], 0).rot(-20, 0, 0);
-                star5(s, 0, 0, 0, q[2], 0.24f, 0xFFFFDD66, 0xFFFFB52E);
-                s.pop();
-            }
-        });
-        add("santa", "hats", Slot.HEAD, 0xFFD3202F, (s, c) -> {
-            s.tile(FELT).col(c);
-            s.loft(32, r(6.6f, 5.0f, 11), r(8.8f, 4.95f, 8), r(10.8f, 4.0f, 3.5f).at(-0.2f, 0.1f), r(12.4f, 3.0f, 2.2f).at(-1.1f, 0.2f).tilt(0, 22), r(13.1f, 2.2f, 2).at(-2.8f, 0).tilt(0, 55),
-                    r(12.4f, 1.6f, 2).at(-4.7f, -0.4f).tilt(0, 95), r(10.4f, 1.1f, 2).at(-6.0f, -0.8f).tilt(0, 140), r(8.6f, 0.6f, 2).at(-6.4f, -1).tilt(0, 165));
-            s.tile(FUR).col(WHITE);
-            s.mod(shaggy(0.05f, 7));
-            s.loft(40, r(5.3f, 4.85f, 11), r(5.2f, 5.6f, 9), r(6.3f, 6.0f, 8), r(7.4f, 5.6f, 9), r(7.5f, 4.85f, 11));
-            pompom(s, -6.6f, 7.5f, -1, 1.55f, WHITE);
-        });
-        add("party", "hats", Slot.HEAD, 0xFFFF4FA0, (s, c) -> {
-            int b = 0xFF35C8F0, y = 0xFFFFD63D;
-            s.mat(Mat.SATIN).tile(PLAIN);
-            s.paint((u, v) -> {
-                float f = frac(u * 2 + 0.01f) * 3;
-                return f < 1 ? c : f < 2 ? y : b;
-            });
-            // paski skręcają się razem z siatką, więc są gładkie
-            s.mod((p, a) -> {
-                float t = (p[1] - 8.4f) * 0.42f, co = (float) Math.cos(t), si = (float) Math.sin(t), px = p[0];
-                p[0] = px * co - p[2] * si;
-                p[2] = px * si + p[2] * co;
-            });
-            s.loft(96, 8, r(8.45f, 3.7f, 2.4f), r(12, 1.98f, 2), r(16, 0.05f, 2));
-            for (int i = 0; i < 28; i++) {
-                double a = TAU * i / 28;
-                float[] q = superPoint(3.75f, 3.75f, 2.4f, a);
-                s.mat(Mat.CLOTH).col(i % 3 == 0 ? y : i % 3 == 1 ? c : b).ball(q[0], 8.55f, q[2], 0.5f, 0.42f, 0.5f, 7, 5);
-            }
-            for (int i = 0; i < 30; i++) {
-                double a = i * 2.399963;
-                float up = 1 - 2 * (i + 0.5f) / 30, rr = (float) Math.sqrt(1 - up * up);
-                s.mat(Mat.SATIN).col(i % 3 == 0 ? y : i % 3 == 1 ? c : b).pipe(4, false, 0.14f, 0.02f, v(0, 16, 0), v(rr * (float) Math.cos(a) * 1.7f, 16.1f + up * 1.6f, rr * (float) Math.sin(a) * 1.7f));
-            }
-        });
-        add("chef", "hats", Slot.HEAD, 0xFFF7F7F9, (s, c) -> {
-            s.tile(COTTON).col(sh(c, 0.94f));
-            s.loft(32, 2, r(6.0f, 4.85f, 11), r(6.0f, 5.1f, 11), r(9.4f, 5.05f, 7), r(9.7f, 4.9f, 7));
-            s.col(c).mod((p, a) -> {
-                float k = Math.max(0, Math.min(1, (p[1] - 9.3f) / 1.6f)), f = 1 + 0.075f * k * (float) Math.sin(a * 12) * Math.max(0, 1 - Math.max(0, p[1] - 12.8f) / 1.6f);
-                p[0] *= f;
-                p[2] *= f;
-                p[1] += k * 0.35f * (float) Math.sin(a * 3 + 1);
-            });
-            s.loft(96, r(9.3f, 4.95f, 6), r(10.2f, 5.6f, 3), r(11.7f, 6.7f, 2.3f), r(13.4f, 6.4f, 2.2f), r(14.5f, 4.4f, 2.1f), r(14.75f, 2, 2), r(14.6f, 0, 2));
-        });
-        add("pirate", "hats", Slot.HEAD, 0xFF25222B, (s, c) -> {
-            Mod fold = (p, a) -> {
-                float d = (float) Math.hypot(p[0], p[2]), k = Math.max(0, Math.min(1, (d - 5.1f) / 2.6f));
-                // trzy zagięte boki: przód i dwa z tyłu
-                float w = 0.5f - 0.5f * (float) Math.cos(3 * (a + Math.PI / 2 + Math.PI / 3));
-                p[1] += k * (0.3f + 4.6f * w);
-                float in = 1 - 0.27f * k * w;
-                p[0] *= in;
-                p[2] *= in;
-            };
-            s.tile(FELT).mod(fold).brim(48, 6.6f, 0.4f, 4.9f, 11, 7.9f, 7.9f, 2, c, sh(c, 0.85f));
-            s.col(c);
-            dome(s, 6.4f, 4.95f, 3.0f);
-            float[][] rim = loop(60, 6.6f, 7.9f, 7.9f, 2);
-            for (int i = 0; i < 60; i++) fold.at(rim[i], TAU * i / 60);
-            s.mat(Mat.METAL).tile(PLAIN).col(GOLD).pipe(6, true, 0.24f, 0.24f, rim);
-            s.push().move(0, 9.4f, -6.35f).rot(6, 0, 0);
-            s.mat(Mat.SATIN).col(WHITE);
-            s.push().rot(0, 0, 32).pipe(6, false, 0.24f, 0.24f, v(-2.3f, -0.5f, 0.1f), v(2.3f, -0.5f, 0.1f)).pop();
-            s.push().rot(0, 0, -32).pipe(6, false, 0.24f, 0.24f, v(-2.3f, -0.5f, 0.1f), v(2.3f, -0.5f, 0.1f)).pop();
-            s.both(() -> {
-                s.ball(1.75f, 0.85f, 0.1f, 0.36f).ball(2.2f, 0.45f, 0.1f, 0.34f);
-                s.ball(1.75f, -1.75f, 0.1f, 0.36f).ball(2.2f, -1.3f, 0.1f, 0.34f);
-            });
-            s.ball(0, 0.35f, -0.05f, 1.2f, 1.05f, 0.6f, 16, 10).box(0, -0.75f, -0.1f, 0.68f, 0.45f, 0.4f, 0.18f);
-            s.mat(Mat.CLOTH).col(INK);
-            s.both(() -> s.ball(0.45f, 0.25f, -0.5f, 0.33f, 0.36f, 0.24f, 10, 7).box(0.24f, -0.9f, -0.46f, 0.05f, 0.24f, 0.08f, 0.02f));
-            s.ball(0, -0.2f, -0.58f, 0.14f, 0.2f, 0.12f, 8, 5);
-            s.pop();
-        });
-        add("sombrero", "hats", Slot.HEAD, 0xFFE0A94E, (s, c) -> {
-            int R = 0xFFD8343F, G = 0xFF1E9E6A, B = 0xFF2C62C9;
-            Mod up = (p, a) -> {
-                float d = Math.max(0, (float) Math.hypot(p[0], p[2]) - 6.5f);
-                p[1] += d * d * 0.10f;
-            };
-            s.tile(STRAW).mod(up).loft(56, 4, r(6.5f, 4.9f, 11).c(c), r(6.2f, 7.4f, 2.6f).c(c), r(6.2f, 10.4f, 2).c(c), r(6.3f, 11.4f, 2).c(R), r(6.1f, 11.6f, 2).c(R), r(5.9f, 11.3f, 2).c(sh(c, 0.7f)), r(5.8f, 7.4f, 2.6f).c(sh(c, 0.7f)),
-                    r(6.1f, 4.8f, 11).c(sh(c, 0.7f)));
-            s.col(c).loft(32, r(6.3f, 5.0f, 11), r(8.7f, 4.85f, 7), r(11.2f, 3.6f, 3), r(13.4f, 2.7f, 2), r(14.4f, 1.5f, 2), r(14.6f, 0, 2));
-            s.tile(COTTON).col(R);
-            band(s, 6.6f, 8.2f, 4.98f, 0.16f, 10.5f);
-            for (int i = 0; i < 24; i++) {
-                float[] q = superPoint(5.2f, 5.2f, 10, TAU * i / 24);
-                s.col(i % 2 == 0 ? 0xFFFFE08A : G).ball(q[0], 7.4f, q[2], 0.42f, 0.42f, 0.42f, 8, 5);
-            }
-            for (int k = 0; k < 3; k++) {
-                float rr = 8.2f + k * 1.05f, y = 6.46f + (float) Math.pow(Math.max(0, rr - 6.5f), 2) * 0.10f;
-                float[][] zig = new float[72][];
-                for (int i = 0; i < 72; i++) {
-                    double a = TAU * i / 72;
-                    float q = rr + (i % 2 == 0 ? 0.22f : -0.22f);
-                    zig[i] = v(q * (float) Math.cos(a), y + (q - rr) * 0.6f, q * (float) Math.sin(a));
-                }
-                s.col(k == 0 ? B : k == 1 ? R : G).pipe(4, true, 0.13f, 0.13f, zig);
-            }
-            for (int i = 0; i < 20; i++) {
-                double a = TAU * i / 20;
-                float y = 6.05f + 4.9f * 4.9f * 0.10f;
-                s.col(i % 3 == 0 ? R : i % 3 == 1 ? 0xFFFFD24A : G).ball(11.35f * (float) Math.cos(a), y - 0.35f, 11.35f * (float) Math.sin(a), 0.48f, 0.48f, 0.48f, 8, 6);
-            }
-        });
-        add("viking", "hats", Slot.HEAD, 0xFFB4BBC9, (s, c) -> {
-            int brass = 0xFFC98F35;
-            s.mat(Mat.METAL).tile(HAMMER).col(c);
-            dome(s, 5.4f, 5.05f, 2.4f);
-            s.col(brass).tile(BRUSHED);
-            band(s, 5.2f, 6.7f, 5.05f, 0.28f, 11);
-            for (int k = 0; k < 2; k++) {
-                s.push().rot(0, k * 90, 0);
-                s.sheet(3, 16, 0.3f, brass, brass, (a, t) -> {
-                    float ang = (float) Math.PI * t, R = 5.12f, p = 5.2f;
-                    float co = (float) Math.cos(ang), si = (float) Math.sin(ang), q = 1 / (float) Math.pow(Math.pow(Math.abs(co), p) + Math.pow(Math.abs(si), p), 1 / p);
-                    return v((a - 0.5f) * 1.5f, Math.max(6.5f, 6.4f + si * q * 4.65f), co * q * R);
-                });
-                s.pop();
-            }
-            s.sheet(3, 5, 0.34f, brass, brass, (a, t) -> v((a - 0.5f) * (1.5f + 0.7f * t), 5.6f - t * 3.0f, -5.35f));
-            s.col(GOLD);
-            for (int i = 0; i < 20; i++) {
-                float[] q = superPoint(5.34f, 5.34f, 11, TAU * (i + 0.5f) / 20);
-                s.ball(q[0], 5.95f, q[2], 0.26f, 0.26f, 0.26f, 8, 5);
-            }
-            s.ball(0, 11.05f, 0, 0.75f, 0.6f, 0.75f, 12, 8);
-            s.both(() -> {
-                s.mat(Mat.SATIN).tile(WOOD);
-                float[][] k = curve(15, v(4.7f, 7.4f, 0), v(8.6f, 7.2f, -0.2f), v(10.2f, 9.8f, -0.5f), v(8.4f, 14.4f, -0.8f));
-                float[] rad = new float[15];
-                for (int i = 0; i < 15; i++) rad[i] = 1.32f * (float) Math.pow(1 - i / 14f, 0.75) + 0.02f;
-                s.paint((u, t) -> mix(0xFFF3E6CB, 0xFF6B4A2E, Math.max(0, t * 1.5f - 0.5f))).pipe(14, false, rad, k);
-                s.mat(Mat.METAL).tile(PLAIN).col(brass).push().move(5.35f, 7.35f, 0).rot(0, 0, -90).loft(16, 1, r(-0.4f, 1.55f, 2), r(0.3f, 1.6f, 2), r(0.5f, 1.4f, 2)).pop();
-            });
-        });
-        add("propeller", "hats", Slot.HEAD, 0xFFE63946, (s, c) -> {
-            int[] pal = {c, 0xFFFFD23F, 0xFF2E86F0, 0xFF3BB273};
-            s.tile(TWILL).paint((u, t) -> pal[(int) (frac(u + 0.0625f) * 8) % 4]);
-            dome(s, 5.5f, 4.95f, 2.2f);
-            visor(s, 0xFF2E86F0, 0xFF1B4F94, 3.4f, 0.9f);
-            s.mat(Mat.METAL).tile(PLAIN).col(SILVER).pipe(8, false, 0.2f, 0.16f, v(0, 10.4f, 0), v(0, 12.6f, 0));
-            s.part(Mat.SATIN, Anim.SPIN, 0, 12, 0, 7).tile(PLAIN);
-            for (int k = 0; k < 2; k++) {
-                int col = k == 0 ? 0xFFFFD23F : c;
-                s.push().rot(0, k * 180, 0);
-                s.sheet(8, 4, 0.18f, col, col, (a, t) -> {
-                    float w = 1.35f * (float) Math.sin(Math.PI * Math.min(1, 0.12f + a * 0.95f)), q = t - 0.5f;
-                    return v(0.2f + a * 4.6f, 12.35f + q * w * 0.9f, q * w * 1.5f);
-                });
-                s.pop();
-            }
-            s.col(0xFFE63946).ball(0, 12.4f, 0, 0.55f);
-        });
-        add("grad", "hats", Slot.HEAD, 0xFF34374C, (s, c) -> {
-            s.tile(FELT).col(c);
-            dome(s, 5.9f, 4.95f, 0.8f);
-            s.push().rot(0, 45, 0).col(sh(c, 1.04f)).box(0, 9.7f, 0, 5.7f, 0.26f, 5.7f, 0.12f).pop();
-            s.mat(Mat.METAL).tile(PLAIN).col(GOLD).ball(0, 10.05f, 0, 0.55f, 0.32f, 0.55f, 12, 6);
-            s.mat(Mat.SATIN).col(0xFFFFC23A);
-            s.pipe(6, false, 0.13f, 0.13f, curve(14, v(0, 10.15f, 0), v(4, 10.2f, -1), v(7.0f, 10.4f, -1.6f), v(7.1f, 8.6f, -1.6f), v(7.1f, 7.6f, -1.6f)));
-            s.ball(7.1f, 7.5f, -1.6f, 0.5f, 0.55f, 0.5f, 10, 6);
-            for (int i = 0; i < 12; i++) {
-                double a = TAU * i / 12;
-                float x = (float) Math.cos(a), z = (float) Math.sin(a);
-                s.pipe(4, false, 0.13f, 0.09f, v(7.1f + x * 0.3f, 7.2f, -1.6f + z * 0.3f), v(7.1f + x * 0.5f, 6.2f, -1.6f + z * 0.5f), v(7.1f + x * 0.62f, 4.8f, -1.6f + z * 0.62f));
-            }
-        });
-        add("headphones", "hats", Slot.HEAD, 0xFF23232C, (s, c) -> {
-            float[][] arc = curveArc(5.55f, 5.35f, 4.4f);
-            s.mat(Mat.SATIN).tile(PLAIN).col(c).pipe(10, false, 0.62f, 0.62f, arc);
-            s.mat(Mat.CLOTH).tile(LEATHER).col(sh(c, 1.18f)).pipe(8, false, 0.6f, 0.6f, java.util.Arrays.copyOfRange(curveArc(5.15f, 5.0f, 4.4f), 7, 18));
-            s.both(() -> {
-                s.push().move(4.6f, 3.9f, 0).rot(0, 0, -90);
-                s.mat(Mat.CLOTH).tile(LEATHER).col(sh(c, 0.8f)).loft(28, r(-0.25f, 2.1f, 2.5f, 2.6f), r(0, 2.55f, 2.95f, 2.6f), r(0.5f, 2.6f, 3.0f, 2.6f), r(0.9f, 2.3f, 2.7f, 2.6f));
-                s.mat(Mat.SATIN).tile(PLAIN).col(c).loft(28, 1, r(0.8f, 2.35f, 2.75f, 2.6f), r(1.6f, 2.25f, 2.65f, 2.6f), r(1.95f, 1.9f, 2.3f, 2.6f), r(1.95f, 1.5f, 1.9f, 2.4f));
-                s.disc(28, r(1.86f, 1.6f, 2.0f, 2.4f).c(sh(c, 0.6f)), true);
-                s.mat(Mat.GLOW).col(0xFF8E5BFF).paint((u, t) -> hsv(0.55f + 0.33f * (float) Math.abs(Math.sin(t * Math.PI)), 0.72f, 1));
-                float[][] ring = loop(32, 1.95f, 1.62f, 2.02f, 2.4f);
-                s.pipe(8, true, 0.2f, 0.2f, ring);
-                s.pop();
-            });
-            s.mat(Mat.SATIN).tile(PLAIN).col(c).pipe(6, false, 0.17f, 0.15f, curve(12, v(-5.6f, 2.2f, -1.6f), v(-6.0f, 0.6f, -4.0f), v(-4.2f, 0.7f, -6.2f), v(-2.0f, 1.2f, -6.1f)));
-            s.mat(Mat.CLOTH).tile(FUR).col(INK).ball(-1.9f, 1.2f, -6.1f, 0.62f, 0.45f, 0.45f, 12, 8);
-        });
-        add("straw", "hats", Slot.HEAD, 0xFFEBC468, (s, c) -> {
-            s.tile(STRAW).mod((p, a) -> p[1] += 0.25f * (float) Math.sin(a * 4) * Math.max(0, (float) Math.hypot(p[0], p[2]) - 5) / 4);
-            s.brim(56, 6.4f, 0.4f, 4.9f, 11, 9.4f, 9.4f, 2, c, sh(c, 0.75f));
-            s.col(c).loft(32, r(6.4f, 5.0f, 11), r(8.6f, 4.95f, 8), r(10.2f, 4.3f, 4), r(11.0f, 2.8f, 2.6f), r(11.2f, 0, 2));
-            s.mat(Mat.SATIN).tile(COTTON).col(0xFFD5202F);
-            band(s, 6.6f, 8.0f, 4.98f, 0.14f, 10);
-            s.tile(PLAIN).col(sh(c, 0.6f)).mat(Mat.CLOTH);
-            float[][] rim = loop(64, 6.4f, 9.42f, 9.42f, 2);
-            for (int i = 0; i < 64; i++) rim[i][1] += 0.25f * (float) Math.sin(TAU * i / 64 * 4) * 1.1f;
-            s.pipe(5, true, 0.22f, 0.22f, rim);
-        });
-    }
-
-    private static float[][] curveArc(float rx, float ry, float y) {
-        float[][] o = new float[25][];
-        for (int i = 0; i < 25; i++) {
-            double a = Math.PI * i / 24;
-            float co = (float) Math.cos(a), si = (float) Math.sin(a), p = 4.2f, k = 1 / (float) Math.pow(Math.pow(Math.abs(co), p) + Math.pow(si, p), 1 / p);
-            o[i] = v(co * k * rx, y + si * k * ry, 0);
-        }
-        return o;
-    }
-
-    private static void visor(Shape3D s, int top, int under, float len, float curl) {
-        s.mat(Mat.CLOTH).tile(TWILL);
-        s.sheet(16, 8, 0.36f, top, under, (a, t) -> {
-            float x = (a - 0.5f) * 2, e = (float) Math.sqrt(Math.max(0, 1 - x * x * 0.92f));
-            return v(x * 4.7f * (1 - 0.05f * t), 5.95f - t * 0.55f - x * x * curl * (0.35f + 0.65f * t), -4.55f - t * len * e + x * x * 0.2f);
-        });
-    }
-
-    // ── korony i aureole ──
-
-    /** Obręcz z zębami; {@code n} zębów wysokich na {@code h}. */
-    private static void crownRing(Shape3D s, float y0, float y1, float R, int n, float h, float pow, int c, int in) {
-        s.mod((p, a) -> {
-            if (p[1] < y1 - 0.3f) return;
-            float w = 1 - Math.abs(frac(n * a / TAU + 0.5f) * 2 - 1);
-            p[1] += h * (float) Math.pow(w, pow);
-            float out = 1 + 0.07f * w;
-            p[0] *= out;
-            p[2] *= out;
-        });
-        s.loft(n * 8, 1, r(y0, R - 0.32f, 10).c(in), r(y0, R, 10).c(c), r(y1 - 0.8f, R, 10).c(c), r(y1, R + 0.06f, 10).c(c), r(y1, R - 0.3f, 10).c(in), r(y0 + 0.2f, R - 0.32f, 10).c(in));
-    }
-
-    private static void crowns() {
-        add("crown", "crowns", Slot.HEAD, 0xFFFFC22E, (s, c) -> {
-            s.mat(Mat.METAL).tile(BRUSHED);
-            crownRing(s, 7.0f, 9.4f, 5.15f, 8, 2.7f, 1.0f, c, sh(c, 0.6f));
-            s.tile(PLAIN).col(sh(c, 1.06f)).pipe(8, true, 0.3f, 0.3f, loop(48, 7.15f, 5.2f, 5.2f, 10));
-            s.pipe(6, true, 0.16f, 0.16f, loop(48, 8.75f, 5.18f, 5.18f, 10));
-            int[] g = {0xFFFF2E4E, 0xFF2E7BFF, 0xFF1FD07A, 0xFFB04BFF};
-            for (int i = 0; i < 8; i++) {
-                double a = TAU * i / 8;
-                float[] q = superPoint(5.2f, 5.2f, 10, a), o = superPoint(5.5f, 5.5f, 10, a);
-                s.mat(Mat.METAL).col(c).ball(o[0], 12.15f, o[2], 0.44f);
-                float yaw = (float) Math.toDegrees(Math.atan2(q[0], q[2]));
-                s.push().move(q[0], 7.95f, q[2]).rot(0, yaw, 0).rot(90, 0, 0);
-                s.mat(Mat.GEM).col(g[i % 4]).gem(0, 0.1f, 0, i % 2 == 0 ? 0.66f : 0.55f, 0.7f);
-                s.pop();
-                float[] m = superPoint(5.2f, 5.2f, 10, a + TAU / 16);
-                s.mat(Mat.SATIN).col(0xFFFFF4E0).ball(m[0], 7.95f, m[2], 0.3f, 0.3f, 0.3f, 9, 6);
-            }
-        });
-        add("royal", "crowns", Slot.HEAD, 0xFFB3152F, (s, c) -> {
-            s.tile(FUR).mod(shaggy(0.035f, 9)).paint((u, t) -> frac(u * 14) < 0.13f && Math.abs(t - 0.5f) < 0.14f ? 0xFF2A2A30 : 0xFFF7F4EC);
-            s.loft(56, r(6.3f, 4.85f, 11), r(6.2f, 5.6f, 9), r(7.0f, 5.95f, 9), r(7.9f, 5.6f, 9), r(8.0f, 4.85f, 11));
-            s.tile(FELT).col(c).mod((p, a) -> {
-                float k = 1 + 0.10f * (float) Math.abs(Math.sin(a * 2)) * Math.min(1, Math.max(0, (p[1] - 8.4f) / 2));
-                p[0] *= k;
-                p[2] *= k;
-            });
-            s.loft(48, r(7.8f, 4.9f, 10), r(9.4f, 5.1f, 5), r(11.3f, 4.6f, 2.6f), r(12.7f, 2.8f, 2), r(13.0f, 0, 2));
-            s.mat(Mat.METAL).tile(BRUSHED);
-            crownRing(s, 7.7f, 9.0f, 5.25f, 8, 1.3f, 0.8f, GOLD, 0xFFA97312);
-            s.tile(PLAIN).col(GOLD);
-            for (int i = 0; i < 4; i++) {
-                s.push().rot(0, i * 90, 0).mat(Mat.METAL).tile(PLAIN).col(GOLD);
-                s.pipe(8, false, 0.36f, 0.3f, curve(14, v(0, 9.2f, -5.35f), v(0, 13.2f, -6.4f), v(0, 14.4f, -3.2f), v(0, 13.2f, 0)));
-                for (int k = 1; k < 6; k++) {
-                    float t = k / 6.2f;
-                    float[] q = curve(14, v(0, 9.2f, -5.35f), v(0, 13.2f, -6.4f), v(0, 14.4f, -3.2f), v(0, 13.2f, 0))[Math.round(t * 13)];
-                    s.mat(Mat.SATIN).col(0xFFFFF6E6).ball(q[0], q[1] + 0.32f, q[2] - 0.2f, 0.25f, 0.25f, 0.25f, 8, 5).mat(Mat.METAL).col(GOLD);
-                }
-                s.pop();
-                float[] q = superPoint(5.3f, 5.3f, 10, TAU * i / 4);
-                s.push().move(q[0], 8.45f, q[2]).rot(0, (float) Math.toDegrees(Math.atan2(q[0], q[2])), 0).rot(90, 0, 0).mat(Mat.GEM).col(i % 2 == 0 ? 0xFF1F9BFF : 0xFF22D07A).gem(0, 0.1f, 0, 0.62f, 0.6f).pop();
-            }
-            s.mat(Mat.METAL).col(GOLD).ball(0, 14.1f, 0, 1.0f, 1.0f, 1.0f, 16, 10);
-            s.pipe(8, true, 0.18f, 0.18f, loop(20, 14.1f, 1.02f, 1.02f, 2));
-            s.box(0, 15.9f, 0, 0.24f, 0.95f, 0.24f, 0.08f).box(0, 16.1f, 0, 0.75f, 0.24f, 0.24f, 0.08f);
-        });
-        add("icecrown", "crowns", Slot.HEAD, 0xFF7FD8FF, (s, c) -> {
-            int deep = mix(c, 0xFF1D4FC4, 0.55f), tip = mix(c, WHITE, 0.75f);
-            s.mat(Mat.GEM).tile(PLAIN).flat().loft(16, 1, r(7.0f, 4.8f, 10).c(deep), r(7.1f, 5.35f, 9).c(deep), r(8.5f, 5.5f, 9).c(c), r(8.9f, 4.8f, 10).c(tip));
-            for (int i = 0; i < 16; i++) {
-                double a = TAU * i / 16 - Math.PI / 2;
-                float[] q = superPoint(5.15f, 5.15f, 8, a);
-                float front = 0.5f + 0.5f * (float) Math.cos(TAU * i / 16), h = i % 2 == 0 ? 4.2f + 3.6f * front * front : 2.6f + 1.2f * front;
-                s.shard(q[0], 8.0f, q[2], i % 2 == 0 ? 0.92f : 0.66f, h, q[2] * -2.6f, q[0] * 0f - q[0] * 2.6f, deep, tip);
-                if (i % 2 == 1) s.shard(q[0] * 1.06f, 8.0f, q[2] * 1.06f, 0.42f, 1.7f, q[2] * -7f, -q[0] * 7f, c, tip);
-            }
-            s.mat(Mat.GLOW);
-            s.push().move(0, 8.0f, -5.55f).rot(-90, 0, 0).col(0xFFE8FBFF).gem(0, 0.05f, 0, 0.85f, 0.7f).pop();
-        });
-        add("firecrown", "crowns", Slot.HEAD, 0xFFFF5A1F, (s, c) -> {
-            s.mat(Mat.METAL).tile(STONE);
-            crownRing(s, 7.0f, 8.5f, 5.2f, 12, 0.9f, 1.0f, 0xFF3A3038, 0xFF1C161B);
-            s.mat(Mat.GLOW).tile(PLAIN).col(c).pipe(6, true, 0.13f, 0.13f, loop(48, 7.75f, 5.24f, 5.24f, 10));
-            int mid = mix(c, 0xFFFFA51F, 0.5f), hi = mix(mid, 0xFFFFE27A, 0.7f);
-            for (int i = 0; i < 14; i++) {
-                double a = TAU * i / 14 - Math.PI / 2;
-                float[] q = superPoint(4.95f, 4.95f, 7, a);
-                float h = 3.4f + 2.3f * hash(i, 3) + (i % 2 == 0 ? 1.0f : 0);
-                flame(s, q[0], 8.2f, q[2], 0.95f, h, (hash(i, 7) - 0.5f) * 1.4f, (hash(i, 9) - 0.5f) * 1.4f, c, mid, hi);
-            }
-            for (int i = 0; i < 6; i++) {
-                double a = TAU * i / 6;
-                flame(s, 2.9f * (float) Math.cos(a), 8.6f, 2.9f * (float) Math.sin(a), 0.85f, 3.0f + 1.5f * hash(i, 5), 0.3f, -0.2f, c, mid, hi);
-            }
-        });
-        add("flowers", "crowns", Slot.HEAD, 0xFFFF7FB4, (s, c) -> {
-            s.tile(PLAIN);
-            for (int k = 0; k < 2; k++) {
-                float[][] vine = loop(56, 7.6f, 5.15f, 5.15f, 7);
-                for (int i = 0; i < 56; i++) {
-                    vine[i][1] += 0.28f * (float) Math.sin(TAU * i / 56 * 9 + k * Math.PI);
-                    float f = 1 + 0.05f * (float) Math.cos(TAU * i / 56 * 9 + k * Math.PI);
-                    vine[i][0] *= f;
-                    vine[i][2] *= f;
-                }
-                s.col(k == 0 ? 0xFF4C7A34 : 0xFF6B4F2C).pipe(5, true, 0.2f, 0.2f, vine);
-            }
-            int[] pal = {c, 0xFFFFF3F7, 0xFFFFD45E, 0xFFB98BFF, 0xFFFF9466};
-            for (int i = 0; i < 14; i++) {
-                double a = TAU * i / 14 - Math.PI / 2;
-                float[] q = superPoint(5.35f, 5.35f, 6, a);
-                float big = i % 2 == 0 ? 1 : 0.72f;
-                int pc = pal[i % 2 == 0 ? i / 2 % 5 : (i / 2 + 2) % 5];
-                s.push().move(q[0], 7.75f + (i % 2 == 0 ? 0.15f : -0.35f), q[2]).rot(0, (float) Math.toDegrees(Math.atan2(q[0], q[2])), 0).rot(62, 0, 0).scale(big, big, big);
-                for (int layer = 0; layer < 2; layer++) {
-                    int L = layer;
-                    for (int p = 0; p < 6; p++) {
-                        s.push().rot(0, p * 60 + layer * 30, 0);
-                        s.sheet(4, 4, 0, pc, pc, (x, t) -> {
-                            float w = (float) Math.sin(Math.PI * Math.min(1, 0.18f + t * 0.80f)) * (L == 0 ? 0.62f : 0.46f), k = (x - 0.5f) * 2;
-                            return v(k * w, 0.1f + L * 0.22f + t * t * (L == 0 ? 0.35f : 0.75f) + k * k * 0.14f, 0.15f + t * (L == 0 ? 1.45f : 0.95f));
-                        });
-                        s.pop();
-                        recolor(s, 4, 4, pc, layer);
-                    }
-                }
-                s.col(0xFFFFC52E).ball(0, 0.42f, 0, 0.36f, 0.28f, 0.36f, 9, 6);
-                s.pop();
-                float[] l = superPoint(5.3f, 5.3f, 6, a + TAU / 28);
-                s.push().move(l[0], 7.7f, l[2]).rot(0, (float) Math.toDegrees(Math.atan2(l[0], l[2])) + (i % 2 == 0 ? 35 : -35), 0).rot(-25, 0, 0);
-                s.sheet(4, 5, 0, 0xFF5FA843, 0xFF3C7430, (x, t) -> v((x - 0.5f) * 1.5f * (float) Math.sin(Math.PI * Math.min(1, 0.06f + t * 0.94f)), Math.abs(x - 0.5f) * 0.35f, t * 2.1f));
-                s.pop();
-            }
-        });
-        add("halo", "crowns", Slot.HEAD, 0xFFFFE07A, (s, c) -> {
-            s.part(Mat.GLOW, Anim.BOB, 0, 0, 0, 1.8f).tile(PLAIN).col(mix(c, WHITE, 0.18f));
-            s.push().move(0, 12.1f, 0).rot(-8, 0, 0);
-            s.pipe(12, true, 0.52f, 0.52f, loop(56, 0, 4.2f, 4.2f, 2));
-            s.col(c).pipe(6, true, 0.13f, 0.13f, loop(56, 0, 5.35f, 5.35f, 2));
-            s.pop();
-            s.part(Mat.GLOW, Anim.SPIN, 0, 12.1f, 0, 0.9f).col(0xFFFFFBE2);
-            for (int i = 0; i < 8; i++) {
-                double a = TAU * i / 8;
-                float R = 5.35f, k = i % 2 == 0 ? 0.62f : 0.36f;
-                s.push().move(R * (float) Math.cos(a), 12.1f + 0.7f * (float) Math.sin(a), R * (float) Math.sin(a)).rot(0, 90 - (float) Math.toDegrees(a), 0);
-                s.extrude(star(4, k, k * 0.28f), 0, 0.16f, 0.1f, 0xFFFFFDF0, c);
-                s.pop();
-            }
-        });
-        add("horns", "crowns", Slot.HEAD, 0xFFB4122B, (s, c) -> s.both(() -> {
-            float[][] k = curve(20, v(2.6f, 7.6f, -2.4f), v(4.4f, 10.6f, -3.6f), v(7.8f, 12.0f, -1.6f), v(5.6f, 15.8f, -2.8f));
-            float[] rad = new float[20];
-            for (int i = 0; i < 20; i++) {
-                float t = i / 19f;
-                rad[i] = 1.32f * (float) Math.pow(1 - t, 0.72) * (1 + (i % 2 == 0 ? 0.07f : -0.07f)) + 0.01f;
-            }
-            s.mat(Mat.SATIN).tile(STONE).paint((u, t) -> mix(sh(c, 0.42f), mix(c, 0xFFFF7A4A, t * 0.8f), Math.min(1, t * 1.5f))).pipe(14, false, rad, k);
-            s.mat(Mat.METAL).tile(PLAIN).col(0xFF2B2630).push().move(2.95f, 8.5f, -2.6f).rot(-14, 0, -26).loft(18, 1, r(-0.5f, 1.5f, 2), r(0.05f, 1.52f, 2), r(0.25f, 1.36f, 2)).pop();
-            s.mat(Mat.GLOW).col(mix(c, 0xFFFF6A3A, 0.6f)).push().move(3.05f, 8.72f, -2.68f).rot(-14, 0, -26).pipe(6, true, 0.1f, 0.1f, loop(24, 0, 1.34f, 1.34f, 2)).pop();
-        }));
-        add("catears", "crowns", Slot.HEAD, 0xFF2A2A33, (s, c) -> {
-            s.mat(Mat.SATIN).tile(PLAIN).col(sh(c, 0.9f)).pipe(8, false, 0.3f, 0.3f, curveArc(4.95f, 5.0f, 3.9f));
-            s.both(() -> {
-                s.push().move(3.05f, 8.7f, 0).rot(0, 12, -14);
-                s.mat(Mat.CLOTH).tile(FUR);
-                Sheet ear = (a, t) -> {
-                    float x = (a - 0.5f) * 2, w = 1.85f * (1 - (float) Math.pow(t, 1.35));
-                    return v(x * w + t * 0.35f, t * 4.0f, 0.75f - x * x * 1.1f * (1 - t * 0.6f) + 0.1f * t);
-                };
-                s.sheet(10, 10, 0.4f, c, c, ear);
-                s.tile(FELT).sheet(8, 8, 0.12f, 0xFFFFA3C4, 0xFFFFA3C4, (a, t) -> {
-                    float[] q = ear.at(0.5f + (a - 0.5f) * 0.66f, 0.06f + t * 0.72f);
-                    q[2] -= 0.24f;
-                    return q;
-                });
-                s.pop();
-            });
-        });
-    }
-
-    /** Ostatni płatek (2 strony + krawędź): kolor od środka do brzegu. */
-    private static void recolor(Shape3D s, int ns, int nt, int c, int layer) {
-        s.gradientLast(sh(c, layer == 0 ? 0.72f : 0.86f), sh(c, layer == 0 ? 1.0f : 1.15f));
-    }
-
-    // ── okulary i maski ──
-
-    private static float[][] teardrop(int n, float w, float h) {
-        float[][] o = new float[n][];
-        for (int i = 0; i < n; i++) {
-            double a = TAU * i / n;
-            float x = (float) Math.cos(a), y = (float) Math.sin(a), k = y < 0 ? 1 - 0.20f * -y : 1;
-            o[i] = new float[]{(float) (Math.signum(x) * Math.pow(Math.abs(x), 0.8)) * w * k - (y < 0 ? -y * 0.18f * w : 0), (float) (Math.signum(y) * Math.pow(Math.abs(y), y > 0 ? 0.65 : 0.95)) * h * (y > 0 ? 0.8f : 1.15f)};
-        }
-        return o;
-    }
-
-    private static void face() {
-        float Z = -4.85f;
-        add("shades", "face", Slot.FACE, 0xFF15151B, (s, c) -> {
-            float[][] o = round(28, 1.72f, 1.22f, 4.5f);
-            for (float[] p : o) {
-                p[0] *= 1 + 0.10f * p[1];
-                if (p[1] > 0.6f) p[1] += Math.max(0, p[0]) * 0.12f;
-            }
-            s.both(() -> lens(s, o, 2.15f, 3.75f, Z, 0.32f, Mat.SATIN, c, 0xE81A1B26));
-            s.mat(Mat.SATIN).col(c).pipe(8, false, 0.28f, 0.28f, v(-0.6f, 4.25f, Z), v(0, 4.45f, Z - 0.1f), v(0.6f, 4.25f, Z));
-            temples(s, 4.0f, 4.45f, Z, 0.3f, Mat.SATIN, c);
-            s.mat(Mat.METAL).col(SILVER).both(() -> s.ball(3.75f, 4.7f, Z - 0.3f, 0.16f, 0.11f, 0.1f, 8, 5));
-        });
-        add("aviators", "face", Slot.FACE, 0xFFE8B23C, (s, c) -> {
-            float[][] o = teardrop(32, 1.85f, 1.45f);
-            s.both(() -> {
-                s.mat(Mat.METAL).tile(PLAIN).col(c).pipe(8, true, 0.17f, 0.17f, shift(o, 2.2f, 3.75f, Z));
-                s.mat(Mat.GLASS).push().move(2.2f, 3.75f, Z + 0.02f).extrude(o, 0, 0.1f, 0.02f, 0xE6402E1C, 0xE6402E1C).pop();
-            });
-            s.mat(Mat.METAL).col(c).pipe(6, false, 0.14f, 0.14f, v(-1.2f, 4.95f, Z), v(0, 5.0f, Z - 0.12f), v(1.2f, 4.95f, Z));
-            s.pipe(6, false, 0.14f, 0.14f, v(-0.6f, 3.95f, Z), v(0, 4.3f, Z - 0.12f), v(0.6f, 3.95f, Z));
-            temples(s, 4.0f, 4.4f, Z, 0.16f, Mat.METAL, c);
-        });
-        add("hearts", "face", Slot.FACE, 0xFFFF3E86, (s, c) -> {
-            float[][] o = heart(36, 1.95f);
-            s.both(() -> lens(s, o, 2.2f, 3.75f, Z, 0.32f, Mat.SATIN, c, 0xB0000000 | mix(c, 0xFF7A1040, 0.35f) & 0xFFFFFF));
-            s.mat(Mat.SATIN).col(c).pipe(8, false, 0.26f, 0.26f, v(-0.6f, 4.1f, Z), v(0, 4.35f, Z - 0.1f), v(0.6f, 4.1f, Z));
-            temples(s, 4.0f, 4.3f, Z, 0.26f, Mat.SATIN, c);
-        });
-        add("pixel", "face", Slot.FACE, 0xFF0E0E12, (s, c) -> {
-            String[] rows = {"XXXXXXXXXXXXXX", ".XWWXXX.XWWXXX", ".XXWXXX.XXWXXX", "..XXXX...XXXX."};
-            float u = 0.72f;
-            s.mat(Mat.SATIN).tile(PLAIN);
-            for (int y = 0; y < 4; y++) {
-                for (int x = 0; x < 14; ) {
-                    char k = rows[y].charAt(x);
-                    int e = x;
-                    while (e < 14 && rows[y].charAt(e) == k) e++;
-                    if (k != '.') s.col(k == 'W' ? WHITE : c).box(((x + e) / 2f - 7) * u, 5.0f - y * u, Z + 0.05f, (e - x) * u / 2, u / 2, 0.36f, 0.01f);
-                    x = e;
-                }
-            }
-            s.col(c).both(() -> s.box(4.78f, 5.0f, -2.2f, 0.24f, u / 2, 2.6f, 0.02f));
-        });
-        add("glasses3d", "face", Slot.FACE, 0xFFF4F4F6, (s, c) -> {
-            s.mat(Mat.CLOTH).tile(COTTON).col(c);
-            s.box(0, 5.0f, Z, 4.55f, 0.42f, 0.16f, 0.06f).box(0, 2.45f, Z, 4.55f, 0.36f, 0.16f, 0.06f).box(0, 3.7f, Z, 0.55f, 1.2f, 0.16f, 0.06f);
-            s.both(() -> s.box(4.2f, 3.7f, Z, 0.36f, 1.2f, 0.16f, 0.06f).box(4.74f, 4.6f, -2.1f, 0.12f, 0.75f, 2.8f, 0.05f));
-            s.mat(Mat.GLASS).tile(PLAIN);
-            s.col(0xCCFF1E3A).box(-2.2f, 3.72f, Z, 1.68f, 0.92f, 0.07f, 0.02f).col(0xCC12C8F4).box(2.2f, 3.72f, Z, 1.68f, 0.92f, 0.07f, 0.02f);
-        });
-        add("ski", "face", Slot.FACE, 0xFFFF7A2B, (s, c) -> {
-            s.tile(KNIT).col(0xFF1C1D26);
-            s.loft(32, 1, r(3.0f, 4.65f, 12), r(3.0f, 4.86f, 12), r(4.7f, 4.86f, 12), r(4.7f, 4.65f, 12));
-            Sheet f = (a, t) -> {
-                float x = (a - 0.5f) * 2, y = (t - 0.5f) * 2;
-                float sx = x * (float) Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(y), 4) * 0.32)), dip = Math.max(0, 1 - Math.abs(x) * 3.2f) * (y < 0 ? 0.75f : 0.12f) * -y;
-                return v(sx * 4.3f, 3.75f + y * 1.85f * (1 - 0.10f * x * x) + dip, -5.75f + x * x * 0.95f);
-            };
-            s.mat(Mat.METAL).tile(PLAIN).paint((a, t) -> hsv(0.92f - 0.42f * (a * 0.7f + t * 0.45f), 0.72f, 1)).sheet(20, 10, 0.22f, 0, 0, f);
-            s.mat(Mat.SATIN).col(c);
-            float[][] rim = new float[56][];
-            for (int i = 0; i < 56; i++) {
-                float[] q = superPoint(0.5f, 0.5f, 9, TAU * i / 56);
-                rim[i] = f.at(0.5f + q[0], 0.5f + q[2]);
-                rim[i][2] += 0.12f;
-            }
-            s.pipe(10, true, 0.46f, 0.46f, rim);
-            s.mat(Mat.CLOTH).col(INK);
-            float[][] foam = new float[56][];
-            for (int i = 0; i < 56; i++) foam[i] = v(rim[i][0] * 0.97f, 3.75f + (rim[i][1] - 3.75f) * 0.95f, rim[i][2] + 0.62f);
-            s.pipe(8, true, 0.42f, 0.42f, foam);
-        });
-        add("monocle", "face", Slot.FACE, 0xFFF0B93A, (s, c) -> {
-            float x = -2.05f, y = 3.65f;
-            s.mat(Mat.METAL).tile(PLAIN).col(c).pipe(10, true, 0.26f, 0.26f, shift(round(32, 1.6f, 1.6f, 2), x, y, Z));
-            s.mat(Mat.GLASS).push().move(x, y, Z).extrude(round(32, 1.5f, 1.5f, 2), 0, 0.12f, 0.02f, 0x55CFE9FF, 0x55CFE9FF).pop();
-            s.mat(Mat.METAL).col(c).ball(x - 1.62f, y - 0.4f, Z, 0.26f);
-            float[][] k = curve(26, v(x - 1.65f, y - 0.6f, Z), v(x - 2.5f, y - 3.2f, Z - 0.5f), v(x - 2.8f, y - 6.5f, -3.0f), v(x - 2.75f, y - 3.4f, -0.4f));
-            for (int i = 0; i < 25; i++) s.ball(k[i][0], k[i][1], k[i][2], 0.17f, 0.17f, 0.17f, 6, 4);
-            s.mat(Mat.CLOTH).tile(FUR).col(0xFF3A2719);
-            s.both(() -> s.pipe(8, false, new float[]{0.32f, 0.4f, 0.36f, 0.24f, 0.05f}, v(0.05f, 1.75f, -4.75f), v(0.9f, 1.5f, -4.9f), v(1.8f, 1.35f, -4.9f), v(2.6f, 1.75f, -4.85f), v(2.75f, 2.35f, -4.8f)));
-        });
-        add("cyber", "face", Slot.FACE, 0xFF20E3FF, (s, c) -> {
-            s.mat(Mat.METAL).tile(CARBON);
-            int d = 0xFF2A2C38;
-            Sheet w = (a, t) -> {
-                float x = (a - 0.5f) * 2, X = x * 6.6f, ax = Math.abs(X);
-                float z = ax < 4.2f ? -5.15f - (1 - ax / 4.2f) * 0.55f : -5.15f + (ax - 4.2f) * 1.9f, xx = Math.signum(X) * Math.min(4.95f, ax);
-                return v(xx, 3.75f + (t - 0.5f) * (2.9f - 1.1f * Math.max(0, ax - 4.2f) / 2.4f), z);
-            };
-            s.sheet(26, 4, 0.5f, d, d, w);
-            s.mat(Mat.GLOW).tile(PLAIN);
-            s.paint((a, t) -> mix(sh(c, 0.85f), WHITE, 0.3f * (1 - Math.abs(a - 0.5f) * 2)));
-            s.sheet(26, 2, 0.16f, c, c, (a, t) -> {
-                float[] q = w.at(0.1f + a * 0.8f, 0.34f + t * 0.34f);
-                q[2] -= 0.28f;
-                if (Math.abs(q[0]) > 4.8f) q[0] += Math.signum(q[0]) * 0.26f;
-                return q;
-            });
-            s.col(c).both(() -> s.pipe(5, false, 0.09f, 0.09f, v(1.2f, 5.0f, -5.72f), v(2.6f, 5.0f, -5.52f), v(3.2f, 4.75f, -5.48f)));
-            s.mat(Mat.METAL).tile(BRUSHED).both(() -> {
-                s.push().move(4.95f, 3.8f, 0.2f).rot(0, 0, -90).col(0xFF3B3E4D).loft(20, 1, r(-0.3f, 1.5f, 2), r(0.3f, 1.5f, 2), r(0.55f, 1.2f, 2), r(0.55f, 0.8f, 2)).disc(20, r(0.5f, 0.85f, 2), true).pop();
-                s.col(d).box(4.95f, 3.75f, -1.6f, 0.2f, 0.7f, 1.6f, 0.08f);
-            });
-            s.mat(Mat.GLOW).tile(PLAIN).col(c).both(() -> s.push().move(5.52f, 3.8f, 0.2f).rot(0, 0, -90).pipe(6, true, 0.12f, 0.12f, loop(20, 0, 0.95f, 0.95f, 2)).pop());
-        });
-        add("stars", "face", Slot.FACE, 0xFFFFC928, (s, c) -> {
-            float[][] o = star(5, 2.2f, 1.28f);
-            s.both(() -> lens(s, o, 2.35f, 3.7f, Z, 0.32f, Mat.METAL, c, 0xD8261A3E));
-            s.mat(Mat.METAL).col(c).pipe(8, false, 0.25f, 0.25f, v(-0.75f, 3.9f, Z), v(0, 4.2f, Z - 0.1f), v(0.75f, 3.9f, Z));
-            temples(s, 4.4f, 4.35f, Z, 0.25f, Mat.METAL, c);
-        });
-    }
-
-    // ── szyja ──
-
-    private static void neck() {
-        add("chain", "neck", Slot.NECK, 0xFFFFC22E, (s, c) -> {
-            float[][] k = new float[34][];
-            for (int i = 0; i < 34; i++) {
-                double a = TAU * (i + 0.5f) / 34 - Math.PI / 2;
-                float x = 3.35f * (float) Math.cos(a), q = (float) Math.sin(a), f = Math.max(0, -q);
-                k[i] = v(x * (1 - 0.18f * f * f), 0.32f - 4.6f * (float) Math.pow(f, 1.4), q < 0 ? -2.62f - 0.18f * f : 2.3f * (float) Math.sqrt(q) - 2.3f * (1 - (float) Math.sqrt(q)));
-            }
-            s.mat(Mat.METAL).tile(PLAIN);
-            for (int i = 0; i < 34; i++) {
-                float[] a = k[i], b = k[(i + 1) % 34];
-                float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-                s.push().move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2).rot(-(float) Math.toDegrees(Math.asin(dy / l)), (float) Math.toDegrees(Math.atan2(dx, dz)), i % 2 == 0 ? 38 : -38);
-                s.col(i % 2 == 0 ? c : sh(c, 0.9f)).pipe(6, true, 0.17f, 0.17f, loop(12, 0, 0.42f, l * 0.72f, 2.4f));
-                s.pop();
-            }
-            s.push().move(0, -5.7f, -3.0f);
-            s.col(c).extrude(round(36, 1.75f, 1.75f, 2), 0, 0.5f, 0.12f, sh(c, 0.62f), c);
-            s.pipe(8, true, 0.22f, 0.22f, shift(round(36, 1.7f, 1.7f, 2), 0, 0, -0.2f));
-            s.pipe(6, true, 0.17f, 0.17f, shift(round(12, 0.4f, 0.4f, 2), 0, 1.95f, 0));
-            star5(s, 0, 0, -0.3f, 1.25f, 0.34f, sh(c, 1.1f), c);
-            s.mat(Mat.GEM).col(0xFFE9F6FF).push().move(0, 0, -0.5f).rot(-90, 0, 0).gem(0, 0, 0, 0.42f, 0.35f).pop();
-            s.pop();
-        });
-        add("scarf", "neck", Slot.NECK, 0xFFC4303F, (s, c) -> {
-            int w = 0xFFF4EFE4;
-            s.tile(KNIT).paint((u, t) -> frac(u * 9) < 0.28f ? w : c);
-            s.mod((p, a) -> p[1] += 0.18f * (float) Math.sin(a * 5));
-            s.loft(40, r(-1.9f, 4.2f, 2.35f, 6), r(-1.8f, 4.75f, 3.1f, 5), r(-0.7f, 5.05f, 3.9f, 4.5f), r(0.5f, 5.05f, 4.7f, 5), r(1.0f, 4.75f, 4.75f, 7), r(0.7f, 4.2f, 4.2f, 9));
-            s.tile(KNIT).col(c).ball(1.9f, -1.4f, -3.7f, 1.35f, 1.15f, 0.85f, 16, 10);
-            float[][] tails = {{1.3f, 6.6f, 0.30f, -3.2f}, {2.7f, 5.1f, 0.85f, -3.05f}};
-            for (float[] q : tails) {
-                Sheet f = (a, t) -> v(q[0] + (a - 0.5f) * (1.7f + 0.7f * t) + q[2] * t * 0.9f, -1.8f - t * q[1], q[3] - 0.45f + 0.5f * t + 0.16f * (float) Math.sin(t * 6 + a * 2));
-                s.paint((a, t) -> t > 0.62f && t < 0.72f || t > 0.80f && t < 0.90f ? w : c).sheet(6, 20, 0.42f, c, c, f);
-                for (int i = 0; i < 7; i++) {
-                    float[] b = f.at((i + 0.5f) / 7, 1);
-                    s.tile(PLAIN).col(i % 2 == 0 ? c : w).pipe(4, false, 0.15f, 0.1f, b, v(b[0] + 0.05f, b[1] - 0.95f, b[2]));
-                }
-                s.tile(KNIT);
-            }
-        });
-        add("bowtie", "neck", Slot.NECK, 0xFFD01F3C, (s, c) -> {
-            s.push().move(0, -1.35f, -2.95f);
-            s.both(() -> s.mat(Mat.SATIN).tile(COTTON).col(c).push().rot(0, 0, -90).mod((p, a) -> p[2] += 0.12f * (float) Math.sin(p[0] * 4) * Math.min(1, p[1]))
-                    .loft(28, r(0.2f, 0.5f, 0.38f, 2.4f), r(1.3f, 1.05f, 0.62f, 3), r(2.6f, 1.55f, 0.55f, 3.6f), r(3.3f, 1.62f, 0.34f, 4), r(3.45f, 1.45f, 0.12f, 4), r(3.3f, 0, 0, 3)).pop());
-            s.col(sh(c, 0.82f)).box(0, 0, -0.12f, 0.62f, 0.72f, 0.58f, 0.3f);
-            s.tile(PLAIN).col(WHITE);
-            s.both(() -> {
-                for (float[] q : new float[][]{{1.2f, 0.35f, 0.62f}, {1.9f, -0.45f, 0.62f}, {2.5f, 0.6f, 0.58f}, {2.95f, -0.5f, 0.5f}, {2.75f, 1.15f, 0.42f}, {2.35f, -1.1f, 0.4f}}) s.ball(q[0], q[1], -q[2] + 0.06f, 0.2f, 0.2f, 0.12f, 9, 5);
-            });
-            s.pop();
-        });
-    }
-
-    // ── ręce ──
-
     private static void hands() {
         add("watch", "hands", Slot.HANDS, 0xFFFFC531, (s, c) -> {
-            s.mat(Mat.METAL).tile(PLAIN);
-            for (int i = 0; i < 22; i++) {
-                float[] q = superPoint(2.42f, 2.42f, 6, TAU * (i + 0.5f) / 22);
-                float yaw = (float) Math.toDegrees(Math.atan2(q[0], q[2]));
-                s.push().move(q[0], 3.4f, q[2]).rot(0, yaw, 0);
-                s.col(sh(c, 0.88f)).box(0, 0, 0, 0.36f, 0.85f, 0.18f, 0.08f).col(sh(c, 1.12f)).box(0, 0, 0.1f, 0.34f, 0.3f, 0.18f, 0.08f);
-                s.pop();
-            }
-            s.push().move(2.5f, 3.4f, 0).rot(0, 0, -90);
-            s.col(c).loft(32, 1, r(-0.1f, 1.7f, 2), r(0.5f, 1.85f, 2), r(0.75f, 1.75f, 2), r(0.75f, 1.45f, 2), r(0.6f, 1.42f, 2));
-            s.mat(Mat.SATIN).disc(32, r(0.62f, 1.46f, 2).c(0xFF10203E), true);
-            s.mat(Mat.METAL).col(WHITE);
-            for (int i = 0; i < 12; i++) {
-                s.push().rot(0, i * 30, 0).box(1.18f, 0.66f, 0, i % 3 == 0 ? 0.2f : 0.11f, 0.05f, i % 3 == 0 ? 0.08f : 0.05f, 0.01f).pop();
-            }
-            s.push().rot(0, 35, 0).box(0.4f, 0.70f, 0, 0.45f, 0.04f, 0.08f, 0.01f).pop();
-            s.push().rot(0, 155, 0).box(0.5f, 0.74f, 0, 0.6f, 0.04f, 0.055f, 0.01f).pop();
-            s.col(0xFFFF3B4A);
-            s.part(Mat.SATIN, Anim.NONE, 0, 0, 0, 0).push().rot(0, 265, 0).box(0.45f, 0.78f, 0, 0.75f, 0.03f, 0.03f, 0.01f).pop();
-            s.ball(0, 0.76f, 0, 0.13f);
-            s.mat(Mat.METAL).col(c).push().move(0, 0.35f, -1.95f).rot(90, 0, 0).loft(12, 1, r(-0.25f, 0.28f, 2), r(0.25f, 0.28f, 2)).disc(12, r(0.25f, 0.28f, 2), true).disc(12, r(-0.25f, 0.28f, 2), false).pop();
-            s.mat(Mat.GEM).tile(PLAIN).col(0xFFEFF8FF);
-            for (int i = 0; i < 24; i++) {
-                double a = TAU * i / 24;
-                s.gem(1.62f * (float) Math.cos(a), 0.78f, 1.62f * (float) Math.sin(a), 0.17f, 0.2f);
-            }
-            s.pop();
+            Voxel v = new Voxel(0.5f, METAL);
+            v.ring(-2.5f, 2.5f, -2.5f, 2.5f, 4.5f, 2.5f, (x, y, z) -> ((x + z) & 1) == 0 ? c : sh(c, 0.72f));
+            v.solid(PLAIN).key('g', c).key('h', sh(c, 1.5f)).key('l', sh(c, 0.6f)).key('d', 0xFF182038).key('w', WHITE).key('r', GEM_RED).key('t', 0xFF8FA0C8);
+            String[] base = {"..llllll..", ".llllllll.", "llllllllll", "llllllllll", "llllllllll", "llllllllll", "llllllllll", "llllllllll", ".llllllll.", "..llllll.."};
+            v.side(2.5f, 6, -2.5f, base);
+            v.side(3, 6, -2.5f, "..hwhwhw..", ".hdddtddh.", "wddddwdddw", "hddddwdddh", "wtdddwddtw", "hdddwwrrrh", "wddwdddddw", "hddddddddh", ".wdddtddw.", "..hwhwhw..");
+            v.box(2.5f, 3, 2.5f, 3, 4, 3, c).emit(s);
         });
         add("beads", "hands", Slot.HANDS, 0xFF1FC7B6, (s, c) -> {
-            int[][] rows = {{c, WHITE, c, 0xFFFFC52E}, {0xFF2B2B34, 0xFF2B2B34, 0xFF2B2B34, 0xFFE0384A}, {0xFFC98B4E, 0xFF8E5A2C, 0xFFC98B4E, 0xFF8E5A2C}};
+            Voxel v = new Voxel(0.5f, CLOTH);
+            int[][] p = {{0xFF8A5A30, 0xFFA97342, 0xFF6E4522}, {INK, INK, c}, {c, WHITE, GOLD}};
             for (int k = 0; k < 3; k++) {
-                s.mat(k == 2 ? Mat.CLOTH : Mat.SATIN).tile(k == 2 ? WOOD : PLAIN);
-                for (int i = 0; i < 20; i++) {
-                    float[] q = superPoint(2.55f, 2.55f, 5, TAU * (i + (k % 2) * 0.5f) / 20);
-                    s.col(rows[k][i % 4]).ball(q[0], 2.5f + k * 0.98f + 0.10f * (float) Math.sin(TAU * i / 20 + k), q[2], 0.49f, 0.49f, 0.49f, 10, 7);
-                }
+                int[] q = p[k];
+                float y = 4 - k * 1.5f, g = k == 1 ? 3 : 2.5f;
+                // koraliki po 1 px, między nimi przerwa
+                v.ring(-g, y, -g, g, y + 1, g, (x, yy, z) -> {
+                    int a = x + z + 40;
+                    return Math.floorMod(a, 3) == 2 ? yy == Math.round(y / 0.5f) ? sh(q[0], 0.6f) : 0 : q[Math.floorMod(Math.floorDiv(a, 3), 3)];
+                });
+                if (g == 3) v.corners(-g, y, -g, g, y + 1, g, 1);
             }
-            s.mat(Mat.METAL).tile(PLAIN).col(GOLD).pipe(6, false, 0.09f, 0.09f, v(2.95f, 2.3f, 0.3f), v(3.05f, 1.6f, 0.3f));
-            s.push().move(3.08f, 0.95f, 0.3f).rot(0, 90, 0);
-            star5(s, 0, 0, 0, 0.75f, 0.24f, GOLD, 0xFFB87A14);
-            s.pop();
+            v.solid(METAL).key('g', GOLD).side(2.5f, 1, -0.5f, "g.", "gg", "gg").emit(s);
         });
-        add("spikes", "hands", Slot.HANDS, 0xFF1E1D24, (s, c) -> {
-            s.tile(LEATHER).col(c);
-            s.loft(24, 1, r(2.1f, 2.2f, 11), r(2.1f, 2.5f, 10), r(2.3f, 2.62f, 9), r(5.1f, 2.62f, 9), r(5.3f, 2.5f, 10), r(5.3f, 2.2f, 11));
-            s.mat(Mat.METAL).tile(PLAIN);
-            for (int k = 0; k < 2; k++) {
-                for (int i = 0; i < 12; i++) {
-                    float[] q = superPoint(2.6f, 2.6f, 9, TAU * (i + 0.5f) / 12);
-                    s.push().move(q[0], 3.0f + k * 1.4f, q[2]).rot(0, (float) Math.toDegrees(Math.atan2(q[0], q[2])), 0).rot(90, 0, 0);
-                    s.col(SILVER).loft(12, 1, r(-0.05f, 0.52f, 2), r(0.14f, 0.5f, 2), r(0.14f, 0.42f, 2), r(1.45f, 0.02f, 2)).pop();
+        add("spikes", "hands", Slot.HANDS, 0xFF26242E, (s, c) -> {
+            Voxel v = new Voxel(0.5f, LEATHER);
+            v.ring(-2.5f, 1.5f, -2.5f, 2.5f, 5, 2.5f, (x, y, z) -> y == 3 || y == 9 ? sh(c, 0.6f) : c);
+            v.solid(METAL);
+            for (int r = 0; r < 2; r++) {
+                for (int k = -1; k <= 1; k++) {
+                    float a = k * 1.5f - 0.5f, y = r == 0 ? 2 : 3.5f;
+                    v.box(a, y, -3, a + 1, y + 1, 3, (x, yy, z) -> z == -6 || z == 5 ? STEEL : 0).box(-3, y, a, 3, y + 1, a + 1, (x, yy, z) -> x == -6 || x == 5 ? STEEL : 0);
+                    v.box(a, y + 0.5f, -4, a + 0.5f, y + 1, 4, (x, yy, z) -> z < -6 || z > 5 ? WHITE : 0).box(-4, y + 0.5f, a, 4, y + 1, a + 0.5f, (x, yy, z) -> x < -6 || x > 5 ? WHITE : 0);
                 }
             }
-            s.col(0xFFB9BECB).pipe(6, true, 0.1f, 0.1f, loop(32, 2.2f, 2.58f, 2.58f, 9)).pipe(6, true, 0.1f, 0.1f, loop(32, 5.2f, 2.58f, 2.58f, 9));
+            v.emit(s);
         });
         add("boxing", "hands", Slot.HANDS, 0xFFD81F33, (s, c) -> {
-            s.mat(Mat.SATIN).tile(LEATHER).col(c);
-            s.loft(32, r(-1.9f, 0, 2.2f), r(-1.75f, 1.7f, 1.9f, 2.4f).at(0, -0.3f), r(-0.6f, 3.1f, 3.4f, 2.7f).at(0, -0.4f), r(1.2f, 3.35f, 3.6f, 2.9f).at(0, -0.35f), r(2.9f, 2.95f, 3.0f, 3.4f).at(0, -0.1f),
-                    r(3.9f, 2.62f, 2.62f, 6), r(4.3f, 2.6f, 2.6f, 8));
-            s.pipe(14, false, new float[]{0.6f, 1.02f, 1.18f, 1.12f, 0.75f, 0.05f}, v(-1.4f, 3.3f, -2.3f), v(-1.9f, 2.4f, -3.1f), v(-2.0f, 1.2f, -3.6f), v(-1.7f, 0.1f, -3.8f), v(-1.3f, -0.8f, -3.7f), v(-1.1f, -1.3f, -3.6f));
-            s.col(WHITE).loft(32, r(3.9f, 2.4f, 10), r(3.95f, 2.85f, 7), r(4.6f, 2.98f, 7), r(6.3f, 2.98f, 8), r(6.7f, 2.8f, 9), r(6.6f, 2.3f, 11));
-            s.tile(PLAIN).col(c).pipe(6, true, 0.16f, 0.16f, loop(32, 5.35f, 3.0f, 3.0f, 8));
-            s.mat(Mat.CLOTH).col(WHITE);
-            for (int i = 0; i < 4; i++) {
-                float y = 4.1f - i * 0.75f, z = 2.95f + i * 0.10f;
-                s.pipe(5, false, 0.13f, 0.13f, v(-0.7f, y, z - 0.05f), v(0.7f, y - 0.6f, z + 0.12f)).pipe(5, false, 0.13f, 0.13f, v(0.7f, y, z - 0.05f), v(-0.7f, y - 0.6f, z + 0.12f));
-            }
-            s.push().move(3.3f, 1.2f, -0.35f).rot(0, -90, 0).mat(Mat.METAL);
-            star5(s, 0, 0, 0, 1.1f, 0.3f, GOLD, 0xFFB87A14);
-            s.pop();
+            Voxel v = new Voxel(1, LEATHER);
+            v.box(-3, -1, -4, 3, 3, 3, c).corners(-3, -1, -4, 3, 0, 3, 1).box(-3, 0, 3, 3, 3, 4, c).box(-4, 0, -3, -3, 3, 0, sh(c, 0.85f));
+            v.paint(-3, 2, -4, 3, 3, 4, (x, y, z) -> sh(c, 1.12f));
+            v.solid(CLOTH).ring(-3, 3, -3, 3, 6, 3, (x, y, z) -> y == 4 ? c : WHITE);
+            v.solid(METAL).key('g', GOLD).side(2, 3, -2, ".g..", "gggg", ".gg.");
+            v.emit(s);
         });
         add("runes", "hands", Slot.HANDS, 0xFF9B6BFF, (s, c) -> {
-            int hi = mix(c, WHITE, 0.45f);
-            s.part(Mat.GLOW, Anim.SPIN, 0, 3, 0, 1.3f).tile(PLAIN);
-            s.col(c).pipe(6, true, 0.10f, 0.10f, loop(48, 3.75f, 3.85f, 3.85f, 2)).pipe(6, true, 0.10f, 0.10f, loop(48, 2.25f, 3.85f, 3.85f, 2));
-            float[][][] glyph = {{{-0.3f, -0.5f, 0.3f, 0.5f}, {-0.3f, 0.5f, 0.3f, 0}, {-0.3f, -0.5f, -0.3f, 0.5f}}, {{0, -0.5f, 0, 0.5f}, {0, 0.5f, 0.38f, 0.15f}, {0, 0.5f, -0.38f, 0.15f}}, {{-0.3f, -0.5f, -0.3f, 0.5f}, {0.3f, -0.5f, 0.3f, 0.5f}, {-0.3f, 0.2f, 0.3f, -0.2f}},
-                    {{-0.35f, 0, 0, 0.5f}, {0, 0.5f, 0.35f, 0}, {0.35f, 0, 0, -0.5f}, {0, -0.5f, -0.35f, 0}}};
-            for (int i = 0; i < 12; i++) {
-                double a = TAU * i / 12;
-                s.push().move(3.85f * (float) Math.cos(a), 3, 3.85f * (float) Math.sin(a)).rot(0, 90 - (float) Math.toDegrees(a), 0);
-                for (float[] l : glyph[i % 4]) s.col(hi).pipe(4, false, 0.10f, 0.10f, v(l[0], l[1], 0), v(l[2], l[3], 0));
-                s.pop();
+            Voxel v = new Voxel(0.5f, PLAIN).glow();
+            int hi = sh(c, 1.25f);
+            v.ring(-3.5f, 1, -3.5f, 3.5f, 1.5f, 3.5f, c).ring(-3.5f, 4.5f, -3.5f, 3.5f, 5, 3.5f, c);
+            v.key('w', hi);
+            String[][] g = {{"w.w", ".w.", ".ww", "w.."}, {"www", "..w", ".w.", ".ww"}, {".w.", "www", "w.w", ".w."}, {"ww.", ".w.", "w.w", ".w."}};
+            for (int k = 0; k < 2; k++) {
+                float a = k == 0 ? -2.5f : 1;
+                v.front(a, 4, -3.5f, g[k]).front(a, 4, 3, g[k + 1]).side(3, 4, a, g[k + 2]).side(-3.5f, 4, a, g[(k + 3) % 4]);
             }
-            s.part(Mat.GLOW, Anim.SPIN, 0, 3, 0, -2.1f).col(hi);
-            s.push().move(0, 3, 0).rot(28, 0, 14).pipe(6, true, 0.09f, 0.09f, loop(48, 0, 3.2f, 3.2f, 2));
-            for (int i = 0; i < 3; i++) {
-                double a = TAU * i / 3;
-                s.ball(3.2f * (float) Math.cos(a), 0, 3.2f * (float) Math.sin(a), 0.36f, 0.36f, 0.36f, 10, 7);
-            }
-            s.pop();
-            s.part(Mat.GEM, Anim.BOB, 0, 0, 0, 2.2f).col(c).push().move(3.55f, 5.9f, 0);
-            s.flat().loft(6, 1, r(-0.9f, 0, 2).c(sh(c, 0.7f)), r(0, 0.5f, 2).c(c), r(1.1f, 0, 2).c(hi)).pop();
+            v.emit(s, Anim.SPIN, 0, 0, 0, 0.8f);
+            new Voxel(0.5f, PLAIN).glow().box(3.5f, 7, -0.5f, 4.5f, 8.5f, 0.5f, c).box(3.5f, 7.5f, -0.5f, 4.5f, 8, 0.5f, hi).emit(s, Anim.BOB, 0, 0, 0, 2.4f);
         });
         add("gauntlet", "hands", Slot.HANDS, 0xFFA9B1C2, (s, c) -> {
-            int d = sh(c, 0.55f);
-            s.mat(Mat.METAL).tile(HAMMER).col(c);
-            s.loft(24, 2, r(3.2f, 2.4f, 10), r(3.4f, 2.65f, 8), r(5.4f, 2.85f, 7), r(7.4f, 3.35f, 6), r(7.8f, 3.4f, 6), r(7.75f, 3.1f, 6).c(d), r(6.6f, 2.5f, 8).c(d));
-            s.tile(PLAIN).col(GOLD).pipe(8, true, 0.2f, 0.2f, loop(32, 7.75f, 3.4f, 3.4f, 6)).pipe(6, true, 0.16f, 0.16f, loop(32, 3.45f, 2.68f, 2.68f, 8));
-            s.tile(BRUSHED);
-            for (int k = 0; k < 3; k++) {
-                float y = 2.9f - k * 1.0f;
-                s.col(k % 2 == 0 ? c : sh(c, 0.86f)).loft(24, 1, r(y - 0.9f, 2.42f - k * 0.02f, 9), r(y - 0.75f, 2.62f, 8), r(y + 0.1f, 2.56f, 8), r(y + 0.3f, 2.36f, 10));
-            }
-            s.col(sh(c, 0.9f)).loft(24, 1, r(-0.18f, 2.0f, 6), r(-0.1f, 2.4f, 7), r(0.5f, 2.55f, 8)).disc(24, r(-0.18f, 2.02f, 6), false);
-            for (int i = 0; i < 4; i++) s.tile(PLAIN).col(SILVER).push().move(2.55f, 0.55f, -1.5f + i).rot(0, 0, -90).loft(8, 1, r(-0.1f, 0.42f, 2), r(1.05f, 0, 2)).pop();
-            s.push().move(3.0f, 5.7f, 0).rot(0, 0, -84);
-            s.col(GOLD).pipe(8, true, 0.2f, 0.2f, loop(24, 0.05f, 1.0f, 1.0f, 2));
-            s.mat(Mat.GEM).col(0xFFFF2A4D).gem(0, 0.05f, 0, 0.92f, 0.8f).pop();
+            Voxel v = new Voxel(0.5f, METAL);
+            int d = sh(c, 0.62f);
+            v.box(-2.5f, -0.5f, -2.5f, 2.5f, 7, 2.5f, c).ring(-3, 5, -3, 3, 8, 3, c).cut(-2.5f, 5, -2.5f, 2.5f, 9, 2.5f);
+            v.ring(-3, 7.5f, -3, 3, 8, 3, GOLD).ring(-3, 5, -3, 3, 5.5f, 3, GOLD);
+            // palce i zagięcia blach
+            v.paint(-2.5f, -0.5f, -2.5f, 2.5f, 2, 2.5f, (x, y, z) -> (x == -5 || x == 4) && Math.floorMod(z, 3) == 2 || y == 1 ? d : 0);
+            v.paint(-2.5f, 3, -2.5f, 2.5f, 3.5f, 2.5f, (x, y, z) -> d);
+            v.box(2.5f, 2, -2.5f, 3, 3, 2.5f, (x, y, z) -> Math.floorMod(z, 3) == 2 ? 0 : sh(c, 1.2f));
+            v.solid(PLAIN).key('g', GOLD).key('r', GEM_RED).key('w', 0xFFFFA9B4).key('l', 0xFF9C1230).side(3, 7.5f, -1.5f, ".gggg.", "gwrrrg", "grrrlg", "grrllg", ".gggg.");
+            v.emit(s);
         });
         add("flamehands", "hands", Slot.HANDS, 0xFF2F8BFF, (s, c) -> {
             int hi = mix(c, WHITE, 0.62f), mid = mix(c, 0xFF5FD9FF, 0.4f);
+            double tau = (float) (Math.PI * 2);
             s.mat(Mat.GLASS).tile(PLAIN).loft(20, 2, r(-0.6f, 0, 3).c(c & 0x90FFFFFF), r(-0.5f, 2.3f, 5).c(c & 0x90FFFFFF), r(1.2f, 2.65f, 6).c(c & 0x80FFFFFF), r(3.2f, 2.55f, 7).c(c & 0x40FFFFFF), r(4.6f, 2.45f, 8).c(c & 0x05FFFFFF));
             for (int k = 0; k < 2; k++) {
                 for (int i = 0; i < 9; i++) {
-                    double a = TAU * (i + k * 0.5f) / 9;
+                    double a = tau * (i + k * 0.5f) / 9;
                     float[] q = superPoint(2.45f, 2.45f, 5, a);
                     float h = (k == 0 ? 3.6f : 2.6f) + 1.7f * hash(i, 11 + k);
                     flame(s, q[0], -0.6f + k * 1.9f, q[2], k == 0 ? 0.92f : 0.68f, h, q[0] * 0.22f, q[2] * 0.22f, sh(c, 0.8f), mid, hi);
@@ -1058,158 +593,78 @@ public final class Gear {
 
     // ── buty ──
 
+    /** Kanciasty but: podeszwa, nosek i cholewka do wysokości {@code top}, w środku pusty. */
+    private static Voxel shoe(int tile, float top, float toe, int c, int sole) {
+        Voxel v = new Voxel(0.5f, tile).at(0, -0.1f, 0);
+        v.box(-2.5f, 1, -4, 2.5f, toe, -2, c).box(-2.5f, 1, -2.5f, 2.5f, top, 2.5f, c).corners(-2.5f, 1, -4, 2.5f, toe, 2.5f, 1);
+        v.box(-2.5f, 1, 2, 2.5f, top, 2.5f, c);
+        return v.box(-2.5f, 0, -4, 2.5f, 1, 2.5f, sole).cut(-2.5f, 0, -4, -2, 1, -3.5f).cut(2, 0, -4, 2.5f, 1, -3.5f).cut(-2, 1.5f, -2, 2, 20, 2);
+    }
+
     private static void feet() {
         add("sneakers", "feet", Slot.FEET, 0xFF2F6BFF, (s, c) -> {
-            s.mat(Mat.CLOTH).tile(COTTON);
-            upper(s, 3.5f, 2.0f, WHITE, sh(c, 0.7f));
-            s.mat(Mat.SATIN).tile(PLAIN);
-            sole(s, 1.05f, 0.08f, 2.0f, WHITE, c);
-            // nakładki: nos, zapiętek i pas z boku
-            s.col(c).loft(24, 2, r(0.95f, 2.2f, 1.6f, 3).at(0, -3.25f), r(1.35f, 2.3f, 1.5f, 3).at(0, -3.2f), r(1.95f, 1.75f, 1.1f, 2.6f).at(0, -3.0f), r(2.12f, 0, 0, 2.4f).at(0, -2.9f));
-            s.box(0, 2.35f, 2.4f, 1.6f, 1.3f, 0.32f, 0.2f);
-            s.both(() -> {
-                for (int i = 0; i < 3; i++) s.pipe(6, false, 0.2f, 0.2f, v(2.56f, 1.15f, -1.7f + i * 0.95f), v(2.62f, 1.9f, -1.25f + i * 0.95f), v(2.5f, 2.9f, -0.75f + i * 0.95f));
-            });
-            s.mat(Mat.CLOTH).tile(COTTON).col(sh(c, 1.1f)).sheet(4, 6, 0.32f, WHITE, WHITE, (a, t) -> v((a - 0.5f) * 1.9f, 2.55f + t * 1.9f, -3.05f + t * 0.55f - t * t * 0.2f));
-            laces(s, 4, 2.35f, -3.35f, 3.4f, -2.85f, c);
+            Voxel v = shoe(CLOTH, 4, 2.5f, WHITE, 0xFFE4E6EE);
+            // nosek, pięta, kołnierz i trzy paski
+            v.paint(-2.5f, 1, -4, 2.5f, 2, -3, (x, y, z) -> c).paint(-2.5f, 1, 2, 2.5f, 4, 2.5f, (x, y, z) -> c).paint(-2.5f, 3.5f, -2.5f, 2.5f, 4, 2.5f, (x, y, z) -> c);
+            v.paint(-2.5f, 1, -2, 2.5f, 3.5f, 2, (x, y, z) -> (x == -5 || x == 4) && Math.floorMod(z, 3) == 0 ? c : 0);
+            v.box(-1, 2.5f, -3, 1, 4.5f, -2.5f, sh(c, 1.15f)).box(-1, 2.5f, -3.5f, 1, 3, -2.5f, WHITE).key('w', WHITE).front(-1, 4, -3.5f, "w..w", ".ww.");
+            v.emit(s);
         });
         add("hightops", "feet", Slot.FEET, 0xFFD42A36, (s, c) -> {
-            s.mat(Mat.CLOTH).tile(TWILL);
-            upper(s, 5.6f, 2.0f, c, sh(c, 0.6f));
-            s.mat(Mat.SATIN).tile(PLAIN);
-            sole(s, 1.1f, 0.06f, 2.0f, WHITE, WHITE);
-            s.col(sh(c, 0.8f)).pipe(5, true, 0.09f, 0.09f, shiftLoop(loop(40, 0.72f, 2.72f, 3.72f, 3.4f), -1));
-            s.col(WHITE).loft(24, 2, r(0.95f, 2.25f, 1.65f, 3).at(0, -3.2f), r(1.4f, 2.32f, 1.5f, 3).at(0, -3.15f), r(1.95f, 1.8f, 1.1f, 2.6f).at(0, -2.95f), r(2.12f, 0, 0, 2.4f).at(0, -2.85f));
-            s.push().move(2.68f, 4.35f, 0.1f).rot(0, 90, 0);
-            s.extrude(round(28, 1.05f, 1.05f, 2), 0, 0.2f, 0.06f, WHITE, WHITE);
-            s.extrude(star(5, 0.82f, 0.36f), 0.12f, 0.16f, 0.05f, 0xFF2742A8, 0xFF2742A8);
-            s.pop();
-            s.mat(Mat.CLOTH).tile(COTTON).sheet(4, 6, 0.3f, sh(c, 0.85f), sh(c, 0.85f), (a, t) -> v((a - 0.5f) * 1.8f, 2.4f + t * 4.0f, -3.15f + Math.min(1, t * 3) * 0.45f));
-            laces(s, 6, 2.35f, -3.4f, 5.4f, -2.88f, WHITE);
+            Voxel v = shoe(CLOTH, 6, 2.5f, c, WHITE);
+            v.paint(-2.5f, 0.5f, -4, 2.5f, 1, 2.5f, (x, y, z) -> x == -5 || x == 4 || z == 4 ? c : 0).paint(-2.5f, 1, -4, 2.5f, 2.5f, -3, (x, y, z) -> WHITE);
+            v.key('w', WHITE).front(-1, 6, -3, "w..w", ".ww.", "w..w", ".ww.", "w..w", ".ww.").box(-1, 2.5f, -3.5f, 1, 3, -3, WHITE);
+            v.key('b', 0xFF2456C8).side(2.5f, 5.5f, -1.5f, ".bbb.", "bbwbb", "bwwwb", "bwbwb", ".bbb.");
+            v.emit(s);
         });
         add("cowboyboots", "feet", Slot.FEET, 0xFF8A4F28, (s, c) -> {
-            int d = sh(c, 0.6f), l = sh(c, 1.35f);
-            s.mat(Mat.SATIN).tile(LEATHER).col(c);
-            s.mod((p, a) -> {
-                // wcięcie V z przodu i z tyłu cholewy
-                if (p[1] > 6.9f) p[1] += 0.75f * Math.abs((float) Math.cos(a)) - 0.45f;
-            });
-            s.loft(32, r(0.8f, 2.4f, 3.75f, 2.7f).at(0, -1.25f), r(1.5f, 2.5f, 3.65f, 2.7f).at(0, -1.15f), r(2.3f, 2.5f, 3.0f, 3.6f).at(0, -0.5f), r(3.2f, 2.45f, 2.5f, 8), r(5.2f, 2.55f, 2.6f, 9), r(7.6f, 2.8f, 2.85f, 7), r(7.75f, 2.6f, 2.65f, 7).c(d),
-                    r(6.6f, 2.35f, 2.4f, 9).c(d));
-            s.mat(Mat.CLOTH).tile(WOOD).col(0xFF3A2416);
-            s.loft(24, 1, r(0.45f, 2.45f, 3.8f, 2.7f).at(0, -1.3f), r(0.5f, 2.62f, 3.95f, 2.7f).at(0, -1.3f), r(0.85f, 2.62f, 3.95f, 2.7f).at(0, -1.3f), r(0.95f, 2.4f, 3.7f, 2.7f).at(0, -1.25f)).disc(24, r(0.45f, 2.45f, 3.8f, 2.7f).at(0, -1.3f), false);
-            s.box(0, 0.35f, 1.5f, 2.2f, 0.36f, 1.1f, 0.08f);
-            s.mat(Mat.SATIN).tile(PLAIN).col(l);
-            s.both(() -> {
-                for (int i = 0; i < 2; i++) {
-                    float k = i * 0.55f;
-                    s.pipe(5, false, 0.09f, 0.09f, curve(16, v(2.52f, 3.6f + k, -1.4f), v(2.6f, 5.0f + k, 1.8f), v(2.75f, 6.2f + k, -2.6f), v(2.78f, 6.6f + k * 0.6f, 1.5f)));
-                }
-            });
-            s.pipe(5, false, 0.1f, 0.1f, curve(16, v(-2.3f, 1.7f, -2.4f), v(-1.0f, 2.8f, -4.5f), v(1.0f, 2.8f, -4.5f), v(2.3f, 1.7f, -2.4f)));
-            s.mat(Mat.METAL).col(SILVER);
-            s.pipe(6, false, 0.17f, 0.17f, curve(18, v(2.6f, 1.9f, -1.2f), v(3.0f, 1.8f, 3.6f), v(-3.0f, 1.8f, 3.6f), v(-2.6f, 1.9f, -1.2f)));
-            s.pipe(6, false, 0.15f, 0.13f, v(0, 1.85f, 2.4f), v(0, 1.75f, 3.7f));
-            s.part(Mat.METAL, Anim.NONE, 0, 0, 0, 0).push().move(0, 1.75f, 4.1f).rot(0, 90, 0).extrude(star(8, 1.0f, 0.5f), 0, 0.16f, 0.1f, GOLD, 0xFFB87A14).pop();
+            Voxel v = shoe(LEATHER, 7.5f, 2.5f, c, 0xFF33201A);
+            int l = sh(c, 1.35f);
+            v.cut(-2.5f, 0, -1, 2.5f, 0.5f, 1).box(-1.5f, 0.5f, -4.5f, 1.5f, 2, -4, c);
+            v.cut(-2.5f, 7, -1, 2.5f, 7.5f, 1).cut(-2.5f, 6.5f, -0.5f, 2.5f, 7, 0.5f);
+            v.key('l', l).side(2, 6.5f, -1.5f, "l....l", ".l..l.", "..ll..", ".l..l.", "l....l", ".l..l.", "..ll..");
+            v.paint(-2.5f, 5.5f, 2, 2.5f, 7.5f, 2.5f, (x, y, z) -> y == 13 ? l : 0);
+            v.solid(METAL).ring(-3, 1.5f, -2.5f, 3, 2, 3, (x, y, z) -> z > -1 ? GOLD : 0).box(-0.5f, 1.5f, 3, 0.5f, 2, 4, GOLD);
+            v.key('g', GOLD).side(0, 3, 4, ".g.", "ggg", ".g.").side(-0.5f, 3, 4, ".g.", "ggg", ".g.");
+            v.emit(s);
         });
         add("hermes", "feet", Slot.FEET, 0xFFFFC43A, (s, c) -> {
-            s.mat(Mat.METAL).tile(BRUSHED).col(c);
-            s.loft(24, 1, r(0.02f, 2.5f, 3.4f, 3.2f).at(0, -0.9f), r(0.15f, 2.65f, 3.55f, 3.2f).at(0, -0.9f), r(0.6f, 2.65f, 3.55f, 3.2f).at(0, -0.9f), r(0.7f, 2.4f, 3.3f, 3.2f).at(0, -0.9f)).disc(24, r(0.7f, 2.45f, 3.35f, 3.2f).at(0, -0.9f), true);
-            s.tile(PLAIN);
-            for (int k = 0; k < 3; k++) {
-                float z = -3.4f + k * 1.35f, h = 1.35f + k * 0.55f;
-                s.pipe(6, false, 0.27f, 0.27f, curve(12, v(-2.5f, 0.6f, z + 0.3f), v(-2.6f, h + 1.1f, z), v(2.6f, h + 1.1f, z), v(2.5f, 0.6f, z + 0.3f)));
-            }
-            for (int k = 0; k < 3; k++) s.pipe(6, true, 0.23f, 0.23f, loop(32, 2.7f + k * 1.15f, 2.48f + k * 0.03f, 2.48f + k * 0.03f, 9));
-            s.mat(Mat.GEM).col(0xFF26C6FF).push().move(0, 2.7f, -2.6f).rot(-90, 0, 0).gem(0, 0.1f, 0, 0.55f, 0.5f).pop();
-            s.part(Mat.SATIN, Anim.FLAP, 2.6f, 3.4f, 0.8f, 5).tile(FUR);
-            for (int row = 0; row < 2; row++) {
-                int n = row == 0 ? 6 : 4;
-                for (int i = 0; i < n; i++) {
-                    float t = i / (n - 1f), len = (row == 0 ? 5.6f : 3.2f) - t * (row == 0 ? 2.6f : 1.2f), ang = 58 - t * 68, x = 2.7f + row * 0.16f;
-                    s.push().move(x, 3.5f - t * 0.9f, 0.7f + t * 0.1f).rot(-ang, 0, 0);
-                    int w = row == 0 ? 0xFFF7F5EE : 0xFFFFFFFF;
-                    s.paint((a, k) -> mix(row(w), 0xFFFFE3A0, Math.max(0, k * 1.6f - 0.9f))).sheet(3, 8, 0.12f, w, w, (a, k) -> {
-                        float wd = 0.62f * (float) Math.pow(Math.sin(Math.PI * Math.min(1, 0.14f + k * 0.86f)), 0.55);
-                        return v(0.25f + k * k * 1.1f + Math.abs(a - 0.5f) * 0.12f, (a - 0.5f) * 2 * wd - k * k * 0.7f, k * len);
-                    });
-                    s.pop();
-                }
-            }
-            s.mat(Mat.METAL).tile(PLAIN).col(c).ball(2.75f, 3.3f, 0.7f, 0.55f, 0.75f, 0.6f, 12, 8);
+            Voxel v = new Voxel(0.5f, METAL).at(0, -0.1f, 0);
+            v.box(-2.5f, 0, -3, 2.5f, 0.5f, 2.5f, sh(c, 0.7f)).box(-2.5f, 0.5f, -3, 2.5f, 1, 2.5f, c);
+            v.ring(-2.5f, 1, -3, 2.5f, 2, -1.5f, (x, y, z) -> c).ring(-2.5f, 2.5f, -2.5f, 2.5f, 3, 2.5f, c).ring(-2.5f, 4, -2.5f, 2.5f, 4.5f, 2.5f, c).ring(-2.5f, 5.5f, -2.5f, 2.5f, 6, 2.5f, sh(c, 1.2f));
+            v.box(-0.5f, 1, -3, 0.5f, 6, -2.5f, c).box(-0.5f, 1, 2, 0.5f, 6, 2.5f, c).solid(PLAIN).box(-0.5f, 3.5f, -3.5f, 0.5f, 4.5f, -3, DIAMOND);
+            v.emit(s);
+            Voxel w = new Voxel(0.5f, CLOTH).at(0, -0.1f, 0);
+            w.key('w', WHITE).key('l', 0xFFC9D2E4).key('g', c);
+            String[] f = {"..........ww", "........wwwl", "......wwwwl.", "....wwwwwlww", "..wwwwwwwwwl", ".wwwwlwwwwl.", "gwwwlwwwwl..", "ggwwwwwwl...", "ggwwwwl....."};
+            w.side(2.5f, 8, 0, f).side(3, 7.5f, 0, "", "", "", "....ww", "..wwww", "gwwww", "gggww").emit(s, Anim.FLAP, 2.5f, 4, 0, 5);
         });
         add("rockets", "feet", Slot.FEET, 0xFFE4E7EE, (s, c) -> {
-            int red = 0xFFE2303C, dark = 0xFF2B2E3A;
-            s.mat(Mat.METAL).tile(BRUSHED);
-            upper(s, 5.4f, 1.9f, c, dark);
-            s.mat(Mat.SATIN).tile(PLAIN);
-            sole(s, 0.95f, 0.1f, 1.9f, dark, red);
-            s.mat(Mat.METAL).col(red).pipe(8, true, 0.26f, 0.26f, loop(32, 5.5f, 2.66f, 2.7f, 9)).pipe(8, true, 0.2f, 0.2f, loop(32, 3.3f, 2.62f, 2.64f, 9));
-            s.col(red).loft(24, 2, r(0.95f, 2.25f, 1.6f, 3).at(0, -3.1f), r(1.4f, 2.32f, 1.45f, 3).at(0, -3.05f), r(1.95f, 1.8f, 1.05f, 2.6f).at(0, -2.85f), r(2.12f, 0, 0, 2.4f).at(0, -2.75f));
-            // dysza na zewnątrz i druga z tyłu
-            float[][] at = {{3.75f, 0.2f}, {0, 3.75f}};
-            for (int i = 0; i < 2; i++) {
-                float x = at[i][0], z = at[i][1];
-                s.push().move(x, 0, z);
-                s.mat(Mat.METAL).tile(BRUSHED).col(c).loft(20, r(1.7f, 0.95f, 2), r(2.4f, 1.12f, 2), r(4.4f, 1.12f, 2), r(5.4f, 0.75f, 2).c(red), r(6.1f, 0, 2).c(red));
-                s.tile(PLAIN).col(dark).loft(20, 1, r(0.9f, 1.05f, 2), r(1.75f, 0.7f, 2), r(1.75f, 0.55f, 2), r(1.0f, 0.88f, 2));
-                s.col(red).pipe(6, true, 0.14f, 0.14f, loop(20, 2.9f, 1.13f, 1.13f, 2));
-                s.pop();
-                s.col(dark).box(i == 0 ? 2.75f : 0, 3.2f, i == 0 ? 0.2f : 2.75f, i == 0 ? 0.5f : 0.4f, 0.5f, i == 0 ? 0.4f : 0.5f, 0.1f);
-                s.part(Mat.GLOW, Anim.FLICKER, x, 1.3f, z, 18).push().move(x, 1.3f, z).rot(180, 0, 0);
-                s.loft(12, 2, r(0, 0.62f, 2).c(0xFFFFFBE0), r(0.7f, 0.7f, 2).c(0xFFFFD75A), r(1.7f, 0.42f, 2).c(0xFFFF7A1F), r(2.7f, 0, 2).c(0xFFFF3A1A)).pop();
-            }
+            int r = 0xFFE02D3C;
+            Voxel v = shoe(METAL, 5, 2.5f, c, 0xFF3A3D4A);
+            v.paint(-2.5f, 1, -4, 2.5f, 2.5f, -3, (x, y, z) -> r).paint(-2.5f, 4.5f, -2.5f, 2.5f, 5, 2.5f, (x, y, z) -> r);
+            v.box(-1.5f, 3, -3, 1.5f, 3.5f, -2.5f, INK);
+            // rakieta przy kostce
+            v.box(2.5f, 2, 0, 4.5f, 6, 2, c).box(2.5f, 5, 0, 4.5f, 5.5f, 2, r).box(2.5f, 6, 0, 4.5f, 6.5f, 2, r).box(3, 6.5f, 0.5f, 4, 7.5f, 1.5f, r).box(3, 1.5f, 0.5f, 4, 2, 1.5f, INK);
+            v.box(4.5f, 1.5f, 0.5f, 5, 3.5f, 1.5f, r).box(3, 1.5f, -0.5f, 4, 3.5f, 0, r).box(3, 1.5f, 2, 4, 3.5f, 2.5f, r).solid(PLAIN).box(4.5f, 4, 0.5f, 5, 5, 1.5f, DIAMOND);
+            v.emit(s);
+            Voxel f = new Voxel(0.5f, PLAIN).at(0, -0.1f, 0).glow();
+            f.box(3, 1, 0.5f, 4, 1.5f, 1.5f, 0xFFFFF0A8).box(3, 0.5f, 0.5f, 4, 1, 1.5f, 0xFFFFB52E).box(3, -0.5f, 0.5f, 3.5f, 0.5f, 1, 0xFFFF6A1E).box(3.5f, 0, 1, 4, 0.5f, 1.5f, 0xFFFF6A1E);
+            f.emit(s, Anim.FLICKER, 3.5f, 1.4f, 1, 14);
         });
         add("bunny", "feet", Slot.FEET, 0xFFF9C4D6, (s, c) -> {
-            s.tile(FUR).col(c);
-            s.mod(shaggy(0.03f, 8));
-            s.loft(32, r(0.05f, 2.3f, 3.6f, 2.6f).at(0, -1.2f), r(0.3f, 2.8f, 4.1f, 2.5f).at(0, -1.25f), r(1.4f, 3.0f, 4.2f, 2.4f).at(0, -1.2f), r(2.5f, 2.75f, 3.5f, 2.8f).at(0, -0.75f), r(3.3f, 2.65f, 2.75f, 6).at(0, -0.1f), r(3.9f, 2.85f, 2.85f, 7),
-                    r(4.4f, 2.7f, 2.7f, 8), r(4.2f, 2.25f, 2.25f, 10));
-            s.both(() -> {
-                s.tile(FUR);
-                s.push().move(1.05f, 2.7f, -2.7f).rot(-22, 0, -14);
-                s.sheet(6, 10, 0.55f, c, c, (a, t) -> {
-                    float w = 0.85f * (float) Math.pow(Math.sin(Math.PI * Math.min(1, 0.13f + t * 0.87f)), 0.6);
-                    return v((a - 0.5f) * 2 * w, t * 4.4f, t * t * 1.2f - (a - 0.5f) * (a - 0.5f) * -0.8f);
-                });
-                s.tile(FELT).sheet(4, 8, 0.12f, 0xFFFF86AE, 0xFFFF86AE, (a, t) -> {
-                    float w = 0.48f * (float) Math.pow(Math.sin(Math.PI * Math.min(1, 0.13f + t * 0.87f)), 0.6), k = 0.1f + t * 0.76f;
-                    return v((a - 0.5f) * 2 * w, k * 4.4f, k * k * 1.2f - 0.33f);
-                });
-                s.pop();
-                s.mat(Mat.SATIN).tile(PLAIN).col(INK).ball(1.15f, 1.95f, -4.75f, 0.36f, 0.42f, 0.28f, 12, 8).col(WHITE).ball(1.05f, 2.1f, -4.98f, 0.12f, 0.12f, 0.08f, 7, 5);
-                s.mat(Mat.CLOTH).col(0xFFFF9FBE).ball(1.75f, 1.2f, -4.75f, 0.4f, 0.25f, 0.2f, 10, 6);
-            });
-            s.mat(Mat.SATIN).col(0xFFFF5C93).ball(0, 1.5f, -5.4f, 0.36f, 0.27f, 0.25f, 12, 8);
-            s.mat(Mat.CLOTH).tile(PLAIN).col(WHITE).box(0, 0.75f, -5.3f, 0.3f, 0.3f, 0.12f, 0.04f);
-            pompom(s, 0, 1.9f, 3.3f, 0.95f, WHITE);
+            Voxel v = shoe(FUR, 3.5f, 3, c, sh(c, 0.82f));
+            int p = 0xFFFF86AC;
+            v.key('k', INK).key('p', p).key('w', WHITE).front(-1.5f, 2.5f, -4.5f, "kw..wk", "kk..kk").front(-0.5f, 1.5f, -4.5f, "pp").box(-2, 1, -4.5f, -1.5f, 1.5f, -4, p).box(1.5f, 1, -4.5f, 2, 1.5f, -4, p);
+            v.both(0.5f, 3, -3.5f, 2, 7, -2.5f, c).both(1, 3.5f, -3.5f, 1.5f, 6.5f, -3, p);
+            v.box(-1, 1, 2.5f, 1, 3, 3.5f, WHITE);
+            v.emit(s);
         });
         add("neonshoes", "feet", Slot.FEET, 0xFF19F0C8, (s, c) -> {
-            int d = 0xFF17181F;
-            s.mat(Mat.SATIN).tile(CARBON);
-            upper(s, 4.6f, 2.1f, 0xFF30323F, d);
-            s.mat(Mat.SATIN).tile(PLAIN).col(d);
-            s.loft(24, 1, r(0.02f, 2.55f, 3.6f, 3.2f).at(0, -1.05f), r(0.12f, 2.7f, 3.78f, 3.2f).at(0, -1.05f), r(0.5f, 2.7f, 3.78f, 3.2f).at(0, -1.05f)).disc(24, r(0.02f, 2.55f, 3.6f, 3.2f).at(0, -1.05f), false);
-            s.loft(24, 1, r(0.9f, 2.7f, 3.78f, 3.2f).at(0, -1.05f), r(1.25f, 2.68f, 3.72f, 3.2f).at(0, -1.05f), r(1.4f, 2.45f, 3.45f, 3.2f).at(0, -1.0f));
-            s.mat(Mat.GLOW).col(c).loft(24, 1, r(0.48f, 2.62f, 3.7f, 3.2f).at(0, -1.05f), r(0.92f, 2.62f, 3.7f, 3.2f).at(0, -1.05f));
-            s.both(() -> {
-                s.pipe(6, false, 0.13f, 0.13f, v(2.6f, 1.5f, -2.6f), v(2.62f, 2.3f, -0.6f), v(2.68f, 1.8f, 0.4f), v(2.72f, 3.4f, 1.9f));
-                s.pipe(6, false, 0.1f, 0.1f, v(2.68f, 2.6f, -1.2f), v(2.7f, 3.2f, 0.2f), v(2.74f, 2.8f, 0.9f), v(2.74f, 4.2f, 1.9f));
-            });
-            s.col(c).pipe(6, true, 0.11f, 0.11f, loop(32, 4.55f, 2.68f, 2.72f, 10));
-            s.mat(Mat.SATIN).tile(PLAIN).col(0xFF3B3D4C);
-            for (int i = 0; i < 3; i++) s.box(0, 2.6f + i * 0.75f, -3.15f + i * 0.28f, 1.35f, 0.24f, 0.3f, 0.12f);
-            s.mat(Mat.GLOW).col(mix(c, WHITE, 0.5f));
-            for (int i = 0; i < 3; i++) s.box(0.75f, 2.6f + i * 0.75f, -3.44f + i * 0.28f, 0.22f, 0.12f, 0.05f, 0.02f);
+            Voxel v = shoe(CLOTH, 4.5f, 2.5f, 0xFF22232E, 0xFF15161E);
+            v.glow().ring(-2.5f, 0.5f, -3.5f, 2.5f, 1, 2.5f, c).box(-2, 0.5f, -4, 2, 1, -3.5f, c).ring(-2.5f, 4, -2.5f, 2.5f, 4.5f, 2.5f, c);
+            v.key('n', c).key('w', sh(c, 1.6f)).side(2, 4, -1.5f, "...nn", "..nn.", ".nnnn", "..nn.", ".nn..", ".n...").front(-1, 4, -2.5f, "n..n", ".nn.", "n..n").front(-1, 2.5f, -4, "nnnn");
+            v.emit(s);
         });
-    }
-
-    private static int row(int c) {
-        return c;
-    }
-
-    private static float[][] shiftLoop(float[][] o, float z) {
-        for (float[] p : o) p[2] += z;
-        return o;
     }
 }

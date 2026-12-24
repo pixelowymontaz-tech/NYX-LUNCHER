@@ -1,3 +1,8 @@
+## 1.0.33 Minecraft-style cosmetics
+- 49 3D cosmetics rebuilt from blocks and pixels, no more rounded shapes
+- Blue flame stays just the way it was
+- The models are much lighter on the game
+
 ## 1.0.32 Dressing room and 50 3D cosmetics
 - 50 wearable 3D items: hats, crowns, glasses, a chain and scarf, a watch and gloves, shoes
 - New dressing room in the Cosmetics tab: a rotatable character with your skin and 3D thumbnails, hover to try on

@@ -1,3 +1,8 @@
+## 1.0.33 Kosmetyki w stylu Minecrafta
+- 49 kosmetyków 3D zrobionych od nowa z klocków i pikseli, bez zaokrągleń
+- Błękitny płomień zostaje taki, jaki był
+- Modele są dużo lżejsze dla gry
+
 ## 1.0.32 Przebieralnia i 50 kosmetyków 3D
 - 50 rzeczy 3D do noszenia: czapki, korony, okulary, łańcuch i szalik, zegarek i rękawice, buty
 - Nowa przebieralnia w zakładce Kosmetyki: obracana postać z twoją skórką i miniatury 3D, najedź, żeby przymierzyć

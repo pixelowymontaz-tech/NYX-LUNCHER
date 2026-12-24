@@ -230,7 +230,8 @@ public final class GearWorld {
                         (i == 0 ? model.rightLeg : model.leftLeg).translateAndRotate(ps);
                         px(ps);
                         ps.translate(0, -12, 0);
-                        if (i == 0) ps.scale(-1, 1, 1);
+                        // buty stykają się w środku: jeden minimalnie większy, żeby ściany nie migały
+                        if (i == 0) ps.scale(-1, 1.004f, 1.008f);
                         if (boots) scaleAt(ps, 1.24f, 1.08f, 1.24f, 0);
                         draw(ps, q, light, s, tex);
                         ps.popPose();

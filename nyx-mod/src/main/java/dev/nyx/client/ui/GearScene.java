@@ -114,7 +114,7 @@ public final class GearScene {
                     add(out, w.piece, w.variant, new Matrix4f(m[3]).scale(k, 1, 1), t);
                 }
                 case FEET -> {
-                    add(out, w.piece, w.variant, new Matrix4f(m[4]).scale(-1, 1, 1), t);
+                    add(out, w.piece, w.variant, new Matrix4f(m[4]).scale(-1, 1.004f, 1.008f), t);
                     add(out, w.piece, w.variant, m[5], t);
                 }
             }
