@@ -155,7 +155,9 @@
     ("Utwórz", "Create"),
     ("Użyj", "Use"),
     ("Vanilla: 2–4 GB · mody: 4–6 GB · duże modpacki: 6–8 GB", "Vanilla: 2–4 GB · mods: 4–6 GB · big modpacks: 6–8 GB"),
-    ("WITAJ W NYX", "WELCOME TO NYX"),
+    ("Witaj w Nyx", "Welcome to Nyx"),
+    ("Ostatnio grane", "Last played"),
+    ("Gotowe do gry", "Ready to play"),
     ("Wersja Minecrafta", "Minecraft version"),
     ("Wersje", "Versions"),
     ("Witaj w Nyx Launcher", "Welcome to Nyx Launcher"),
@@ -302,4 +304,6 @@
     ("Distant Horizons: widać bardzo daleko, ale na słabszym komputerze mocno spada FPS.", "Distant Horizons: see very far, but FPS drops a lot on weaker computers."),
     ("Mocna karta graficzna", "Dedicated graphics card"),
     ("Na laptopach z dwiema kartami uruchamiaj grę na tej mocniejszej.", "On laptops with two GPUs, run the game on the stronger one."),
+    ("Co nowego", "What's new"),
+    ("Super", "Great"),
 ]

@@ -107,7 +107,7 @@ impl NyxApp {
                     egui::Frame::new()
                         .fill(theme::card())
                         .stroke(egui::Stroke::new(1.0_f32, theme::border()))
-                        .corner_radius(theme::r(14))
+                        .corner_radius(theme::r(18))
                         .inner_margin(egui::Margin::same(14))
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());

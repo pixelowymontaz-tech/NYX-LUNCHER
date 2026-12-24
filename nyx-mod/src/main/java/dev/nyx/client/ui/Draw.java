@@ -52,7 +52,6 @@ public final class Draw {
         return 1 - (float) Math.pow(1 - t, 3);
     }
 
-    /** Płynne zbliżanie wartości do celu (niezależne od FPS). */
     /** Sprężyna: wartość + prędkość, z lekkim „przestrzeleniem” (żywe animacje). */
     public static final class Spring {
         public float x, v;
@@ -91,6 +90,7 @@ public final class Draw {
         return out;
     }
 
+    /** Płynne zbliżanie wartości do celu (niezależne od FPS). */
     public static float approach(float cur, float target, float speed, float dt) {
         return cur + (target - cur) * (1 - (float) Math.exp(-speed * dt));
     }
@@ -102,7 +102,43 @@ public final class Draw {
     private static final Identifier CIRCLE = tex("circle");
     private static final Identifier SOFT = tex("shadow");
 
-    /** Zaokrąglony prostokąt: 4 rogi z tekstury koła + 3 wypełnienia (szybkie, wygładzone). */
+    // ── atlas kształtów (tools/gen_shapes.py): ćwiartka koła dla każdego promienia, 1:1 w pikselach ──
+    private static final Identifier SHAPES = tex("shapes");
+    private static final int ATLAS = 1024, RMAX = 96;
+    private static final int[] DISC_U = new int[RMAX + 1], DISC_V = new int[RMAX + 1], RING_U = new int[RMAX + 1], RING_V = new int[RMAX + 1];
+
+    static {
+        int x = 0, y = 0, row = 0;
+        for (int r = RMAX; r > 0; r--) {
+            for (int k = 0; k < 2; k++) {
+                int s = r + 2;
+                if (x + s > ATLAS) {
+                    x = 0;
+                    y += row;
+                    row = 0;
+                }
+                row = Math.max(row, s);
+                (k == 0 ? DISC_U : RING_U)[r] = x + 1;
+                (k == 0 ? DISC_V : RING_V)[r] = y + 1;
+                x += s;
+            }
+        }
+    }
+
+    /** Pełny kolor z atlasu – ta sama tekstura co rogi, więc cały kształt idzie w jednej paczce. */
+    private static void solid(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+        if (x1 > x0 && y1 > y0) G2.blit(g, SHAPES, x0, y0, ATLAS - 5f, ATLAS - 5f, x1 - x0, y1 - y0, 2, 2, ATLAS, ATLAS, color);
+    }
+
+    /** Cztery rogi z jednej ćwiartki (odbitej w poziomie i pionie); góra i dół mogą mieć inny kolor. */
+    private static void quarters(GuiGraphics g, int u, int v, int X0, int Y0, int X1, int Y1, int R, int top, int bottom) {
+        G2.blit(g, SHAPES, X0, Y0, u, v, R, R, R, R, ATLAS, ATLAS, top);
+        G2.blit(g, SHAPES, X1 - R, Y0, u + R, v, R, R, -R, R, ATLAS, ATLAS, top);
+        G2.blit(g, SHAPES, X0, Y1 - R, u, v + R, R, R, R, -R, ATLAS, ATLAS, bottom);
+        G2.blit(g, SHAPES, X1 - R, Y1 - R, u + R, v + R, R, R, -R, -R, ATLAS, ATLAS, bottom);
+    }
+
+    /** Zaokrąglony prostokąt: ostre, wygładzone rogi w prawdziwych pikselach. */
     public static void rect(GuiGraphics g, float x0, float y0, float x1, float y1, float r, int color) {
         if ((color >>> 24) == 0 || x1 <= x0 || y1 <= y0) {
             return;
@@ -113,13 +149,56 @@ public final class Draw {
         G2.push(g);
         G2.scale(g, 1 / s, 1 / s);
         if (R == 0) {
-            g.fill(X0, Y0, X1, Y1, color);
+            solid(g, X0, Y0, X1, Y1, color);
         } else {
-            g.fill(X0 + R, Y0, X1 - R, Y1, color);
-            g.fill(X0, Y0 + R, X0 + R, Y1 - R, color);
-            g.fill(X1 - R, Y0 + R, X1, Y1 - R, color);
-            corners(g, CIRCLE, X0, Y0, X1, Y1, R, color);
+            solid(g, X0 + R, Y0, X1 - R, Y1, color);
+            solid(g, X0, Y0 + R, X0 + R, Y1 - R, color);
+            solid(g, X1 - R, Y0 + R, X1, Y1 - R, color);
+            if (R <= RMAX) quarters(g, DISC_U[R], DISC_V[R], X0, Y0, X1, Y1, R, color, color);
+            else corners(g, CIRCLE, X0, Y0, X1, Y1, R, color);
         }
+        G2.pop(g);
+    }
+
+    /** Cienka krawędź po wewnętrznej stronie kształtu. Górny i dolny kolor – światło padające na szkło z góry. */
+    public static void stroke(GuiGraphics g, float x0, float y0, float x1, float y1, float r, int top, int bottom) {
+        stroke(g, x0, y0, x1, y1, r, top, bottom, 0);
+    }
+
+    /** @param thick grubość w jednostkach GUI (0 = włosowa: 1 piksel, na dużych skalach 2) */
+    public static void stroke(GuiGraphics g, float x0, float y0, float x1, float y1, float r, int top, int bottom, float thick) {
+        if (((top | bottom) >>> 24) == 0 || x1 <= x0 || y1 <= y0) return;
+        float s = scale();
+        int X0 = Math.round(x0 * s), Y0 = Math.round(y0 * s), X1 = Math.round(x1 * s), Y1 = Math.round(y1 * s);
+        int R = Math.max(1, Math.min(RMAX, Math.min(Math.round(r * s), Math.min((X1 - X0) / 2, (Y1 - Y0) / 2))));
+        int n = Math.max(1, thick > 0 ? Math.round(thick * s) : Math.round(s / 3));
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
+        for (int i = 0; i < n && R > 0; i++, R--, X0++, Y0++, X1--, Y1--) {
+            quarters(g, RING_U[R], RING_V[R], X0, Y0, X1, Y1, R, top, bottom);
+            solid(g, X0 + R, Y0, X1 - R, Y0 + 1, top);
+            solid(g, X0 + R, Y1 - 1, X1 - R, Y1, bottom);
+            if (Y1 - Y0 > 2 * R) {
+                if (top == bottom) {
+                    solid(g, X0, Y0 + R, X0 + 1, Y1 - R, top);
+                    solid(g, X1 - 1, Y0 + R, X1, Y1 - R, top);
+                } else {
+                    g.fillGradient(X0, Y0 + R, X0 + 1, Y1 - R, top, bottom);
+                    g.fillGradient(X1 - 1, Y0 + R, X1, Y1 - R, top, bottom);
+                }
+            }
+        }
+        G2.pop(g);
+    }
+
+    /** Pozioma linia grubości jednego piksela. */
+    public static void hairline(GuiGraphics g, float x0, float x1, float y, int color) {
+        if ((color >>> 24) == 0 || x1 <= x0) return;
+        float s = scale();
+        int Y = Math.round(y * s);
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
+        solid(g, Math.round(x0 * s), Y, Math.round(x1 * s), Y + Math.max(1, Math.round(s / 3)), color);
         G2.pop(g);
     }
 
@@ -155,14 +234,6 @@ public final class Draw {
         G2.pop(g);
     }
 
-    /** Szklana pigułka/karta: ciemne półprzezroczyste tło, cienka jasna krawędź u góry. */
-    public static void glass(GuiGraphics g, float x0, float y0, float x1, float y1, float r, float a) {
-        shadow(g, x0, y0, x1, y1, r, 8, alpha(0x70000000, a));
-        rect(g, x0, y0, x1, y1, r, alpha(0x30FFFFFF, a));
-        rect(g, x0 + 0.5f, y0 + 0.5f, x1 - 0.5f, y1 - 0.5f, r - 0.5f, alpha(0xB8140A12, a));
-        rect(g, x0 + 0.5f, y0 + 0.5f, x1 - 0.5f, y0 + (y1 - y0) * 0.5f, r - 0.5f, alpha(0x0CFFFFFF, a));
-    }
-
     // ── liquid glass ──
     private static Identifier sceneTex;
     private static float sceneX, sceneY, sceneW, sceneH;
@@ -190,31 +261,42 @@ public final class Draw {
         return sceneTex != null;
     }
 
-    /** Stary alias – wszystko jest teraz z matowego szkła. */
-    public static void liquid(GuiGraphics g, float x0, float y0, float x1, float y1, float r, float a, int tint) {
-        frost(g, x0, y0, x1, y1, r, a);
+    /** Ciemny filtr na szkle: okna (gęstszy) i małe elementy (lżejszy). */
+    public static final int WINDOW = 0xB40A0A0D, PILL = 0x960C0C10;
+
+    /** Matowe szkło – okno, pigułka, przycisk. */
+    public static void frost(GuiGraphics g, float x0, float y0, float x1, float y1, float r, float a) {
+        frost(g, x0, y0, x1, y1, r, a, WINDOW);
     }
 
     /**
-     * Frosted glass: pod panelem mocno rozmyta tapeta, na niej czarny półprzezroczysty filtr,
-     * cienka jasna krawędź i delikatny połysk u góry. W grze (bez sceny) – samo ciemne szkło.
+     * Matowe szkło: miękki cień, rozmyta tapeta (w menu) albo rozmyty świat (w grze), czarny filtr
+     * i krawędź, która jest jaśniejsza u góry – jakby światło padało na taflę z góry.
      */
-    public static void frost(GuiGraphics g, float x0, float y0, float x1, float y1, float r, float a) {
-        frost(g, x0, y0, x1, y1, r, a, 0xA00A0A0E);
-    }
-
     public static void frost(GuiGraphics g, float x0, float y0, float x1, float y1, float r, float a, int dark) {
         if (a <= 0.003f || x1 <= x0 || y1 <= y0) return;
-        r = Math.min(r, Math.min(x1 - x0, y1 - y0) / 2);
-        shadow(g, x0, y0, x1, y1, r, 10, alpha(0x46000000, a));
-        rect(g, x0 - 0.5f, y0 - 0.5f, x1 + 0.5f, y1 + 0.5f, r + 0.5f, alpha(0x26FFFFFF, a));
+        float m = Math.min(x1 - x0, y1 - y0);
+        r = Math.min(r, m / 2);
+        float spread = Math.max(6, Math.min(20, m * 0.12f));
+        shadow(g, x0, y0, x1, y1, r, spread, alpha(0x5A000000, a));
         if (sceneTex != null) {
             body(g, x0, y0, x1, y1, r, 1f, a, (x0 + x1) / 2, (y0 + y1) / 2);
-            rect(g, x0, y0, x1, y1, r, alpha(dark, a));
         } else {
-            rect(g, x0, y0, x1, y1, r, alpha(Math.min(0xFF, ((dark >>> 24) + 0x28)) << 24 | (dark & 0xFFFFFF), a));
+            //#if MC >= 12111
+            int more = 0x1C;
+            //#else
+            //$$ int more = 0x38;
+            //#endif
+            dark = Math.min(0xF6, (dark >>> 24) + more) << 24 | (dark & 0xFFFFFF);
         }
-        rect(g, x0 + 0.5f, y0 + 0.5f, x1 - 0.5f, y0 + Math.min(y1 - y0, Math.max(r, 6)) , Math.max(0, r - 0.5f), alpha(0x08FFFFFF, a));
+        rect(g, x0, y0, x1, y1, r, alpha(dark, a));
+        stroke(g, x0, y0, x1, y1, r, alpha(0x3CFFFFFF, a), alpha(0x12FFFFFF, a));
+    }
+
+    /** Karta na szkle: lekko jaśniejsza tafla z cienką krawędzią. */
+    public static void card(GuiGraphics g, float x0, float y0, float x1, float y1, float r, float a) {
+        rect(g, x0, y0, x1, y1, r, alpha(0x0EFFFFFF, a));
+        stroke(g, x0, y0, x1, y1, r, alpha(0x1AFFFFFF, a), alpha(0x0AFFFFFF, a));
     }
 
     /** Fragment tekstury (u, v, szerokość, wysokość w pikselach tekstury) na prostokącie ekranu. */
@@ -270,6 +352,29 @@ public final class Draw {
         G2.blit(g, id, Math.round(x * s), Math.round(y * s), 0f, 0f,
                 Math.round(w * s), Math.round(h * s), texW, texH, texW, texH, color);
         G2.pop(g);
+    }
+
+    /** Obraz z zaokrąglonymi rogami (wiersz po wierszu w rogach) i cienką jasną krawędzią. */
+    public static void image(GuiGraphics g, Identifier id, float x, float y, float w, float h, int texW, int texH, int color, float r) {
+        if ((color >>> 24) == 0) return;
+        float s = scale();
+        int X0 = Math.round(x * s), Y0 = Math.round(y * s), X1 = Math.round((x + w) * s), Y1 = Math.round((y + h) * s);
+        int W = X1 - X0, H = Y1 - Y0;
+        if (W <= 0 || H <= 0) return;
+        int R = Math.max(0, Math.min(Math.round(r * s), Math.min(W, H) / 2));
+        G2.push(g);
+        G2.scale(g, 1 / s, 1 / s);
+        // rozmiar tekstury podany w pikselach ekranu: 1 jednostka UV = 1 piksel
+        for (int i = 0; i < R; i++) {
+            double dy = R - i - 0.5;
+            int dx = (int) Math.round(R - Math.sqrt(Math.max(0, (double) R * R - dy * dy)));
+            G2.blit(g, id, X0 + dx, Y0 + i, dx, i, W - 2 * dx, 1, W - 2 * dx, 1, W, H, color);
+            G2.blit(g, id, X0 + dx, Y1 - i - 1, dx, H - i - 1, W - 2 * dx, 1, W - 2 * dx, 1, W, H, color);
+        }
+        G2.blit(g, id, X0, Y0 + R, 0, R, W, H - 2 * R, W, H - 2 * R, W, H, color);
+        G2.pop(g);
+        int edge = alpha(0x22FFFFFF, (color >>> 24) / 255f);
+        stroke(g, x, y, x + w, y + h, r, edge, edge);
     }
 
     /** Tekst przeskalowany, wyrównany: align -1 lewo, 0 środek, 1 prawo. */

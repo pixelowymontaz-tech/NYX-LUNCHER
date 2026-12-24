@@ -66,7 +66,7 @@ impl NyxApp {
                 self.onb_version = v.clone();
             }
         }
-        let modal = egui::Modal::new(egui::Id::new("import")).frame(theme::card_frame().fill(theme::surface()).inner_margin(egui::Margin::same(26)));
+        let modal = egui::Modal::new(egui::Id::new("import")).frame(theme::card_frame().fill(theme::surface()).corner_radius(theme::r(24)).inner_margin(egui::Margin::same(26)));
         let response = modal.show(ctx, |ui| {
             ui.set_width(480.0);
             ui.label(RichText::new(t("Importuj instancję")).font(theme::bold(22.0)).color(theme::strong()));
@@ -128,15 +128,28 @@ impl NyxApp {
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
         let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
         let p = ui.painter();
-        p.rect_filled(rect, theme::r(16), theme::hover_fill(hover));
+        p.rect_filled(rect, theme::r(20), theme::hover_fill(hover));
         let stroke = egui::Stroke::new(1.5_f32, theme::lerp(theme::alpha(theme::muted(), 0.45), theme::accent(), hover));
-        // przerywana ramka
-        let dash = |a: egui::Pos2, b: egui::Pos2| p.add(egui::Shape::dashed_line(&[a, b], stroke, 6.0, 5.0));
+        // przerywana ramka z zaokrąglonymi rogami
         let r = rect.shrink(1.0);
-        dash(r.left_top(), r.right_top());
-        dash(r.right_top(), r.right_bottom());
-        dash(r.right_bottom(), r.left_bottom());
-        dash(r.left_bottom(), r.left_top());
+        let rad = theme::r(20).nw as f32;
+        let mut path = Vec::with_capacity(41);
+        for (i, c) in [
+            pos2(r.right() - rad, r.top() + rad),
+            pos2(r.right() - rad, r.bottom() - rad),
+            pos2(r.left() + rad, r.bottom() - rad),
+            pos2(r.left() + rad, r.top() + rad),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            for k in 0..=9 {
+                let a = (i as f32 - 1.0 + k as f32 / 9.0) * std::f32::consts::FRAC_PI_2;
+                path.push(c + vec2(a.cos(), a.sin()) * rad);
+            }
+        }
+        path.push(path[0]);
+        p.extend(egui::Shape::dashed_line(&path, stroke, 6.0, 5.0));
         p.circle_filled(rect.center() - vec2(0.0, 14.0), 20.0, theme::alpha(theme::accent(), 0.15 + 0.2 * hover));
         p.text(rect.center() - vec2(0.0, 14.0), Align2::CENTER_CENTER, "+", theme::bold(20.0), theme::accent_text());
         p.text(rect.center() + vec2(0.0, 24.0), Align2::CENTER_CENTER, "Nowa instancja", theme::semibold(14.0), theme::strong());
@@ -148,16 +161,17 @@ impl NyxApp {
     fn instance_card(&mut self, ui: &mut egui::Ui, inst: &Instance, size: egui::Vec2, selected: bool, busy: bool) {
         let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
         let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
-        let rect = rect.translate(vec2(0.0, -3.0 * hover));
+        let rect = rect.translate(vec2(0.0, -4.0 * theme::spring(ui.ctx(), resp.id.with("lift"), if resp.hovered() { 1.0 } else { 0.0 })));
         let p = ui.painter();
         let color = theme::hash_color(&inst.mc_version);
 
-        p.rect_filled(rect, theme::r(16), theme::card());
+        p.rect_filled(rect, theme::r(20), theme::card());
         // nagłówek z gradientem
         let head = Rect::from_min_size(rect.min, vec2(rect.width(), 92.0));
-        let rad = theme::r(16).nw;
+        let rad = theme::r(20).nw;
         let top_only = egui::CornerRadius { nw: rad, ne: rad, sw: 0, se: 0 };
-        p.rect_filled(head, top_only, theme::lerp(color, theme::lerp(theme::accent(), Color32::BLACK, 0.3), 0.35));
+        let tint = theme::lerp(color, theme::accent(), 0.35);
+        p.rect_filled(head, top_only, if theme::pixel() { theme::lerp(tint, Color32::BLACK, 0.2) } else { theme::alpha(theme::lerp(tint, Color32::BLACK, if theme::palette().light { 0.05 } else { 0.3 }), 0.72 + 0.14 * hover) });
         // dekoracyjna poświata w nagłówku
         theme::radial_glow(p, head.right_center() + vec2(-46.0, 0.0), 44.0, theme::alpha(Color32::WHITE, 0.16 + 0.1 * hover));
         p.text(head.left_bottom() + vec2(16.0, -16.0), Align2::LEFT_BOTTOM, &inst.mc_version, theme::bold(30.0), Color32::WHITE);
@@ -175,7 +189,7 @@ impl NyxApp {
             theme::dim(),
         );
         let stroke = if selected { egui::Stroke::new(1.5_f32, theme::accent()) } else { egui::Stroke::new(1.0_f32, theme::lerp(theme::border(), theme::accent(), hover * 0.6)) };
-        theme::stroke_rect(p, rect, 16, stroke);
+        theme::stroke_rect(p, rect, 20, stroke);
 
         // przycisk graj
         let play = Rect::from_center_size(pos2(rect.right() - 30.0, rect.top() + 124.0), vec2(38.0, 38.0));
@@ -187,7 +201,7 @@ impl NyxApp {
             } else {
                 p.circle_filled(play.center(), 19.0, theme::alpha(theme::lerp(theme::accent(), Color32::WHITE, 0.15 * ph), hover));
             }
-            p.text(play.center() + vec2(1.0, 0.0), Align2::CENTER_CENTER, "▶", egui::FontId::proportional(14.0), theme::alpha(Color32::WHITE, hover));
+            p.text(play.center() + vec2(1.0, 0.0), Align2::CENTER_CENTER, "▶", egui::FontId::proportional(14.0), theme::alpha(theme::on(theme::accent()), hover));
         }
         if play_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !busy {
             self.launch(&inst.id);
@@ -206,7 +220,7 @@ impl NyxApp {
             let s = self.shared();
             (s.versions.clone(), s.fabric_loaders.clone())
         };
-        let modal = egui::Modal::new(egui::Id::new("new_instance")).frame(theme::card_frame().fill(theme::surface()).inner_margin(egui::Margin::same(26)));
+        let modal = egui::Modal::new(egui::Id::new("new_instance")).frame(theme::card_frame().fill(theme::surface()).corner_radius(theme::r(24)).inner_margin(egui::Margin::same(26)));
         let response = modal.show(ctx, |ui| {
             ui.set_width(440.0);
             ui.label(RichText::new(t("Nowa instancja")).font(theme::bold(22.0)).color(theme::strong()));
@@ -305,10 +319,10 @@ impl NyxApp {
         let banner = Rect::from_min_size(full.min, vec2(full.width(), 170.0));
         let mut mesh = egui::Mesh::default();
         for (pos, c) in [
-            (banner.left_top(), theme::lerp(color, theme::bg(), 0.35)),
-            (banner.right_top(), theme::lerp(theme::accent(), theme::bg(), 0.45)),
-            (banner.right_bottom(), theme::bg()),
-            (banner.left_bottom(), theme::bg()),
+            (banner.left_top(), theme::alpha(color, 0.42)),
+            (banner.right_top(), theme::alpha(theme::accent(), 0.36)),
+            (banner.right_bottom(), Color32::TRANSPARENT),
+            (banner.left_bottom(), Color32::TRANSPARENT),
         ] {
             mesh.colored_vertex(pos, c);
         }
@@ -392,7 +406,7 @@ impl NyxApp {
                 egui::Frame::new()
                     .fill(theme::card())
                     .stroke(egui::Stroke::new(1.0_f32, theme::border()))
-                    .corner_radius(theme::r(12))
+                    .corner_radius(theme::r(16))
                     .inner_margin(egui::Margin::symmetric(16, 10))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -495,7 +509,7 @@ impl NyxApp {
                 egui::Frame::new()
                     .fill(theme::card())
                     .stroke(egui::Stroke::new(1.0_f32, if p.enabled { theme::accent().gamma_multiply(0.5) } else { theme::border() }))
-                    .corner_radius(theme::r(12))
+                    .corner_radius(theme::r(16))
                     .inner_margin(egui::Margin::symmetric(16, 10))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());

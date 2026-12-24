@@ -23,11 +23,14 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Menu Nyx pod prawym Shiftem – okno w stylu aplikacji (nie Minecrafta):
- * ciemne, przezroczyste szkło, pasek boczny z kategoriami, przełączniki i suwaki z płynnymi animacjami.
+ * Panel Nyx pod prawym Shiftem. Dwie tafle matowego szkła: pływający pasek zakładek
+ * (po najechaniu rozwija się z nazwami) i okno z treścią. Ustawienia leżą w kartach,
+ * których wysokość płynnie dopasowuje się do zawartości.
  */
 public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private static int lastTab;
+    /** Odstęp treści od krawędzi karty z ustawieniami. */
+    private static final float P = 12;
 
     private final Screen parent;
     private final List<Hit> hits = new ArrayList<>();
@@ -45,13 +48,19 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private String dragSlider;
     private float sliderX0, sliderX1;
     private Consumer<Float> sliderSet;
-    private float scroll, scrollTarget, scrollMax;
-    /** Prawa krawędź treści – do linii przy nagłówkach sekcji. */
-    private float sectionRight;
-    /** Visuals: otwarty moduł (null = siatka), animacja przejścia, kategoria i moduł czekający na klawisz. */
+    private float scroll, scrollTarget, scrollMax, gridScroll;
+    /** Prawa krawędź treści karty (nagłówki sekcji otwierają kolejną kartę). */
+    private float groupX1;
+    private String group;
+    private float groupY;
+    private boolean firstRow;
+    private final Map<String, Float> groupH = new HashMap<>();
+    /** Otwarty moduł (null = siatka), animacja przejścia, kategoria i moduł czekający na klawisz. */
     private String module, listening, cat = "all";
     private float modAnim = 1;
     private int modDir = 1;
+    /** Dodatek (peleryny, animacje) nie jest gotowy – pod statusem nie ma ustawień. */
+    private boolean addonStop;
 
     private record Hit(float x0, float y0, float x1, float y1, Runnable action) {
         boolean in(double x, double y) {
@@ -77,7 +86,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     public NyxPanel(Screen parent) {
         super(Component.literal("Nyx"));
         this.parent = parent;
-        tabSpring = new Draw.Spring(lastTab);
+        tabSpring = new Draw.Spring(tab);
     }
 
     @Override
@@ -85,6 +94,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         Minecraft mc = Minecraft.getInstance();
         skin = C.skin(mc);
         NowPlaying.start();
+        Ui.forget();
     }
 
     @Override
@@ -107,7 +117,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
 
     private int accent() {
-        return Theme.current().accent();
+        return Ui.accent();
     }
 
     // ── tło: rozmyty świat (w grze) albo tapeta menu ──
@@ -118,7 +128,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
         time += dt;
-        float o = openSpring.update(closing ? 0 : 1, dt, 170, 19);
+        float o = openSpring.update(closing ? 0 : 1, dt, closing ? 320 : 210, closing ? 34 : 21);
         if (closing && o < 0.04f) {
             Minecraft.getInstance().setScreen(parent);
             return;
@@ -132,7 +142,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             g.blurBeforeThisStratum();
             //#endif
         }
-        g.fill(0, 0, width, height, Draw.alpha(0x66000000, a));
+        g.fill(0, 0, width, height, Draw.alpha(0x52000000, a));
     }
 
     @Override
@@ -141,116 +151,206 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         float o = Math.max(0, openSpring.x);
         float a = Math.min(1, o);
         tabAnim = Math.min(1, tabAnim + dt * 4.5f);
+        modAnim = Math.min(1, modAnim + dt * 4.5f);
 
-        float W = Math.min(480, width - 30), H = Math.min(300, height - 24);
-        float x0 = width / 2f - W / 2 + offX, y0 = height / 2f - H / 2 + offY + (1 - o) * 18;
-        float x1 = x0 + W, y1 = y0 + H;
-        // okno „wyskakuje” lekko ze skali 0.96 (sprężyna) – od środka
-        float sc = 0.96f + 0.04f * o;
+        float rail = 34, gap = 8;
+        float W = Math.min(640, width - 24), H = Math.min(392, height - 22);
+        float rx0 = width / 2f - W / 2 + offX, y0 = height / 2f - H / 2 + offY + (1 - o) * 14;
+        float x0 = rx0 + rail + gap, x1 = rx0 + W, y1 = y0 + H;
+        // całość „wyrasta” ze środka na sprężynie
+        float sc = 0.94f + 0.06f * o;
         G2.push(g);
-        G2.translate(g, (x0 + x1) / 2, (y0 + y1) / 2);
+        G2.translate(g, width / 2f + offX, (y0 + y1) / 2);
         G2.scale(g, sc, sc);
-        G2.translate(g, -(x0 + x1) / 2, -(y0 + y1) / 2);
+        G2.translate(g, -(width / 2f + offX), -(y0 + y1) / 2);
 
-        Draw.frost(g, x0, y0, x1, y1, 14, a, 0xB00A0A0D);
-        float sw = 118;
-        // pasek boczny: tylko cienka linia oddzielająca
-        Draw.rect(g, x0 + sw, y0 + 16, x0 + sw + 0.5f, y1 - 16, 0, Draw.alpha(0x0FFFFFFF, a));
-        Draw.rect(g, x0 + 14, y0 + 17, x0 + 20, y0 + 23, 3, Draw.alpha(accent(), a));
-        Draw.string(g, Draw.text("Nyx", Draw.BOLD), x0 + 25, y0 + 15, 1.2f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text("Client", Draw.REGULAR), x0 + 25 + Draw.width(Draw.text("Nyx", Draw.BOLD), 1.2f) + 4, y0 + 17.5f, 0.75f, -1,
-                Draw.alpha(0x77FFFFFF, a));
-        // przesuwanie okna za nagłówek
-        hits.add(new Hit(x0, y0, x0 + sw, y0 + 34, () -> draggingWin = true));
+        // pasek zakładek: rozwinięty zasłania okno, więc okno nie widzi wtedy myszy
+        float th = Math.min(28, (H - 24) / TABS.length), railH = TABS.length * th + 6;
+        float ry0 = (y0 + y1) / 2 - railH / 2, ry1 = ry0 + railH;
+        float labels = 0;
+        for (String[] t : TABS) labels = Math.max(labels, Draw.width(Draw.text(Component.translatable("nyx.panel.tab." + t[0]), Draw.SEMIBOLD), 0.8f));
+        Draw.Spring rs = spring("rail", 0);
+        float shown = Math.max(0, rs.x), rx1 = rx0 + rail + shown * (labels + 14);
+        boolean overRail = !draggingWin && dragSlider == null && in(mouseX, mouseY, rx0, ry0, rx1, ry1);
+        rs.update(overRail ? 1 : 0, dt, 300, 26);
+        int cmx = overRail ? -1000 : mouseX;
 
-        float ty = y0 + 44, th = 24;
-        float sel = tabSpring.update(tab, dt, 260, 22);
-        Draw.rect(g, x0 + 8, ty + sel * (th + 3), x0 + sw - 8, ty + sel * (th + 3) + th, 8, Draw.alpha(0x12FFFFFF, a));
-        Draw.rect(g, x0 + 8, ty + sel * (th + 3) + 7, x0 + 10, ty + sel * (th + 3) + th - 7, 1, Draw.alpha(accent(), a));
-        for (int i = 0; i < TABS.length; i++) {
-            float yy = ty + i * (th + 3);
-            boolean over = in(mouseX, mouseY, x0 + 8, yy, x0 + sw - 8, yy + th);
-            float h = hov("tab" + i, over && i != tab);
-            if (h > 0.01f) Draw.rect(g, x0 + 8, yy, x0 + sw - 8, yy + th, 8, Draw.alpha(0x08FFFFFF, a * h));
-            boolean on = i == tab;
-            Draw.image(g, Draw.tex(TABS[i][1]), x0 + 18, yy + 7.5f, 9, 9, 128, 128, Draw.alpha(on ? 0xFFFFFFFF : 0x77FFFFFF, a));
-            Draw.string(g, Draw.text(Component.translatable("nyx.panel.tab." + TABS[i][0]), Draw.SEMIBOLD), x0 + 33, yy + 8.5f, 0.82f, -1,
-                    Draw.alpha(on ? 0xFFFFFFFF : Draw.lerpColor(0x80FFFFFF, 0xCCFFFFFF, h), a));
-            final int idx = i;
-            hits.add(new Hit(x0 + 8, yy, x0 + sw - 8, yy + th, () -> {
-                if (tab != idx) {
-                    tab = lastTab = idx;
-                    tabAnim = 0;
-                    module = null;
-                    listening = null;
-                    scroll = scrollTarget = 0;
-                }
-            }));
-        }
-        // gracz na dole paska
-        String name = Minecraft.getInstance().getUser().getName();
-        PlayerFaceRenderer.draw(g, skin.get(), Math.round(x0 + 14), Math.round(y1 - 26), 12, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, clipText(name, Draw.SEMIBOLD, 0.8f, sw - 46), x0 + 32, y1 - 23, 0.8f, -1, Draw.alpha(0xD0FFFFFF, a));
-
-        // zamknij
-        float cx = x1 - 16, cy = y0 + 16;
-        boolean overClose = in(mouseX, mouseY, cx - 8, cy - 8, cx + 8, cy + 8);
-        float hc = hov("close", overClose);
-        Draw.rect(g, cx - 8, cy - 8, cx + 8, cy + 8, 8, Draw.alpha(((int) (hc * 0x1C) << 24) | 0xFFFFFF, a));
-        Draw.image(g, Draw.tex("icon_close"), cx - 3.5f, cy - 3.5f, 7, 7, 128, 128, Draw.alpha(0xDDFFFFFF, a));
-        hits.add(new Hit(cx - 8, cy - 8, cx + 8, cy + 8, this::onClose));
-
-        // treść zakładki: wjeżdża z prawej
-        float ta = Draw.ease(tabAnim);
-        float cx0 = x0 + sw + 18 + (1 - ta) * 12, cy0 = y0 + 16, cx1 = x1 - 18;
-        float ca = a * ta;
-        sectionRight = cx1;
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.tab." + TABS[tab][0]), Draw.BOLD), cx0, cy0, 1.15f, -1, Draw.alpha(0xFFFFFFFF, ca));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.sub." + TABS[tab][0]), Draw.REGULAR), cx0, cy0 + 14, 0.7f, -1,
-                Draw.alpha(0x66FFFFFF, ca));
-        float top = cy0 + 32, bottom = y1 - 12;
-        g.enableScissor(Math.round(x0 + sw + 1), Math.round(top - 2), Math.round(x1), Math.round(bottom));
-        scroll = Draw.approach(scroll, scrollTarget, 16, dt);
-        float end = switch (TABS[tab][0]) {
-            case "hud" -> hudTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
-            case "mods" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, null);
-            case "cosmetics" -> visualsTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom, "cosmetics");
-            case "look" -> lookTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
-            case "perf" -> perfTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
-            case "music" -> musicTab(g, cx0, top - scroll, cx1, ca, mouseX, mouseY, top, bottom);
-            default -> aboutTab(g, cx0, top - scroll, ca);
-        };
-        g.disableScissor();
-        scrollMax = Math.max(0, end + scroll - bottom);
+        window(g, x0, y0, x1, y1, a, cmx, mouseY);
+        C.layer(g);
+        rail(g, rx0, ry0, rx1, ry1, rail, th, Math.min(1, shown), a, mouseX, mouseY, overRail);
         G2.pop(g);
         Draw.clearScene();
+    }
+
+    private void rail(GuiGraphics g, float x0, float y0, float x1, float y1, float w, float th, float open, float a, int mx, int my, boolean over) {
+        Draw.frost(g, x0, y0, x1, y1, 15, a, (int) (0xB4 + 0x48 * open) << 24 | 0x0C0C10);
+        float ty = y0 + 3, sel = tabSpring.update(tab, dt, 300, 23);
+        // znacznik zakładki rozciąga się w trakcie skoku
+        float lag = Math.min(6, Math.abs(tabSpring.v) * 0.5f);
+        float sy0 = Math.max(ty + 1, ty + sel * th + 2 - (tabSpring.v < 0 ? 0 : lag)), sy1 = Math.min(y1 - 4, ty + (sel + 1) * th - 2 + (tabSpring.v < 0 ? lag : 0));
+        Draw.rect(g, x0 + 5, sy0, x1 - 5, sy1, 11, Draw.alpha(0x22FFFFFF, a));
+        Draw.stroke(g, x0 + 5, sy0, x1 - 5, sy1, 11, Draw.alpha(0x26FFFFFF, a), Draw.alpha(0x0CFFFFFF, a));
+        for (int i = 0; i < TABS.length; i++) {
+            float y = ty + i * th, cy = y + th / 2;
+            boolean on = i == tab;
+            float h = hov("tab" + i, over && !on && my >= y && my < y + th);
+            if (h > 0.01f) Draw.rect(g, x0 + 5, y + 2, x1 - 5, y + th - 2, 11, Draw.alpha(Ui.HOVER, a * h));
+            float k = Math.max(0, 1 - Math.abs(sel - i));
+            int col = Draw.lerpColor(Draw.lerpColor(0x80FFFFFF, 0xE0FFFFFF, h), accent(), k);
+            Ui.icon(g, TABS[i][1], x0 + w / 2, cy, 11 + h, Draw.alpha(col, a));
+            if (open > 0.05f) {
+                g.enableScissor(Math.round(x0), Math.round(y0), Math.round(x1 - 4), Math.round(y1));
+                Draw.string(g, Draw.text(Component.translatable("nyx.panel.tab." + TABS[i][0]), Draw.SEMIBOLD), x0 + w - 3 - (1 - open) * 6, cy - 3.6f, 0.8f, -1,
+                        Draw.alpha(on ? Ui.T1 : Draw.lerpColor(Ui.T2, Ui.T1, h), a * open));
+                g.disableScissor();
+            }
+            final int idx = i;
+            hits.add(new Hit(x0, y, x1, y + th, () -> openTab(idx)));
+        }
+    }
+
+    private void openTab(int idx) {
+        if (tab == idx) {
+            if (module != null) openModule(null);
+            return;
+        }
+        tab = lastTab = idx;
+        tabAnim = 0;
+        module = null;
+        listening = null;
+        scroll = scrollTarget = gridScroll = 0;
+    }
+
+    private void window(GuiGraphics g, float x0, float y0, float x1, float y1, float a, int mx, int my) {
+        Draw.frost(g, x0, y0, x1, y1, 18, a);
+        // przesuwanie okna za nagłówek
+        hits.add(new Hit(x0, y0, x1, y0 + 42, () -> draggingWin = true));
+
+        float ta = Draw.ease(tabAnim), ca = a * ta;
+        float cx0 = x0 + 16 + (1 - ta) * 10, cx1 = x1 - 16 + (1 - ta) * 10, right = x1 - 14;
+
+        // zamknij i gracz
+        float r = 9, bx = right - r, by = y0 + 21;
+        roundButton(g, "close", "icon_close", bx, by, r, a, mx, my, this::onClose);
+        String name = Minecraft.getInstance().getUser().getName();
+        Component nc = Ui.clip(name, Draw.SEMIBOLD, 0.72f, 90);
+        float nw = Draw.width(nc, 0.72f), px = bx - r - 6 - nw - 24;
+        Draw.rect(g, px, by - r, bx - r - 6, by + r, r, Draw.alpha(Ui.FILL, a));
+        PlayerFaceRenderer.draw(g, skin.get(), Math.round(px + 5), Math.round(by - 5), 10, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, nc, px + 19, by - 3.4f, 0.72f, -1, Draw.alpha(0xCCFFFFFF, a));
+
+        Modules.Module m = module == null ? null : Modules.get(module);
+        String id = TABS[tab][0];
+        if (m != null) {
+            moduleHeader(g, m, cx0, by, px - 8, ca * Draw.ease(modAnim), mx, my);
+        } else {
+            Draw.string(g, Draw.text(Component.translatable("nyx.panel.tab." + id), Draw.BOLD), cx0, y0 + 12, 1.3f, -1, Draw.alpha(Ui.T1, ca));
+            Draw.string(g, Ui.clip(Component.translatable("nyx.panel.sub." + id).getString(), Draw.REGULAR, 0.68f, px - 10 - cx0), cx0, y0 + 27, 0.68f, -1,
+                    Draw.alpha(Ui.T3, ca));
+        }
+
+        float top = y0 + 42, bottom = y1 - 5;
+        // linia pod nagłówkiem dopiero, gdy treść pod niego wjeżdża
+        Draw.hairline(g, x0 + 1, x1 - 1, top, Draw.alpha(Ui.LINE, a * Math.min(1, scroll / 12)));
+        g.enableScissor(Math.round(x0 + 1), Math.round(top + 1), Math.round(x1 - 1), Math.round(bottom));
+        scroll = Draw.approach(scroll, scrollTarget, 16, dt);
+        float y = top + 5 - scroll;
+        group = null;
+        groupX1 = cx1 - P;
+        float gx0 = cx0 + P, gx1 = cx1 - P;
+        float end = switch (id) {
+            case "hud" -> hudTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
+            case "mods" -> visualsTab(g, cx0, y, cx1, ca, mx, my, top, bottom, null);
+            case "cosmetics" -> visualsTab(g, cx0, y, cx1, ca, mx, my, top, bottom, "cosmetics");
+            case "look" -> lookTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
+            case "perf" -> perfTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
+            case "music" -> musicTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
+            default -> aboutTab(g, gx0, y, gx1, ca);
+        };
+        closeGroup(end);
+        g.disableScissor();
+        scrollMax = Math.max(0, end + scroll - bottom + 8);
+        scrollTarget = Math.min(scrollTarget, scrollMax);
+        // pasek przewijania
+        if (scrollMax > 1) {
+            float vh = bottom - top - 12, bar = Math.max(18, vh * vh / (vh + scrollMax)), sy = top + 6 + (vh - bar) * Math.min(1, scroll / scrollMax);
+            float k = hov("bar", Math.abs(scroll - scrollTarget) > 0.5f || in(mx, my, x1 - 14, top, x1, bottom));
+            Draw.rect(g, x1 - 6, sy, x1 - 4, sy + bar, 1, Draw.alpha(0xFFFFFFFF, a * (0.12f + 0.25f * k)));
+        }
+    }
+
+    private void roundButton(GuiGraphics g, String key, String icon, float cx, float cy, float r, float a, int mx, int my, Runnable run) {
+        boolean over = in(mx, my, cx - r, cy - r, cx + r, cy + r);
+        float h = hov(key, over), s = r * spring("rb" + key, 1).update(over ? 1.08f : 1, dt, 340, 16);
+        Draw.rect(g, cx - s, cy - s, cx + s, cy + s, s, Draw.alpha(Draw.lerpColor(Ui.FILL, 0x30FFFFFF, h), a));
+        Ui.icon(g, icon, cx, cy, r * 0.8f, Draw.alpha(Draw.lerpColor(0xB0FFFFFF, 0xFFFFFFFF, h), a));
+        hits.add(new Hit(cx - r, cy - r, cx + r, cy + r, run));
+    }
+
+    // ── karty z ustawieniami ──
+
+    /**
+     * Otwiera kartę. Jej wysokość znamy dopiero po narysowaniu wierszy, więc tło bierze wysokość z poprzedniej klatki
+     * i dojeżdża do niej na sprężynie – karta płynnie rośnie, gdy przełącznik odsłania kolejne opcje.
+     */
+    private void openGroup(GuiGraphics g, float x0, float y, float a, String key) {
+        group = tab + ":" + module + ":" + key;
+        groupY = y;
+        firstRow = true;
+        Float h = groupH.get(group);
+        if (h == null || h < 8) return;
+        float hh = Math.max(8, spring("grp" + group, h).update(h, dt, 420, 36));
+        Draw.card(g, x0 - P, y, groupX1 + P, y + hh, 13, a);
+    }
+
+    private void closeGroup(float y) {
+        if (group != null) groupH.put(group, y - groupY);
+        group = null;
+    }
+
+    /** Nagłówek sekcji: domyka poprzednią kartę i otwiera następną. */
+    private float section(GuiGraphics g, float x0, float y, float a, String key) {
+        boolean top = group == null || y - groupY < 8;
+        if (!top) y -= 4;
+        closeGroup(y);
+        y += top ? 1 : 10;
+        Draw.string(g, Draw.text(Component.translatable("nyx.panel.section." + key), Draw.SEMIBOLD), x0, y, 0.72f, -1, Draw.alpha(Ui.T2, a));
+        y += 12;
+        openGroup(g, x0, y, a, key);
+        return y;
+    }
+
+    /** Cienka linia nad wierszem (oprócz pierwszego w karcie). */
+    private void line(GuiGraphics g, float x0, float y, float a) {
+        if (!firstRow) Draw.hairline(g, x0, groupX1 + P, y, Draw.alpha(0x0EFFFFFF, a));
+        firstRow = false;
+    }
+
+    private void rowHover(GuiGraphics g, float x0, float y, float x1, float rh, float h, float a) {
+        if (h > 0.01f) Draw.rect(g, x0 - P + 3, y + 3, x1 + P - 3, y + rh - 3, 10, Draw.alpha(0x0AFFFFFF, a * h));
+    }
+
+    private void title(GuiGraphics g, String key, float x0, float y, float max, float a) {
+        Draw.string(g, Ui.clip(Component.translatable("nyx.panel." + key).getString(), Draw.SEMIBOLD, 0.82f, max), x0, y, 0.82f, -1, Draw.alpha(Ui.T1, a));
     }
 
     // ── elementy ──
 
     private float toggle(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom,
                          String key, boolean value, Consumer<Boolean> set) {
-        float rh = 30;
-        boolean vis = in(mx, my, x0 - 6, Math.max(y, top), x1 + 6, Math.min(y + rh, bottom));
-        float h = hov("row" + key, vis);
-        if (h > 0.01f) Draw.rect(g, x0 - 6, y, x1 + 6, y + rh, 8, Draw.alpha(0x08FFFFFF, a * h));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel." + key), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xF2FFFFFF, a));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel." + key + ".desc"), Draw.REGULAR), x0, y + 17, 0.66f, -1,
-                Draw.alpha(0x66FFFFFF, a));
-        // przełącznik
-        float tw = 24, tH = 13, tx = x1 - tw, ty = y + rh / 2 - tH / 2;
-        float k = Math.max(0, Math.min(1, spring("sw" + key, value ? 1 : 0).update(value ? 1 : 0, dt, 300, 20)));
-        int off = 0x22FFFFFF, on = accent();
-        Draw.rect(g, tx, ty, tx + tw, ty + tH, tH / 2, Draw.alpha(off, a * (1 - k)));
-        Draw.rect(g, tx, ty, tx + tw, ty + tH, tH / 2, Draw.alpha(on, a * k));
-        float kx = tx + 2 + (tw - tH) * spring("swk" + key, value ? 1 : 0).update(value ? 1 : 0, dt, 260, 15);
-        Draw.shadow(g, kx, ty + 2, kx + tH - 4, ty + tH - 2, (tH - 4) / 2, 2, Draw.alpha(0x50000000, a));
-        Draw.rect(g, kx, ty + 2, kx + tH - 4, ty + tH - 2, (tH - 4) / 2, Draw.alpha(0xFFFFFFFF, a));
-        if (vis) hits.add(new Hit(x0 - 6, y, x1 + 6, y + rh, () -> {
+        float rh = 34, tw = 27, tH = 16;
+        line(g, x0, y, a);
+        boolean over = in(mx, my, x0 - P, Math.max(y, top), x1 + P, Math.min(y + rh, bottom));
+        rowHover(g, x0, y, x1, rh, hov("row" + key, over), a);
+        title(g, key, x0, y + 8, x1 - x0 - tw - 12, a);
+        Draw.string(g, Ui.clip(Component.translatable("nyx.panel." + key + ".desc").getString(), Draw.REGULAR, 0.66f, x1 - x0 - tw - 12), x0, y + 19.5f, 0.66f, -1,
+                Draw.alpha(Ui.T3, a));
+        drawSwitch(g, x1 - tw, y + (rh - tH) / 2, tw, tH, value, "sw" + key, a);
+        if (over) hits.add(new Hit(x0 - P, y, x1 + P, y + rh, () -> {
             set.accept(!value);
             MenuConfig.save();
         }));
-        return y + rh + 2;
+        return y + rh;
     }
 
     private float slider(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom,
@@ -260,49 +360,54 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     private float slider(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom,
                          String key, float value, String shownValue, Consumer<Float> set) {
-        float rh = 34;
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel." + key), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text(shownValue, Draw.SEMIBOLD), x1, y + 6, 0.78f, 1, Draw.alpha(0x88FFFFFF, a));
-        float sx0 = x0, sx1 = x1, sy = y + 22;
-        float shown = spring("sl" + key, value).update(value, dt, 400, 30);
-        Draw.rect(g, sx0, sy + 0.5f, sx1, sy + 2.5f, 1, Draw.alpha(0x1CFFFFFF, a));
-        Draw.rect(g, sx0, sy + 0.5f, sx0 + (sx1 - sx0) * shown, sy + 2.5f, 1, Draw.alpha(accent(), a));
-        float kx = sx0 + (sx1 - sx0) * shown;
-        boolean over = in(mx, my, sx0 - 4, sy - 6, sx1 + 4, sy + 9) && my >= top && my < bottom;
-        float kr = 4.5f + hov("knob" + key, over || key.equals(dragSlider)) * 1.2f;
-        Draw.shadow(g, kx - kr, sy + 1.5f - kr, kx + kr, sy + 1.5f + kr, kr, 3, Draw.alpha(0x60000000, a));
-        Draw.rect(g, kx - kr, sy + 1.5f - kr, kx + kr, sy + 1.5f + kr, kr, Draw.alpha(0xFFFFFFFF, a));
-        if (over) hits.add(new Hit(sx0 - 4, sy - 6, sx1 + 4, sy + 9, () -> {
+        float rh = 39, sy = y + 27;
+        line(g, x0, y, a);
+        boolean drag = key.equals(dragSlider);
+        boolean over = in(mx, my, x0 - 5, sy - 8, x1 + 5, sy + 8) && my >= top && my < bottom;
+        float h = hov("knob" + key, over || drag);
+        Component val = Draw.text(shownValue, Draw.SEMIBOLD);
+        title(g, key, x0, y + 8, x1 - x0 - Draw.width(val, 0.74f) - 10, a);
+        Draw.string(g, val, x1, y + 8.5f, 0.74f, 1, Draw.alpha(Draw.lerpColor(Ui.T2, Ui.T1, h), a));
+        float shown = Math.max(0, Math.min(1, spring("sl" + key, value).update(value, dt, 460, 34)));
+        float t = 1.75f + h * 0.5f, kr = 5 + h * 1.2f, kx = x0 + kr + (x1 - x0 - 2 * kr) * shown;
+        Draw.rect(g, x0, sy - t, x1, sy + t, t, Draw.alpha(0x20FFFFFF, a));
+        Draw.rect(g, x0, sy - t, kx, sy + t, t, Draw.alpha(accent(), a));
+        Draw.shadow(g, kx - kr, sy - kr, kx + kr, sy + kr, kr, 3, Draw.alpha(0x58000000, a));
+        Draw.rect(g, kx - kr, sy - kr, kx + kr, sy + kr, kr, Draw.alpha(0xFFFFFFFF, a));
+        if (over) hits.add(new Hit(x0 - 5, sy - 8, x1 + 5, sy + 8, () -> {
             dragSlider = key;
-            sliderX0 = sx0;
-            sliderX1 = sx1;
+            sliderX0 = x0 + 5;
+            sliderX1 = x1 - 5;
             sliderSet = set;
         }));
-        return y + rh + 4;
+        return y + rh;
     }
 
     /** Przełącznik segmentowy: tytuł i opcje z przesuwaną pigułką. */
     private float choice(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom,
                          String key, String[] options, int value, java.util.function.IntConsumer set) {
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel." + key), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
-        float sy = y + 19, sh = 17, n = options.length, segW = (x1 - x0) / n;
-        Draw.rect(g, x0, sy, x1, sy + sh, 8.5f, Draw.alpha(0x0EFFFFFF, a));
-        float sel = spring("ch" + key, value).update(value, dt, 320, 26);
-        Draw.rect(g, x0 + 2 + sel * segW, sy + 2, x0 + (sel + 1) * segW - 2, sy + sh - 2, 6.5f, Draw.alpha(0x24FFFFFF, a));
-        for (int i = 0; i < n; i++) {
-            float sx = x0 + i * segW;
+        line(g, x0, y, a);
+        title(g, key, x0, y + 8, x1 - x0, a);
+        float sy = y + 21, sh = 20, segW = (x1 - x0 - 4) / options.length;
+        Draw.rect(g, x0, sy, x1, sy + sh, sh / 2, Draw.alpha(0x30000000, a));
+        Draw.stroke(g, x0, sy, x1, sy + sh, sh / 2, Draw.alpha(0x0AFFFFFF, a), Draw.alpha(0x16FFFFFF, a));
+        float sel = Math.max(-0.02f, Math.min(options.length - 0.98f, spring("ch" + key, value).update(value, dt, 340, 25)));
+        float px = x0 + 2 + sel * segW;
+        Draw.rect(g, px, sy + 2, px + segW, sy + sh - 2, sh / 2 - 2, Draw.alpha(0x2CFFFFFF, a));
+        Draw.stroke(g, px, sy + 2, px + segW, sy + sh - 2, sh / 2 - 2, Draw.alpha(0x2EFFFFFF, a), Draw.alpha(0x0CFFFFFF, a));
+        for (int i = 0; i < options.length; i++) {
+            float sx = x0 + 2 + i * segW;
             boolean over = in(mx, my, sx, sy, sx + segW, sy + sh) && my >= top && my < bottom;
             float h = hov("chh" + key + i, over && i != value);
-            int col = i == value ? 0xFFFFFFFF : Draw.lerpColor(0x88FFFFFF, 0xDDFFFFFF, h);
-            Component label = clipText(Component.translatable("nyx.panel." + options[i]).getString(), Draw.SEMIBOLD, 0.68f, segW - 6);
-            Draw.string(g, label, sx + segW / 2, sy + 5.5f, 0.68f, 0, Draw.alpha(col, a));
+            Component label = Ui.clip(Component.translatable("nyx.panel." + options[i]).getString(), Draw.SEMIBOLD, 0.68f, segW - 6);
+            Draw.string(g, label, sx + segW / 2, sy + sh / 2 - 3.1f, 0.68f, 0, Draw.alpha(i == value ? Ui.T1 : Draw.lerpColor(Ui.T2, 0xE0FFFFFF, h), a));
             final int idx = i;
             if (over) hits.add(new Hit(sx, sy, sx + segW, sy + sh, () -> {
                 set.accept(idx);
                 MenuConfig.save();
             }));
         }
-        return y + 42;
+        return y + 50;
     }
 
     private static final int[] SWATCHES = {0xFFFFFFFF, 0xFFD4D4D8, 0xFF9CA3AF, 0xFFF472B6, 0xFFC084FC, 0xFF818CF8,
@@ -319,36 +424,31 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     private float swatches(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom,
                            String key, int value, java.util.function.IntConsumer set, int[] SWATCHES) {
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel." + key), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
-        float r = 6.5f, gap = ((x1 - x0) - SWATCHES.length * r * 2) / (SWATCHES.length - 1), cy = y + 27;
+        line(g, x0, y, a);
+        title(g, key, x0, y + 8, x1 - x0, a);
+        float r = 7, gap = ((x1 - x0) - SWATCHES.length * r * 2) / (SWATCHES.length - 1), cy = y + 30;
         for (int i = 0; i < SWATCHES.length; i++) {
             int col = SWATCHES[i];
             float cx = x0 + r + i * (r * 2 + gap);
             boolean over = in(mx, my, cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2) && my >= top && my < bottom;
             boolean sel = (value & 0xFFFFFF) == (col & 0xFFFFFF);
             float h = hov("sw" + key + i, over);
-            float pop = spring("swp" + key + i, sel ? 1 : 0).update(sel ? 1 : 0, dt, 260, 14);
-            float rr = r + h * 1.2f;
-            if (pop > 0.01f) {
-                float ring = rr + 2.5f * pop;
-                Draw.rect(g, cx - ring, cy - ring, cx + ring, cy + ring, ring, Draw.alpha(0xFFFFFFFF, a * Math.min(1, pop)));
-                Draw.rect(g, cx - rr - 1, cy - rr - 1, cx + rr + 1, cy + rr + 1, rr + 1, Draw.alpha(0xFF0B0B0F, a * Math.min(1, pop)));
+            float pop = spring("swp" + key + i, sel ? 1 : 0).update(sel ? 1 : 0, dt, 300, 15);
+            // wybrany kurczy się i dostaje pierścień
+            float rr = r + h - pop * 2.2f;
+            if (pop > 0.02f) {
+                float ring = r * Math.min(1.1f, 0.6f + 0.4f * pop) + 0.5f;
+                int w = Draw.alpha(0xFFFFFFFF, a * Math.min(1, pop));
+                Draw.stroke(g, cx - ring, cy - ring, cx + ring, cy + ring, ring, w, w, 1);
             }
             Draw.rect(g, cx - rr, cy - rr, cx + rr, cy + rr, rr, Draw.alpha(col, a));
+            Draw.stroke(g, cx - rr, cy - rr, cx + rr, cy + rr, rr, Draw.alpha(0x30FFFFFF, a), Draw.alpha(0x18FFFFFF, a));
             if (over) hits.add(new Hit(cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2, () -> {
                 set.accept(col);
                 MenuConfig.save();
             }));
         }
-        return y + 40;
-    }
-
-    private float section(GuiGraphics g, float x0, float y, float a, String key) {
-        Component t = Draw.text(Component.translatable("nyx.panel.section." + key).getString().toUpperCase(java.util.Locale.ROOT), Draw.SEMIBOLD);
-        Draw.string(g, t, x0, y + 5, 0.6f, -1, Draw.alpha(0x66FFFFFF, a));
-        float lx = x0 + Draw.width(t, 0.6f) + 8;
-        if (sectionRight > lx) Draw.rect(g, lx, y + 8, sectionRight, y + 8.5f, 0, Draw.alpha(0x0CFFFFFF, a));
-        return y + 18;
+        return y + 46;
     }
 
     // ── zakładki ──
@@ -357,19 +457,18 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         MenuConfig c = MenuConfig.get();
         if (Minecraft.getInstance().level != null) {
             // duży przycisk: edytor układu HUD
-            float bh = 38;
-            boolean over = in(mx, my, x0, y, x1, y + bh) && my >= top && my < bottom;
+            float bh = 42, bx0 = x0 - P, bx1 = x1 + P;
+            boolean over = in(mx, my, bx0, y, bx1, y + bh) && my >= top && my < bottom;
             float h = hov("hudEdit", over);
-            Draw.rect(g, x0, y - h, x1, y + bh - h, 12, Draw.alpha(Draw.lerpColor(0x14FFFFFF, Draw.withAlpha(accent(), 0x2E), h), a));
-            float ir = 11, icx = x0 + 10 + ir, icy = y + bh / 2 - h;
-            Draw.rect(g, icx - ir, icy - ir, icx + ir, icy + ir, ir, Draw.alpha(accent() | 0xFF000000, a));
-            Draw.image(g, Draw.tex("icon_customize"), icx - 6, icy - 6, 12, 12, 128, 128, Draw.alpha(0xFF0B0B0F, a));
-            Draw.string(g, Draw.text(Component.translatable("nyx.hudEditor"), Draw.SEMIBOLD), icx + ir + 10, y + 9 - h, 0.88f, -1, Draw.alpha(0xFFFFFFFF, a));
-            Draw.string(g, Draw.text(Component.translatable("nyx.hudEditor.desc"), Draw.REGULAR), icx + ir + 10, y + 21 - h, 0.64f, -1,
-                    Draw.alpha(0x88FFFFFF, a));
-            Draw.string(g, Draw.text("›", Draw.BOLD), x1 - 14 + h * 2, y + bh / 2 - 5 - h, 1.2f, 0, Draw.alpha(0x88FFFFFF, a));
-            if (over) hits.add(new Hit(x0, y, x1, y + bh, () -> Minecraft.getInstance().setScreen(new HudEditor(this))));
-            y += bh + 10;
+            Draw.rect(g, bx0, y, bx1, y + bh, 14, Draw.alpha(Draw.lerpColor(0x14FFFFFF, Draw.withAlpha(accent(), 0x2C), h), a));
+            Draw.stroke(g, bx0, y, bx1, y + bh, 14, Draw.alpha(Draw.lerpColor(0x26FFFFFF, Draw.withAlpha(accent(), 0x90), h), a), Draw.alpha(0x0CFFFFFF, a));
+            Ui.iconTile(g, "icon_customize", bx0 + 10, y + 9, 24, 8, 1, a);
+            Draw.string(g, Draw.text(Component.translatable("nyx.hudEditor"), Draw.SEMIBOLD), bx0 + 43, y + 11, 0.86f, -1, Draw.alpha(Ui.T1, a));
+            Draw.string(g, Ui.clip(Component.translatable("nyx.hudEditor.desc").getString(), Draw.REGULAR, 0.66f, bx1 - bx0 - 70), bx0 + 43, y + 23, 0.66f, -1,
+                    Draw.alpha(Ui.T3, a));
+            Draw.string(g, Draw.text("›", Draw.SEMIBOLD), bx1 - 16 + h * 2, y + bh / 2 - 7, 1.4f, 0, Draw.alpha(Ui.T2, a));
+            if (over) hits.add(new Hit(bx0, y, bx1, y + bh, () -> Minecraft.getInstance().setScreen(new HudEditor(this))));
+            y += bh + 9;
         }
         y = section(g, x0, y, a, "island");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "island", c.island, v -> c.island = v);
@@ -400,19 +499,19 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     // ── Visuals: moduły ──
 
     private float visualsTab(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String forced) {
-        modAnim = Math.min(1, modAnim + dt * 5);
-        float e = Draw.ease(modAnim);
-        float off = (1 - e) * 16 * modDir;
-        float ma = a * e;
+        float e = Draw.ease(modAnim), off = (1 - e) * 18 * modDir, ma = a * e;
         if (module == null) return moduleGrid(g, x0 + off, y, x1 + off, ma, mx, my, top, bottom, forced);
-        return modulePage(g, x0 + off, y, x1 + off, ma, mx, my, top, bottom);
+        groupX1 += off;
+        return modulePage(g, x0 + P + off, y, x1 - P + off, ma, mx, my, top, bottom);
     }
 
     private void openModule(String id) {
+        // powrót z ustawień wraca do miejsca, w którym była siatka
+        if (id != null && module == null) gridScroll = scrollTarget;
         module = id;
         modAnim = 0;
         modDir = id == null ? -1 : 1;
-        scroll = scrollTarget = 0;
+        scroll = scrollTarget = id == null ? gridScroll : 0;
         listening = null;
     }
 
@@ -420,35 +519,31 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     private float moduleGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String forced) {
         if (forced != null) return cosmeticsGrid(g, x0, y, x1, a, mx, my, top, bottom);
-        // zakładki kategorii z przesuwaną pigułką
-        float cx = x0, chH = 17;
-        float[] xs = new float[CATS.length + 1], tw = new float[CATS.length];
-        float sum = 0;
-        for (int i = 0; i < CATS.length; i++) sum += tw[i] = Draw.width(Draw.text(Component.translatable("nyx.module.cat." + CATS[i]), Draw.SEMIBOLD), 0.72f);
-        // wąskie okno: mniejsze odstępy, żeby wszystkie kategorie zmieściły się w jednym rzędzie
-        float pad = Math.max(8, Math.min(18, (x1 - x0 - sum) / CATS.length - 4));
-        for (int i = 0; i < CATS.length; i++) {
-            xs[i] = cx;
-            cx += tw[i] + pad + 4;
-        }
-        xs[CATS.length] = cx;
-        int sel = Math.max(0, java.util.Arrays.asList(CATS).indexOf(cat));
-        float sx = spring("catx", xs[sel]).update(xs[sel], dt, 300, 26);
-        float sw = spring("catw", xs[sel + 1] - xs[sel] - 4).update(xs[sel + 1] - xs[sel] - 4, dt, 300, 26);
-        Draw.rect(g, sx, y, sx + sw, y + chH, chH / 2, Draw.alpha(0x26FFFFFF, a));
-        for (int i = 0; i < CATS.length; i++) {
-            float w = xs[i + 1] - xs[i] - 4;
-            boolean over = in(mx, my, xs[i], y, xs[i] + w, y + chH) && my >= top && my < bottom;
+        // kategorie: segmenty z przesuwaną pigułką
+        int n = CATS.length, sel = Math.max(0, java.util.Arrays.asList(CATS).indexOf(cat));
+        float sh = 22, W = Math.min(x1 - x0, 300), segW = (W - 4) / n;
+        Draw.rect(g, x0, y, x0 + W, y + sh, sh / 2, Draw.alpha(0x30000000, a));
+        Draw.stroke(g, x0, y, x0 + W, y + sh, sh / 2, Draw.alpha(0x0AFFFFFF, a), Draw.alpha(0x18FFFFFF, a));
+        float px = x0 + 2 + segW * spring("cat", sel).update(sel, dt, 340, 25);
+        Draw.rect(g, px, y + 2, px + segW, y + sh - 2, sh / 2 - 2, Draw.alpha(0x2CFFFFFF, a));
+        Draw.stroke(g, px, y + 2, px + segW, y + sh - 2, sh / 2 - 2, Draw.alpha(0x2EFFFFFF, a), Draw.alpha(0x0CFFFFFF, a));
+        for (int i = 0; i < n; i++) {
+            float sx = x0 + 2 + i * segW;
+            boolean over = in(mx, my, sx, y, sx + segW, y + sh) && my >= top && my < bottom;
             float h = hov("cat" + i, over && i != sel);
-            if (h > 0.01f) Draw.rect(g, xs[i], y, xs[i] + w, y + chH, chH / 2, Draw.alpha(0x10FFFFFF, a * h));
-            Draw.string(g, Draw.text(Component.translatable("nyx.module.cat." + CATS[i]), Draw.SEMIBOLD), xs[i] + w / 2, y + 5.5f, 0.72f, 0,
-                    Draw.alpha(i == sel ? 0xFFFFFFFF : 0x88FFFFFF, a));
+            Draw.string(g, Ui.clip(Component.translatable("nyx.module.cat." + CATS[i]).getString(), Draw.SEMIBOLD, 0.7f, segW - 6), sx + segW / 2, y + sh / 2 - 3.2f,
+                    0.7f, 0, Draw.alpha(i == sel ? Ui.T1 : Draw.lerpColor(Ui.T2, 0xE0FFFFFF, h), a));
             final String c = CATS[i];
-            if (over) hits.add(new Hit(xs[i], y, xs[i] + w, y + chH, () -> cat = c));
+            if (over && i != sel) hits.add(new Hit(sx, y, sx + segW, y + sh, () -> {
+                cat = c;
+                modAnim = 0.35f;
+                modDir = 1;
+                scroll = scrollTarget = 0;
+            }));
         }
-        y += chH + 10;
+        y += sh + 10;
 
-        // „Wszystkie”: grupy według kategorii z nagłówkiem; w każdej grupie alfabetycznie
+        // „Wszystkie”: grupy według kategorii; w każdej alfabetycznie
         int idx = 0;
         for (int ci = 1; ci < CATS.length; ci++) {
             if (!cat.equals("all") && !cat.equals(CATS[ci])) continue;
@@ -467,27 +562,22 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private float groupHeader(GuiGraphics g, float x0, float y, float x1, float a, String category, List<Modules.Module> list) {
         int on = 0;
         for (Modules.Module m : list) if (m.enabled()) on++;
-        String name = Component.translatable("nyx.module.cat." + category).getString().toUpperCase(java.util.Locale.ROOT);
-        float nw = Draw.width(Draw.text(name, Draw.BOLD), 0.66f);
-        Draw.string(g, Draw.text(name, Draw.BOLD), x0 + 2, y + 4, 0.66f, -1, Draw.alpha(Draw.withAlpha(accent(), 0xFF), a));
-        String cnt = on + " / " + list.size();
-        float cw = Draw.width(Draw.text(cnt, Draw.SEMIBOLD), 0.62f);
-        Draw.rect(g, x1 - cw - 12, y + 1, x1, y + 13, 6, Draw.alpha(on > 0 ? Draw.withAlpha(accent(), 0x40) : 0x14FFFFFF, a));
-        Draw.string(g, Draw.text(cnt, Draw.SEMIBOLD), x1 - cw / 2 - 6, y + 4.2f, 0.62f, 0, Draw.alpha(on > 0 ? 0xFFFFFFFF : 0x88FFFFFF, a));
-        Draw.rect(g, x0 + nw + 10, y + 7, x1 - cw - 20, y + 8, 0, Draw.alpha(0x14FFFFFF, a));
-        return y + 20;
+        Component name = Draw.text(Component.translatable("nyx.module.cat." + category), Draw.SEMIBOLD);
+        Draw.string(g, name, x0 + 2, y + 2, 0.76f, -1, Draw.alpha(Ui.T1, a));
+        Draw.string(g, Draw.text(on + " / " + list.size(), Draw.REGULAR), x0 + 8 + Draw.width(name, 0.76f), y + 2.5f, 0.7f, -1, Draw.alpha(Ui.T3, a));
+        return y + 16;
     }
 
     /** Kosmetyki: duże karty modeli 3D z podglądem, pod nimi peleryny i animacje. */
     private float cosmeticsGrid(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         //#if MC >= 12111
-        y = section(g, x0, y, a, "models");
-        float gap = 8, cw = (x1 - x0 - gap) / 2, ch = 150;
+        float gap = 8, cw = (x1 - x0 - gap) / 2, ch = 148;
         previewCard(g, Modules.get("knives"), Knives.preview(160, time), 160, 160, x0, y, x0 + cw, y + ch, a, mx, my, top, bottom, 0, Knives.SOON);
         previewCard(g, Modules.get("wings"), Wings.preview(time), 200, 140, x0 + cw + gap, y, x1, y + ch, a, mx, my, top, bottom, 1, false);
-        y += ch + gap + 6;
+        y += ch + 14;
         //#endif
-        y = section(g, x0, y, a, "capesAnims");
+        Draw.string(g, Draw.text(Component.translatable("nyx.panel.section.capesAnims"), Draw.SEMIBOLD), x0 + 2, y, 0.76f, -1, Draw.alpha(Ui.T1, a));
+        y += 14;
         List<Modules.Module> rest = new ArrayList<>();
         for (Modules.Module m : Modules.ALL) {
             if (m.category().equals("cosmetics") && !m.id().equals("knives") && !m.id().equals("wings")) rest.add(m);
@@ -498,90 +588,98 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private void previewCard(GuiGraphics g, Modules.Module m, net.minecraft.resources.Identifier img, int iw, int ih, float x0, float y0, float x1,
                              float y1, float a, int mx, int my, float top, float bottom, int idx, boolean soon) {
         if (m == null) return;
-        if (soon) {
-            // karta „Wkrótce”: przygaszony podgląd, bez przełącznika i bez strony ustawień
-            float pop = Draw.ease(Math.min(1, modAnim * 1.6f - idx * 0.12f + 0.2f));
-            Draw.rect(g, x0, y0, x1, y1, 14, Draw.alpha(0x0CFFFFFF, a * pop));
-            float ph = y1 - y0 - 44, pw = ph * iw / (float) ih;
-            if (pw > x1 - x0 - 16) {
-                pw = x1 - x0 - 16;
-                ph = pw * ih / (float) iw;
-            }
-            Draw.image(g, img, (x0 + x1) / 2 - pw / 2, y0 + 6, pw, ph, iw, ih, Draw.alpha(0x66FFFFFF, a * pop));
-            Component badge = Draw.text(Component.translatable("nyx.panel.soon"), Draw.BOLD);
-            float bw = Draw.width(badge, 0.7f) + 16;
-            Draw.rect(g, x1 - 10 - bw, y1 - 34, x1 - 10, y1 - 20, 7, Draw.alpha(Draw.withAlpha(accent(), 0x99), a * pop));
-            Draw.string(g, badge, x1 - 10 - bw / 2, y1 - 30.5f, 0.7f, 0, Draw.alpha(0xFFFFFFFF, a * pop));
-            Draw.string(g, clipText(m.name().getString(), Draw.SEMIBOLD, 0.9f, x1 - x0 - bw - 30), x0 + 10, y1 - 34, 0.9f, -1,
-                    Draw.alpha(0xAAFFFFFF, a * pop));
-            Draw.string(g, clipText(Component.translatable("nyx.module." + m.id() + ".desc").getString(), Draw.REGULAR, 0.62f, x1 - x0 - 20),
-                    x0 + 10, y1 - 18, 0.62f, -1, Draw.alpha(0x55FFFFFF, a * pop));
-            return;
-        }
         String id = m.id();
-        boolean on = m.enabled();
-        boolean over = in(mx, my, x0, y0, x1, y1) && my >= top && my < bottom;
+        boolean on = m.enabled() && !soon;
+        boolean over = !soon && in(mx, my, x0, y0, x1, y1) && my >= top && my < bottom;
         float hv = hov("pc" + id, over);
-        float onk = Math.max(0, Math.min(1, spring("mon" + id, on ? 1 : 0).update(on ? 1 : 0, dt, 240, 22)));
-        float pop = Draw.ease(Math.min(1, modAnim * 1.6f - idx * 0.12f + 0.2f));
-        float lift = hv + (1 - pop) * 6;
-        y0 -= lift;
-        y1 -= lift;
-        int accent = accent();
-        Draw.rect(g, x0, y0, x1, y1, 12, Draw.alpha(Draw.lerpColor(0x0CFFFFFF, Draw.withAlpha(accent, 0x16), onk * 0.8f), a * pop));
-        if (hv > 0.01f) Draw.rect(g, x0, y0, x1, y1, 12, Draw.alpha(0x08FFFFFF, a * hv * pop));
-        // podgląd 3D
-        float ph = y1 - y0 - 44, pw = ph * iw / (float) ih;
+        float pa = a * cardBack(g, id, on, x0, y0, x1, y1, 15, idx, hv, a);
+        float[] sh = cardShift(id, idx);
+        y0 += sh[0];
+        y1 += sh[0];
+        // podgląd 3D na miękkiej poświacie
+        float ph = y1 - y0 - 42, pw = ph * iw / (float) ih, cx = (x0 + x1) / 2, cy = y0 + 4 + ph / 2;
         if (pw > x1 - x0 - 16) {
             pw = x1 - x0 - 16;
             ph = pw * ih / (float) iw;
         }
-        Draw.image(g, img, (x0 + x1) / 2 - pw / 2, y0 + 6, pw, ph, iw, ih, Draw.alpha(0xFFFFFFFF, a * pop));
-        float tw = 24, tH = 13, tx = x1 - 10 - tw, ty = y1 - 32;
-        drawSwitch(g, tx, ty, tw, tH, on, "msw" + id, a * pop);
-        Draw.string(g, clipText(m.name().getString(), Draw.SEMIBOLD, 0.9f, x1 - x0 - 50), x0 + 10, y1 - 34, 0.9f, -1, Draw.alpha(0xFFFFFFFF, a * pop));
-        Draw.string(g, clipText(Component.translatable("nyx.module." + id + ".desc").getString(), Draw.REGULAR, 0.62f, x1 - x0 - 20),
-                x0 + 10, y1 - 18, 0.62f, -1, Draw.alpha(0x77FFFFFF, a * pop));
+        Draw.shadow(g, cx - 14, cy - 18, cx + 14, cy + 10, 14, 26, Draw.alpha(Draw.withAlpha(accent(), 0x30), pa * (0.5f + 0.5f * hv)));
+        float z = 1 + 0.05f * hv;
+        Draw.image(g, img, cx - pw * z / 2, cy - ph * z / 2, pw * z, ph * z, iw, ih, Draw.alpha(soon ? 0x66FFFFFF : 0xFFFFFFFF, pa));
+        float tw = 27, tH = 16, tx = x1 - 12 - tw, ty = y1 - 31;
+        if (soon) {
+            Component badge = Draw.text(Component.translatable("nyx.panel.soon"), Draw.SEMIBOLD);
+            Draw.string(g, badge, x1 - 12, y1 - 28, 0.7f, 1, Draw.alpha(Ui.T2, pa));
+        } else {
+            drawSwitch(g, tx, ty, tw, tH, on, "msw" + id, pa);
+        }
+        float max = x1 - x0 - 24 - tw - 8;
+        Draw.string(g, Ui.clip(m.name().getString(), Draw.SEMIBOLD, 0.88f, max), x0 + 12, y1 - 31, 0.88f, -1, Draw.alpha(Ui.T1, pa));
+        Draw.string(g, Ui.clip(Component.translatable("nyx.module." + id + ".desc").getString(), Draw.REGULAR, 0.64f, max), x0 + 12, y1 - 19, 0.64f, -1,
+                Draw.alpha(Ui.T3, pa));
         if (over) {
             hits.add(new Hit(x0, y0, x1, y1, () -> openModule(id)));
             hits.add(new Hit(tx - 4, ty - 4, tx + tw + 4, ty + tH + 4, () -> Modules.toggle(m)));
         }
     }
 
+    /** Przesunięcie karty: wjazd po kolei od dołu i lekkie uniesienie pod kursorem. */
+    private float[] cardShift(String id, int idx) {
+        float pop = Draw.ease(modAnim * 1.7f - idx * 0.09f);
+        return new float[]{(1 - pop) * 10 - 1.5f * Math.max(0, spring("lift" + id, 0).x), pop};
+    }
+
+    /** Tło karty modułu; włączona ma tafę i krawędź w kolorze akcentu. Zwraca krycie wejścia (0..1). */
+    private float cardBack(GuiGraphics g, String id, boolean on, float x0, float y0, float x1, float y1, float r, int idx, float hv, float a) {
+        spring("lift" + id, 0).update(hv > 0.5f ? 1 : 0, dt, 280, 16);
+        float k = Math.max(0, Math.min(1, spring("mon" + id, on ? 1 : 0).update(on ? 1 : 0, dt, 260, 24)));
+        float[] sh = cardShift(id, idx);
+        y0 += sh[0];
+        y1 += sh[0];
+        a *= sh[1];
+        if (hv > 0.02f) Draw.shadow(g, x0, y0, x1, y1, r, 7, Draw.alpha(0x40000000, a * hv));
+        int accent = accent();
+        Draw.rect(g, x0, y0, x1, y1, r, Draw.alpha(Draw.lerpColor(Draw.lerpColor(0x0EFFFFFF, 0x1AFFFFFF, hv), Draw.withAlpha(accent, 0x1C + (int) (0x0C * hv)), k), a));
+        Draw.stroke(g, x0, y0, x1, y1, r, Draw.alpha(Draw.lerpColor(0x1CFFFFFF, Draw.withAlpha(accent, 0x70), k), a),
+                Draw.alpha(Draw.lerpColor(0x0AFFFFFF, Draw.withAlpha(accent, 0x1C), k), a));
+        return sh[1];
+    }
+
     /** Siatka „pigułek” do wyboru (modele, skórki); opcjonalna kropka koloru przy każdej. */
     private float chips(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String key, String[] options,
                         int value, int cols, int[] dots, java.util.function.IntConsumer set) {
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel." + key), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
-        y += 19;
-        float gap = 5, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 18;
+        line(g, x0, y, a);
+        title(g, key, x0, y + 8, x1 - x0, a);
+        y += 21;
+        float gap = 5, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 21;
         for (int i = 0; i < options.length; i++) {
             float cx = x0 + (i % cols) * (w + gap), cy = y + (i / cols) * (h + gap);
             boolean over = in(mx, my, cx, cy, cx + w, cy + h) && my >= top && my < bottom;
-            float hv = hov("chip" + key + i, over);
-            boolean sel = i == value;
-            int bg = sel ? Draw.withAlpha(accent(), 0x55) : 0x12FFFFFF + ((int) (hv * 0x12) << 24);
-            Draw.rect(g, cx, cy, cx + w, cy + h, 9, Draw.alpha(bg, a));
-            float tx = cx + w / 2;
-            Component t = Draw.text(Component.translatable("nyx.panel." + options[i]), Draw.SEMIBOLD);
+            float hv = hov("chip" + key + i, over), k = Math.max(0, Math.min(1, spring("chipk" + key + i, i == value ? 1 : 0).update(i == value ? 1 : 0, dt, 300, 26)));
+            Draw.rect(g, cx, cy, cx + w, cy + h, h / 2, Draw.alpha(Draw.lerpColor(Draw.lerpColor(Ui.FILL, Ui.FILL_HI, hv), Draw.withAlpha(accent(), 0x38), k), a));
+            Draw.stroke(g, cx, cy, cx + w, cy + h, h / 2, Draw.alpha(Draw.lerpColor(0x14FFFFFF, Draw.withAlpha(accent(), 0xB0), k), a),
+                    Draw.alpha(Draw.lerpColor(0x08FFFFFF, Draw.withAlpha(accent(), 0x50), k), a));
+            float tx = cx + w / 2, max = w - 14;
             if (dots != null) {
-                Draw.rect(g, cx + 6, cy + 5, cx + 14, cy + 13, 4, Draw.alpha(dots[i], a));
-                tx += 5;
+                Draw.rect(g, cx + 7, cy + h / 2 - 4, cx + 15, cy + h / 2 + 4, 4, Draw.alpha(dots[i], a));
+                tx += 6;
+                max -= 14;
             }
-            Draw.string(g, t, tx, cy + 5.5f, 0.68f, 0, Draw.alpha(sel ? 0xFFFFFFFF : 0xBBFFFFFF, a));
+            Draw.string(g, Ui.clip(Component.translatable("nyx.panel." + options[i]).getString(), Draw.SEMIBOLD, 0.7f, max), tx, cy + h / 2 - 3.2f, 0.7f, 0,
+                    Draw.alpha(Draw.lerpColor(0xB8FFFFFF, Ui.T1, Math.max(k, hv)), a));
             final int v = i;
             if (over) hits.add(new Hit(cx, cy, cx + w, cy + h, () -> {
                 set.accept(v);
                 MenuConfig.save();
             }));
         }
-        return y + ((options.length + cols - 1) / cols) * (h + gap) + 4;
+        return y + ((options.length + cols - 1) / cols) * (h + gap) + 5;
     }
 
     private float bigPreview(GuiGraphics g, net.minecraft.resources.Identifier img, int iw, int ih, float x0, float y, float x1, float a) {
-        float h = 150, w = h * iw / ih;
-        Draw.rect(g, x0, y, x1, y + h + 8, 14, Draw.alpha(0x10FFFFFF, a));
-        Draw.image(g, img, (x0 + x1) / 2 - w / 2, y + 4, w, h, iw, ih, Draw.alpha(0xFFFFFFFF, a));
-        return y + h + 16;
+        float h = 150, w = h * iw / ih, cx = (x0 + x1) / 2, cy = y + 4 + h / 2;
+        Draw.shadow(g, cx - 18, cy - 22, cx + 18, cy + 14, 18, 40, Draw.alpha(Draw.withAlpha(accent(), 0x30), a));
+        Draw.image(g, img, cx - w / 2, y + 4, w, h, iw, ih, Draw.alpha(0xFFFFFFFF, a));
+        return y + h + 8;
     }
 
     //#if MC >= 12111
@@ -592,9 +690,9 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         float y2 = button(g, bx, y, a, mx, my, top, bottom, "nyx.panel.kn.inspect", Knives::inspect);
         Component t = Draw.text(Component.translatable("nyx.panel.kn.inspect"), Draw.SEMIBOLD);
         Component t2 = Draw.text(Component.translatable("nyx.panel.kn.equip"), Draw.SEMIBOLD);
-        float bx2 = bx + Draw.width(t, 0.75f) + 32;
+        float bx2 = bx + Draw.width(t, 0.74f) + 30;
         button(g, bx2, y, a, mx, my, top, bottom, "nyx.panel.kn.equip", Knives::previewEquip);
-        button(g, bx2 + Draw.width(t2, 0.75f) + 32, y, a, mx, my, top, bottom, "nyx.panel.kn.spin", Knives::demoSpin);
+        button(g, bx2 + Draw.width(t2, 0.74f) + 30, y, a, mx, my, top, bottom, "nyx.panel.kn.spin", Knives::demoSpin);
         y = y2 + 6;
         y = chips(g, x0, y, x1, a, mx, my, top, bottom, "knModel", keys("knModel", Knives.MODELS), c.knModel, 3, null, v -> c.knModel = v);
         int[] dots = new int[Knives.SKINS.length];
@@ -647,8 +745,8 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     /** Siatka kart: 3 kolumny w szerokim oknie, 2 w węższym; karty poza widokiem pomijane. */
     private float cards(GuiGraphics g, List<Modules.Module> list, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, int idx0) {
-        int cols = x1 - x0 >= 520 ? 3 : 2;
-        float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, chh = 74;
+        int cols = x1 - x0 >= 500 ? 3 : 2;
+        float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, chh = 70;
         for (int i = 0; i < list.size(); i++) {
             float mx0 = x0 + (i % cols) * (cw + gap), my0 = y + (i / cols) * (chh + gap);
             if (my0 + chh < top - 10 || my0 > bottom + 10) continue;
@@ -663,89 +761,97 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         boolean on = m.enabled();
         boolean over = in(mx, my, x0, y0, x1, y1) && my >= top && my < bottom;
         float hv = hov("mc" + id, over);
-        float onk = Math.max(0, Math.min(1, spring("mon" + id, on ? 1 : 0).update(on ? 1 : 0, dt, 240, 22)));
-        // wejście kart po kolei
-        float pop = Draw.ease(Math.min(1, modAnim * 1.6f - idx * 0.12f + 0.2f));
-        float lift = hv + (1 - pop) * 6;
-        y0 -= lift;
-        y1 -= lift;
-        int accent = accent();
-        Draw.rect(g, x0, y0, x1, y1, 11, Draw.alpha(Draw.lerpColor(0x0CFFFFFF, Draw.withAlpha(accent, 0x16), onk * 0.8f), a * pop));
-        if (hv > 0.01f) Draw.rect(g, x0, y0, x1, y1, 11, Draw.alpha(0x08FFFFFF, a * hv * pop));
-        // włączony: świecący pasek akcentu u dołu karty
-        if (onk > 0.01f) {
-            float bw = (x1 - x0 - 26) * onk, bx = (x0 + x1) / 2 - bw / 2;
-            Draw.rect(g, bx, y1 - 2.5f, bx + bw, y1 - 1.5f, 0.5f, Draw.alpha(Draw.withAlpha(accent, 0x99), a * pop));
-        }
-        // najechany: strzałka „ustawienia”
-        if (hv > 0.01f) Draw.string(g, Draw.text("›", Draw.BOLD), x1 - 44 + hv * 3, y0 + 15, 1.1f, 0, Draw.alpha(0x88FFFFFF, a * hv * pop));
-        // ikona
-        float ir = 12, icx = x0 + 10 + ir, icy = y0 + 10 + ir;
-        Draw.rect(g, icx - ir, icy - ir, icx + ir, icy + ir, 8, Draw.alpha(Draw.lerpColor(0x14FFFFFF, accent | 0xFF000000, onk), a * pop));
-        Draw.image(g, Draw.tex(m.icon()), icx - 6, icy - 6, 12, 12, 128, 128,
-                Draw.alpha(Draw.lerpColor(0xFFFFFFFF, 0xFF0B0B0F, onk), a * pop));
-        // przełącznik
-        float tw = 24, tH = 13, tx = x1 - 10 - tw, ty = y0 + 10 + ir - tH / 2;
-        drawSwitch(g, tx, ty, tw, tH, on, "msw" + id, a * pop);
-        // nazwa, opis, skrót
-        Draw.string(g, clipText(m.name().getString(), Draw.SEMIBOLD, 0.88f, x1 - x0 - 20), x0 + 10, y0 + 42, 0.88f, -1, Draw.alpha(0xFFFFFFFF, a * pop));
-        float chipW = bindChip(g, m, x1 - 10, y1 - 9 - 13, a * pop, mx, my, top, bottom, true);
-        Draw.string(g, clipText(Component.translatable("nyx.module." + id + ".desc").getString(), Draw.REGULAR, 0.62f, x1 - x0 - 26 - chipW),
-                x0 + 10, y0 + 56, 0.62f, -1, Draw.alpha(0x66FFFFFF, a * pop));
+        float pa = a * cardBack(g, id, on, x0, y0, x1, y1, 14, idx, hv, a);
+        float sh = cardShift(id, idx)[0];
+        y0 += sh;
+        y1 += sh;
+        float tile = 24, tw = 27, tH = 16, tx = x1 - 11 - tw, ty = y0 + 11 + (tile - tH) / 2;
+        Ui.iconTile(g, m.icon(), x0 + 11, y0 + 11, tile, 8, Math.max(0, Math.min(1, spring("mon" + id, 0).x)), pa);
+        drawSwitch(g, tx, ty, tw, tH, on, "msw" + id, pa);
+        float max = x1 - x0 - 22;
+        Draw.string(g, Ui.clip(m.name().getString(), Draw.SEMIBOLD, 0.86f, max), x0 + 11, y0 + 42, 0.86f, -1, Draw.alpha(Ui.T1, pa));
+        Draw.string(g, Ui.clip(Component.translatable("nyx.module." + id + ".desc").getString(), Draw.REGULAR, 0.64f, max), x0 + 11, y0 + 54, 0.64f, -1,
+                Draw.alpha(Ui.T3, pa));
         if (over) {
             hits.add(new Hit(x0, y0, x1, y1, () -> openModule(id)));
             hits.add(new Hit(tx - 4, ty - 4, tx + tw + 4, ty + tH + 4, () -> Modules.toggle(m)));
         }
+        // skrót: zawsze, gdy jest ustawiony; pusty dopiero po najechaniu
+        boolean show = Modules.bind(m) >= 0 || id.equals(listening);
+        if (show || hv > 0.02f) bindChip(g, m, tx - 7, y0 + 11 + tile / 2 - 7, tx - 7 - (x0 + 11 + tile + 6), pa * (show ? 1 : hv), mx, my, top, bottom);
     }
 
     private void drawSwitch(GuiGraphics g, float tx, float ty, float tw, float tH, boolean value, String key, float a) {
-        float k = Math.max(0, Math.min(1, spring(key, value ? 1 : 0).update(value ? 1 : 0, dt, 300, 20)));
-        Draw.rect(g, tx, ty, tx + tw, ty + tH, tH / 2, Draw.alpha(0x22FFFFFF, a * (1 - k)));
-        Draw.rect(g, tx, ty, tx + tw, ty + tH, tH / 2, Draw.alpha(accent(), a * k));
-        float kx = tx + 2 + (tw - tH) * spring(key + "k", value ? 1 : 0).update(value ? 1 : 0, dt, 260, 15);
-        Draw.shadow(g, kx, ty + 2, kx + tH - 4, ty + tH - 2, (tH - 4) / 2, 2, Draw.alpha(0x50000000, a));
-        Draw.rect(g, kx, ty + 2, kx + tH - 4, ty + tH - 2, (tH - 4) / 2, Draw.alpha(0xFFFFFFFF, a));
+        float t = value ? 1 : 0;
+        float k = spring(key, t).update(t, dt, 300, 26);
+        Draw.Spring knob = spring(key + "k", t);
+        knob.update(t, dt, 340, 22);
+        Ui.toggle(g, tx, ty, tw, tH, k, knob, a);
     }
 
     /** Lock items: klawisz blokowania slotu (kliknij i naciśnij nowy). */
     private float lockSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
-        MenuConfig c = MenuConfig.get();
-        float rh = 30;
+        float rh = 34;
+        line(g, x0, y, a);
         boolean wait = "lockKey".equals(listening);
-        boolean vis = in(mx, my, x0 - 6, Math.max(y, top), x1 + 6, Math.min(y + rh, bottom));
-        float h = hov("rowlockKey", vis);
-        if (h > 0.01f) Draw.rect(g, x0 - 6, y, x1 + 6, y + rh, 9, Draw.alpha(0x0CFFFFFF, a * h));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.lockKey"), Draw.SEMIBOLD), x0, y + 6, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.lockKey.desc"), Draw.REGULAR), x0, y + 17, 0.68f, -1,
-                Draw.alpha(0x77FFFFFF, a));
-        String label = wait ? Component.translatable("nyx.module.press").getString() : Modules.keyName(c.lockKey);
-        float sz = 0.66f, ch = 13;
-        float w = Draw.width(Draw.text(label, Draw.SEMIBOLD), sz) + 22, cx = x1 - w, cy = y + rh / 2 - ch / 2;
-        int bg = wait ? Draw.withAlpha(accent(), 0x50 + (int) (0x30 * (0.5f + 0.5f * Math.sin(time * 6)))) : 0x16FFFFFF + ((int) (h * 0x14) << 24);
-        Draw.rect(g, cx, cy, x1, cy + ch, ch / 2, Draw.alpha(bg, a));
-        Draw.image(g, Draw.tex("icon_key"), cx + 6, cy + 3.5f, 6, 6, 128, 128, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text(label, Draw.SEMIBOLD), cx + 15, cy + 3.8f, sz, -1, Draw.alpha(0xFFFFFFFF, a));
-        if (vis) hits.add(new Hit(x0 - 6, y, x1 + 6, y + rh, () -> listening = wait ? null : "lockKey"));
-        return y + rh + 2;
+        boolean over = in(mx, my, x0 - P, Math.max(y, top), x1 + P, Math.min(y + rh, bottom));
+        float h = hov("rowlockKey", over);
+        rowHover(g, x0, y, x1, rh, h, a);
+        String label = wait ? Component.translatable("nyx.module.press").getString() : Modules.keyName(MenuConfig.get().lockKey);
+        float w = keyChip(g, label, x1, y + rh / 2 - 7, 110, wait, true, h, a);
+        title(g, "lockKey", x0, y + 8, x1 - x0 - w - 10, a);
+        Draw.string(g, Ui.clip(Component.translatable("nyx.panel.lockKey.desc").getString(), Draw.REGULAR, 0.66f, x1 - x0 - w - 10), x0, y + 19.5f, 0.66f, -1,
+                Draw.alpha(Ui.T3, a));
+        if (over) hits.add(new Hit(x0 - P, y, x1 + P, y + rh, () -> listening = wait ? null : "lockKey"));
+        return y + rh;
+    }
+
+    /** Pigułka z nazwą klawisza wyrównana do prawej (xr); przy nasłuchiwaniu pulsuje akcentem. Zwraca szerokość. */
+    private float keyChip(GuiGraphics g, String label, float xr, float y, float max, boolean wait, boolean set, float hv, float a) {
+        float sz = 0.66f, h = 14;
+        Component t = Ui.clip(label, Draw.SEMIBOLD, sz, Math.max(10, max - 23));
+        float w = Draw.width(t, sz) + 23, x0 = xr - w;
+        int bg = wait ? Draw.withAlpha(accent(), 0x48 + (int) (0x30 * (0.5f + 0.5f * Math.sin(time * 6)))) : Draw.lerpColor(Ui.FILL, 0x2CFFFFFF, hv);
+        int fg = Draw.alpha(set || wait ? Ui.T1 : Ui.T2, a);
+        Draw.rect(g, x0, y, xr, y + h, h / 2, Draw.alpha(bg, a));
+        Draw.stroke(g, x0, y, xr, y + h, h / 2, Draw.alpha(0x1CFFFFFF, a), Draw.alpha(0x0AFFFFFF, a));
+        Ui.icon(g, "icon_key", x0 + 9.5f, y + h / 2, 6.5f, fg);
+        Draw.string(g, t, x0 + 16, y + h / 2 - 3, sz, -1, fg);
+        return w;
     }
 
     /** Pigułka ze skrótem (wyrównana do prawej krawędzi xr). Zwraca jej szerokość. */
-    private float bindChip(GuiGraphics g, Modules.Module m, float xr, float y, float a, int mx, int my, float top, float bottom, boolean small) {
+    private float bindChip(GuiGraphics g, Modules.Module m, float xr, float y, float max, float a, int mx, int my, float top, float bottom) {
         boolean wait = m.id().equals(listening);
         int key = Modules.bind(m);
         String label = wait ? Component.translatable("nyx.module.press").getString()
                 : key >= 0 ? Modules.keyName(key) : Component.translatable("nyx.module.bind").getString();
-        float sz = 0.66f, h = 13;
-        float w = Draw.width(Draw.text(label, Draw.SEMIBOLD), sz) + 22;
-        float x0 = xr - w;
-        boolean over = in(mx, my, x0, y, xr, y + h) && my >= top && my < bottom;
-        float hv = hov("bind" + m.id(), over);
-        int bg = wait ? Draw.withAlpha(accent(), 0x50 + (int) (0x30 * (0.5f + 0.5f * Math.sin(time * 6)))) : 0x16FFFFFF + ((int) (hv * 0x14) << 24);
-        Draw.rect(g, x0, y, xr, y + h, h / 2, Draw.alpha(bg, a));
-        Draw.image(g, Draw.tex("icon_key"), x0 + 6, y + 3.5f, 6, 6, 128, 128, Draw.alpha(key >= 0 || wait ? 0xFFFFFFFF : 0x88FFFFFF, a));
-        Draw.string(g, Draw.text(label, Draw.SEMIBOLD), x0 + 15, y + 3.8f, sz, -1, Draw.alpha(key >= 0 || wait ? 0xFFFFFFFF : 0x88FFFFFF, a));
-        if (over) hits.add(new Hit(x0, y, xr, y + h, () -> listening = wait ? null : m.id()));
+        float[] hv = hover.computeIfAbsent("bind" + m.id(), k -> new float[1]);
+        float w = keyChip(g, label, xr, y, max, wait, key >= 0, hv[0], a);
+        boolean over = in(mx, my, xr - w, y, xr, y + 14) && my >= top && my < bottom;
+        hov("bind" + m.id(), over);
+        if (over) hits.add(new Hit(xr - w, y, xr, y + 14, () -> listening = wait ? null : m.id()));
         return w;
+    }
+
+    /** Nagłówek okna w ustawieniach modułu: wstecz, ikona, nazwa, skrót i przełącznik (nie przewija się). */
+    private void moduleHeader(GuiGraphics g, Modules.Module m, float x0, float cy, float xr, float a, int mx, int my) {
+        boolean on = m.enabled();
+        float k = Math.max(0, Math.min(1, spring("mon" + m.id(), on ? 1 : 0).update(on ? 1 : 0, dt, 260, 24)));
+        hits.add(new Hit(x0, cy - 9, x0 + 18, cy + 9, () -> openModule(null)));
+        float h = hov("backc", in(mx, my, x0, cy - 9, x0 + 18, cy + 9));
+        Draw.rect(g, x0, cy - 9, x0 + 18, cy + 9, 9, Draw.alpha(Draw.lerpColor(Ui.FILL, 0x30FFFFFF, h), a));
+        Draw.string(g, Draw.text("‹", Draw.SEMIBOLD), x0 + 8.6f - h, cy - 7.4f, 1.5f, 0, Draw.alpha(Draw.lerpColor(0xB0FFFFFF, 0xFFFFFFFF, h), a));
+        Ui.iconTile(g, m.icon(), x0 + 25, cy - 11, 22, 7, k, a);
+        float tw = 27, tH = 16, tx = xr - tw, ty = cy - tH / 2;
+        drawSwitch(g, tx, ty, tw, tH, on, "msw" + m.id(), a);
+        hits.add(new Hit(tx - 4, ty - 4, tx + tw + 4, ty + tH + 4, () -> Modules.toggle(m)));
+        float nx = x0 + 54;
+        float chip = bindChip(g, m, tx - 7, cy - 7, Math.max(40, (tx - nx) * 0.45f), a, mx, my, 0, height);
+        float max = tx - 14 - chip - nx;
+        Draw.string(g, Ui.clip(m.name().getString(), Draw.BOLD, 1.02f, max), nx, cy - 9.5f, 1.02f, -1, Draw.alpha(Ui.T1, a));
+        Draw.string(g, Ui.clip(Component.translatable("nyx.module." + m.id() + ".desc").getString(), Draw.REGULAR, 0.64f, max), nx, cy + 3, 0.64f, -1,
+                Draw.alpha(Ui.T3, a));
     }
 
     private float modulePage(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
@@ -755,33 +861,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             return y;
         }
         MenuConfig c = MenuConfig.get();
-        // wstecz
-        Component back = Draw.text("‹  " + Component.translatable("nyx.module.back").getString(), Draw.SEMIBOLD);
-        float bw = Draw.width(back, 0.72f) + 16;
-        boolean overB = in(mx, my, x0, y, x0 + bw, y + 16) && my >= top && my < bottom;
-        float hb = hov("back", overB);
-        Draw.rect(g, x0, y, x0 + bw, y + 16, 8, Draw.alpha(0x14FFFFFF + ((int) (hb * 0x18) << 24), a));
-        Draw.string(g, back, x0 + 8, y + 5, 0.72f, -1, Draw.alpha(0xDDFFFFFF, a));
-        if (overB) hits.add(new Hit(x0, y, x0 + bw, y + 16, () -> openModule(null)));
-        y += 24;
-        // nagłówek modułu
-        boolean on = m.enabled();
-        float onk = Math.max(0, Math.min(1, spring("mon" + m.id(), on ? 1 : 0).update(on ? 1 : 0, dt, 240, 22)));
-        float hh = 46;
-        Draw.rect(g, x0, y, x1, y + hh, 13, Draw.alpha(Draw.lerpColor(0x12FFFFFF, Draw.withAlpha(accent(), 0x22), onk * 0.8f), a));
-        float ir = 13, icx = x0 + 10 + ir, icy = y + hh / 2;
-        Draw.rect(g, icx - ir, icy - ir, icx + ir, icy + ir, ir, Draw.alpha(Draw.lerpColor(0x1CFFFFFF, accent() | 0xFF000000, onk), a));
-        Draw.image(g, Draw.tex(m.icon()), icx - 6.5f, icy - 6.5f, 13, 13, 128, 128, Draw.alpha(Draw.lerpColor(0xFFFFFFFF, 0xFF0B0B0F, onk), a));
-        float tw = 24, tH = 13, tx = x1 - 12 - tw, ty = icy - tH / 2;
-        drawSwitch(g, tx, ty, tw, tH, on, "msw" + m.id(), a);
-        boolean overS = in(mx, my, tx - 4, ty - 4, tx + tw + 4, ty + tH + 4) && my >= top && my < bottom;
-        if (overS) hits.add(new Hit(tx - 4, ty - 4, tx + tw + 4, ty + tH + 4, () -> Modules.toggle(m)));
-        float chipW = bindChip(g, m, tx - 8, icy - 6.5f, a, mx, my, top, bottom, false);
-        float tmax = tx - 16 - chipW - (icx + ir + 10);
-        Draw.string(g, clipText(m.name().getString(), Draw.BOLD, 1f, tmax), icx + ir + 10, y + 13, 1f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, clipText(Component.translatable("nyx.module." + m.id() + ".desc").getString(), Draw.REGULAR, 0.66f, tmax),
-                icx + ir + 10, y + 27, 0.66f, -1, Draw.alpha(0x88FFFFFF, a));
-        y += hh + 10;
+        openGroup(g, x0, y, a, "main");
         return switch (m.id()) {
             //#if MC >= 12111
             case "lyrics" -> lyricsSettings(g, x0, y, x1, a, mx, my, top, bottom);
@@ -883,8 +963,13 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
 
     private float infoRow(GuiGraphics g, float x0, float y, float x1, float a, String key) {
-        Draw.string(g, Draw.text(Component.translatable(key), Draw.REGULAR), x0, y + 2, 0.72f, -1, Draw.alpha(0x88FFFFFF, a));
-        return y + 18;
+        firstRow = false;
+        float yy = y + 9;
+        for (Component l : Ui.wrap(Component.translatable(key).getString(), Draw.REGULAR, 0.7f, x1 - x0)) {
+            Draw.string(g, l, x0, yy, 0.7f, -1, Draw.alpha(Ui.T2, a));
+            yy += 10;
+        }
+        return yy + 3;
     }
 
     //#if MC >= 12111
@@ -1018,8 +1103,8 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         Draw.rect(g, bx0, by0, x1, by0 + 16, 8, Draw.alpha(bg, a));
         if (prog != null && prog >= 0) Draw.rect(g, bx0, by0, bx0 + bw * prog, by0 + 16, 8, Draw.alpha(Draw.withAlpha(accent(), 0x99), a));
         Draw.string(g, Draw.text(label, Draw.SEMIBOLD), bx0 + bw / 2, by0 + 5, 0.7f, 0, Draw.alpha(active ? 0xFF0B0B0F : 0xFFFFFFFF, a));
-        Draw.string(g, clipText(name, Draw.SEMIBOLD, 0.85f, bx0 - tx - 8), tx, y + 7, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, clipText(desc, Draw.REGULAR, 0.64f, bx0 - tx - 8), tx, y + 19, 0.64f, -1, Draw.alpha(0x77FFFFFF, a));
+        Draw.string(g, Ui.clip(name, Draw.SEMIBOLD, 0.85f, bx0 - tx - 8), tx, y + 7, 0.85f, -1, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, Ui.clip(desc, Draw.REGULAR, 0.64f, bx0 - tx - 8), tx, y + 19, 0.64f, -1, Draw.alpha(0x77FFFFFF, a));
         if (over && !active && (prog == null || prog < 0)) {
             hits.add(new Hit(x0 - 6, y, x1 + 6, y + rh, () -> {
                 if (file != null) Shaders.select(file);
@@ -1074,14 +1159,20 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     /** Mały przycisk-pigułka. */
     private float button(GuiGraphics g, float x0, float y, float a, int mx, int my, float top, float bottom, String key, Runnable run) {
+        firstRow = false;
+        y += 6;
         Component t = Draw.text(Component.translatable(key), Draw.SEMIBOLD);
-        float w = Draw.width(t, 0.75f) + 24;
-        boolean over = in(mx, my, x0, y, x0 + w, y + 18) && my >= top && my < bottom;
-        float h = hov("btn" + key, over);
-        Draw.rect(g, x0, y, x0 + w, y + 18, 9, Draw.alpha(0x16FFFFFF + ((int) (h * 0x18) << 24), a));
-        Draw.string(g, t, x0 + 12, y + 5.5f, 0.75f, -1, Draw.alpha(0xFFFFFFFF, a));
-        if (over) hits.add(new Hit(x0, y, x0 + w, y + 18, run));
-        return y + 26;
+        float w = Draw.width(t, 0.74f) + 24, bh = 21;
+        boolean over = in(mx, my, x0, y, x0 + w, y + bh) && my >= top && my < bottom;
+        float h = hov("btn" + key, over), z = (spring("bz" + key, 1).update(over ? 1.03f : 1, dt, 340, 16) - 1) * w / 2;
+        Draw.rect(g, x0 - z, y, x0 + w + z, y + bh, bh / 2, Draw.alpha(Draw.lerpColor(Ui.FILL_HI, 0x36FFFFFF, h), a));
+        Draw.stroke(g, x0 - z, y, x0 + w + z, y + bh, bh / 2, Draw.alpha(0x30FFFFFF, a), Draw.alpha(0x0EFFFFFF, a));
+        Draw.string(g, t, x0 + w / 2, y + bh / 2 - 3.4f, 0.74f, 0, Draw.alpha(Ui.T1, a));
+        if (over) hits.add(new Hit(x0, y, x0 + w, y + bh, () -> {
+            spring("bz" + key, 1).v -= 1.5f;
+            run.run();
+        }));
+        return y + bh + 9;
     }
 
     private static String[] keys(String prefix, String[] ids) {
@@ -1166,15 +1257,16 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     /** Stan dodatku z Modrinth; zwraca y albo −y−1, gdy mod nie jest jeszcze gotowy (bez dalszych ustawień). */
     private float addonStatus(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, Addons.Addon ad,
                               boolean on) {
-        if (Addons.loaded(ad)) {
+        addonStop = !Addons.loaded(ad);
+        if (!addonStop) {
             if (Addons.pendingRemoval(ad)) y = infoRow(g, x0, y, x1, a, "nyx.addon.removal");
             return y;
         }
         Float p = Addons.progress(ad);
-        if (p != null && p >= 0) return -infoRow(g, x0, y, x1, a, "nyx.addon.installing") - 1;
-        if (Addons.pendingRestart(ad)) return -infoRow(g, x0, y, x1, a, "nyx.addon.restart") - 1;
+        if (p != null && p >= 0) return infoRow(g, x0, y, x1, a, "nyx.addon.installing");
+        if (Addons.pendingRestart(ad)) return infoRow(g, x0, y, x1, a, "nyx.addon.restart");
         y = infoRow(g, x0, y, x1, a, p != null ? "nyx.addon.failed" : on ? "nyx.addon.missing" : "nyx.addon.off");
-        return -button(g, x0, y + 4, a, mx, my, top, bottom, "nyx.addon.install", () -> Addons.enable(ad)) - 1;
+        return button(g, x0, y + 4, a, mx, my, top, bottom, "nyx.addon.install", () -> Addons.enable(ad));
     }
 
     private float configButton(GuiGraphics g, float x0, float y, float a, int mx, int my, float top, float bottom, Addons.Addon ad) {
@@ -1185,7 +1277,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private float waveySettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = addonStatus(g, x0, y, x1, a, mx, my, top, bottom, Addons.WAVEY, c.wavey);
-        if (y < 0) return -y - 1;
+        if (addonStop) return y;
         Runnable ap = Addons::applyWavey;
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "wcMovement", new String[]{"wcMovement.basic", "wcMovement.3d", "wcMovement.dungeons"},
                 c.wcMovement, v -> {
@@ -1220,7 +1312,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         MenuConfig c = MenuConfig.get();
         y = infoRow(g, x0, y, x1, a, "nyx.panel.nyxcape.info");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "nyxCapeAnim", c.nyxCapeAnim, v -> c.nyxCapeAnim = v);
-        y = section(g, x0, y + 4, a, "nyxCapes");
+        y = section(g, x0, y + 4, a, "nyxCapes") + 11;
         int cols = 3;
         float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, ph = cw * 0.62f * 1.6f, ch = ph + 30;
         for (int n = 0; n < NyxCapes.ORDER.length; n++) {
@@ -1233,8 +1325,8 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             boolean over = in(mx, my, cx0, cy0, cx1, cy1) && my >= top && my < bottom;
             float hv = hov("cape" + i, over);
             float sk = Math.max(0, Math.min(1, spring("capesel" + i, sel ? 1 : 0).update(sel ? 1 : 0, dt, 260, 22)));
-            if (sk > 0.01f) Draw.shadow(g, cx0, cy0, cx1, cy1, 12, 6, Draw.alpha(Draw.withAlpha(accent(), 0x55), a * sk));
-            Draw.rect(g, cx0, cy0, cx1, cy1, 12, Draw.alpha(Draw.lerpColor(0x12FFFFFF, Draw.withAlpha(accent(), 0x2A), sk), a));
+            Draw.rect(g, cx0, cy0, cx1, cy1, 12, Draw.alpha(Draw.lerpColor(0x0EFFFFFF, Draw.withAlpha(accent(), 0x24), sk), a));
+            Draw.stroke(g, cx0, cy0, cx1, cy1, 12, Draw.alpha(Draw.lerpColor(0x1AFFFFFF, Draw.withAlpha(accent(), 0xC0), sk), a), Draw.alpha(Draw.lerpColor(0x0AFFFFFF, Draw.withAlpha(accent(), 0x50), sk), a));
             if (hv > 0.01f) Draw.rect(g, cx0, cy0, cx1, cy1, 12, Draw.alpha(0x0AFFFFFF, a * hv));
             // przód peleryny: 10×16 jednostek od (1, 1)
             float pw = ph / 1.6f, px = (cx0 + cx1) / 2 - pw / 2, py = cy0 + 8 - hv * 2;
@@ -1250,7 +1342,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 String an = Component.translatable("nyx.cape.animated").getString();
                 float bw = Draw.width(Draw.text(an, Draw.BOLD), 0.5f) + 8;
                 Draw.rect(g, cx1 - bw - 5, cy0 + 5, cx1 - 5, cy0 + 13, 4, Draw.alpha(Draw.withAlpha(accent(), 0xCC), a));
-                Draw.string(g, Draw.text(an, Draw.BOLD), cx1 - 5 - bw / 2, cy0 + 7, 0.5f, 0, Draw.alpha(0xFFFFFFFF, a));
+                Draw.string(g, Draw.text(an, Draw.BOLD), cx1 - 5 - bw / 2, cy0 + 7, 0.5f, 0, Draw.alpha(Ui.on(accent()), a));
             }
             final int idx = i;
             if (over) hits.add(new Hit(cx0, cy0, cx1, cy1, () -> {
@@ -1267,7 +1359,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private float inspectSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         y = addonStatus(g, x0, y, x1, a, mx, my, top, bottom, Addons.INSPECT, c.inspect);
-        if (y < 0) return -y - 1;
+        if (addonStop) return y;
         y = infoRow(g, x0, y, x1, a, "nyx.panel.inspect.key");
         y = infoRow(g, x0, y, x1, a, "nyx.panel.inspect.cycle");
         y = infoRow(g, x0, y, x1, a, "nyx.panel.inspect.anims");
@@ -1319,7 +1411,8 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         MenuConfig c = MenuConfig.get();
         int[] f = Hearts.full(c), e = Hearts.empty(c), h = Hearts.half(f, e), gold = Hearts.gold(f);
         int[][] row = {f, f, f, f, f, h, e, e, gold, gold};
-        Draw.rect(g, x0, y, x1, y + 30, 8, Draw.alpha(0x14FFFFFF, a));
+        firstRow = false;
+        y += 8;
         float p = 2, x = x0 + (x1 - x0) / 2 - row.length * 8 * p / 2;
         for (int[] img : row) {
             for (int j = 0; j < Hearts.S; j++) {
@@ -1337,17 +1430,19 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private float crosshairSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         // kafelki z podglądem kształtów
+        firstRow = false;
+        y += 11;
         int cols = 5;
-        float gap = 6, tw = ((x1 - x0) - gap * (cols - 1)) / cols, th = tw;
+        float gap = 6, tw = ((x1 - x0) - gap * (cols - 1)) / cols, th = Math.min(tw, 62);
         double s = Minecraft.getInstance().getWindow().getGuiScale();
         for (int i = 0; i < Crosshair.STYLES.length; i++) {
             float tx = x0 + (i % cols) * (tw + gap), ty = y + (i / cols) * (th + 14 + gap);
             boolean sel = c.chStyle == i;
             boolean over = in(mx, my, tx, ty, tx + tw, ty + th) && my >= top && my < bottom;
             float h = hov("cht" + i, over);
-            Draw.rect(g, tx, ty, tx + tw, ty + th, 9, Draw.alpha(sel ? Draw.withAlpha(accent(), 0x40) : 0x10FFFFFF + ((int) (h * 0x14) << 24), a));
+            Draw.rect(g, tx, ty, tx + tw, ty + th, 10, Draw.alpha(sel ? Draw.withAlpha(accent(), 0x30) : Draw.lerpColor(Ui.FILL, Ui.FILL_HI, h), a));
             if (sel) {
-                Draw.rect(g, tx, ty, tx + tw, ty + 1.5f, 1, Draw.alpha(accent() | 0xFF000000, a));
+                Draw.stroke(g, tx, ty, tx + tw, ty + th, 10, Draw.alpha(accent(), a), Draw.alpha(accent(), a * 0.5f));
             }
             Crosshair.Mask m = Crosshair.mask(c, i, 0, c.chColor | 0xFF000000);
             float px = (float) Math.max(1, Math.floor(Math.min(3, (th - 12) * s / Math.max(1, m.size()))));
@@ -1453,11 +1548,13 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         //#if MC >= 12111
         if (Shaders.enabled()) {
             // shadery rysują własne niebo i przykrywają nasze
-            Draw.rect(g, x0, y, x1, y + 30, 10, Draw.alpha(0x30FBBF24, a));
+            y += 9;
+            firstRow = false;
+            Draw.rect(g, x0, y, x1, y + 30, 10, Draw.alpha(0x24FBBF24, a));
             Draw.string(g, Draw.text(Component.translatable("nyx.sky.shaders"), Draw.SEMIBOLD), x0 + 10, y + 7, 0.72f, -1, Draw.alpha(0xFFFDE68A, a));
             Draw.string(g, Draw.text(Component.translatable("nyx.sky.shaders.desc"), Draw.REGULAR), x0 + 10, y + 18, 0.62f, -1,
                     Draw.alpha(0xAAFFFFFF, a));
-            y += 38;
+            y += 36;
         }
         //#endif
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "noClouds", c.noClouds, v -> c.noClouds = v);
@@ -1475,32 +1572,25 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         List<String> ids = new ArrayList<>();
         ids.add("");
         ids.addAll(skies);
-        int cols = 3;
-        float gap = 6, cw = (x1 - x0 - gap * (cols - 1)) / cols, ch = cw * 60 / 320 + 6;
+        firstRow = false;
+        y += 11;
+        int cols = x1 - x0 >= 460 ? 4 : 3;
+        float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, ch = cw * 60 / 320 + 8;
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
-            float sx = x0 + (i % cols) * (cw + gap), sy = y + (i / cols) * (ch + 16);
-            boolean sel = id.equals(selected);
-            boolean over = in(mx, my, sx, sy, sx + cw, sy + ch) && my >= top && my < bottom;
-            float h = hov("sky" + key + i, over), grow = h * 1.5f;
-            if (sel) Draw.rect(g, sx - 1.5f - grow, sy - 1.5f - grow, sx + cw + 1.5f + grow, sy + ch + 1.5f + grow, 7, Draw.alpha(0xFFFFFFFF, a));
-            if (id.isEmpty()) {
-                Draw.rect(g, sx - grow, sy - grow, sx + cw + grow, sy + ch + grow, 6, Draw.alpha(0xFF1A1A20, a));
-                Draw.image(g, Draw.tex("icon_close"), sx + cw / 2 - 4, sy + ch / 2 - 4, 8, 8, 128, 128, Draw.alpha(0x88FFFFFF, a));
-            } else {
-                Draw.image(g, Draw.tex("sky_" + id + "_thumb"), sx - grow, sy - grow, cw + grow * 2, ch + grow * 2, 320, 60,
-                        Draw.alpha(sel || over ? 0xFFFFFFFF : 0xFFAAAAAA, a));
+            float sx = x0 + (i % cols) * (cw + gap), sy = y + (i / cols) * (ch + 19);
+            if (sy > bottom || sy + ch + 19 < top) continue;
+            if (tile(g, "sky" + key + i, id.isEmpty() ? null : Draw.tex("sky_" + id + "_thumb"), 320, 60,
+                    Component.translatable(id.isEmpty() ? "nyx.sky.none" : "nyx.sky." + id).getString(), id.equals(selected), sx, sy, cw, ch, a, mx, my, top, bottom)) {
+                hits.add(new Hit(sx, sy, sx + cw, sy + ch, () -> {
+                    set.accept(id);
+                    MenuConfig c = MenuConfig.get();
+                    if (!c.sky && !id.isEmpty()) c.sky = true;
+                    MenuConfig.save();
+                }));
             }
-            Draw.string(g, Draw.text(Component.translatable(id.isEmpty() ? "nyx.sky.none" : "nyx.sky." + id), Draw.SEMIBOLD), sx + cw / 2, sy + ch + 4,
-                    0.62f, 0, Draw.alpha(sel ? 0xFFFFFFFF : 0x88FFFFFF, a));
-            if (over) hits.add(new Hit(sx, sy, sx + cw, sy + ch, () -> {
-                set.accept(id);
-                MenuConfig c = MenuConfig.get();
-                if (!c.sky && !id.isEmpty()) c.sky = true;
-                MenuConfig.save();
-            }));
         }
-        return y + ((ids.size() + cols - 1) / cols) * (ch + 16);
+        return y + ((ids.size() + cols - 1) / cols) * (ch + 19);
     }
 
     //#if MC >= 12111
@@ -1508,7 +1598,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private float lyricsPreview(GuiGraphics g, float x0, float y, float x1, float a) {
         MenuConfig c = MenuConfig.get();
         float h = 50;
-        Draw.rect(g, x0, y, x1, y + h, 12, Draw.alpha(0x14FFFFFF, a));
+        firstRow = false;
         Lyrics.update();
         Lyrics.State st = NowPlaying.active ? Lyrics.state() : Lyrics.State.IDLE;
         String sk = switch (st) {
@@ -1525,10 +1615,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             default -> 0x66FFFFFF;
         };
         if (st == Lyrics.State.LOADING) dot = Draw.alpha(dot, 0.4f + 0.6f * (0.5f + 0.5f * (float) Math.sin(time * 6)));
-        Draw.rect(g, x0 + 10, y + 10, x0 + 15, y + 15, 2.5f, Draw.alpha(dot, a));
+        Draw.rect(g, x0, y + 10, x0 + 5, y + 15, 2.5f, Draw.alpha(dot, a));
         String head = Component.translatable("nyx.panel.ly." + sk).getString();
         if (NowPlaying.active) head += "  ·  " + NowPlaying.title;
-        Draw.string(g, clipText(head, Draw.SEMIBOLD, 0.68f, x1 - x0 - 30), x0 + 20, y + 9, 0.68f, -1, Draw.alpha(0x99FFFFFF, a));
+        Draw.string(g, Ui.clip(head, Draw.SEMIBOLD, 0.68f, x1 - x0 - 12), x0 + 11, y + 9, 0.68f, -1, Draw.alpha(0x99FFFFFF, a));
         Lyrics.Line ln = Lyrics3D.currentLine();
         if (ln == null && (st == Lyrics.State.SYNCED || st == Lyrics.State.PLAIN)) {
             int i = Lyrics.index(NowPlaying.position() + c.lyOffset / 1000.0);
@@ -1564,15 +1654,15 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private float perfTab(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         Minecraft mc = Minecraft.getInstance();
-        // podsumowanie: FPS na żywo i zasięgi
-        float h = 50;
-        Draw.rect(g, x0, y, x1, y + h, 12, Draw.alpha(0x14FFFFFF, a));
-        Draw.string(g, Draw.text(String.valueOf(mc.getFps()), Draw.BOLD), x0 + 14, y + 12, 2f, -1, Draw.alpha(0xFFFFFFFF, a));
-        float fw = Draw.width(Draw.text(String.valueOf(mc.getFps()), Draw.BOLD), 2f);
-        Draw.string(g, Draw.text("FPS", Draw.SEMIBOLD), x0 + 18 + fw, y + 24, 0.7f, -1, Draw.alpha(0x88FFFFFF, a));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.perf.summary", mc.options.renderDistance().get()), Draw.SEMIBOLD),
-                x1 - 14, y + 21, 0.72f, 1, Draw.alpha(0xCCFFFFFF, a));
-        y += h + 8;
+        // podsumowanie: FPS na żywo i zasięg
+        float h = 54;
+        Draw.card(g, x0 - P, y, x1 + P, y + h, 15, a);
+        Component fps = Draw.text(String.valueOf(mc.getFps()), Draw.BOLD);
+        Draw.string(g, fps, x0 + 2, y + 16, 2.3f, -1, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, Draw.text("FPS", Draw.SEMIBOLD), x0 + 8 + Draw.width(fps, 2.3f), y + 29, 0.74f, -1, Draw.alpha(Ui.T3, a));
+        Draw.string(g, Draw.text(Component.translatable("nyx.panel.perf.summary", mc.options.renderDistance().get()), Draw.SEMIBOLD), x1, y + 23.5f, 0.74f, 1,
+                Draw.alpha(Ui.T2, a));
+        y += h + 9;
         y = section(g, x0, y, a, "real");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "noClouds", c.noClouds, v -> c.noClouds = v);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "perf.real", (c.realDistance - 2) / 30f,
@@ -1583,120 +1673,141 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             Perf.applyOptions(Minecraft.getInstance());
         });
         y = section(g, x0, y + 4, a, "auto");
-        Draw.string(g, Draw.text(AutoOpt.summary(), Draw.REGULAR), x0, y + 2, 0.68f, -1, Draw.alpha(0x99FFFFFF, a));
-        Draw.string(g, Draw.text(Component.translatable("nyx.panel.auto.tier." + AutoOpt.tier()), Draw.SEMIBOLD), x1, y + 2, 0.68f, 1,
-                Draw.alpha(0xCCFFFFFF, a));
-        y += 18;
+        Component tier = Draw.text(Component.translatable("nyx.panel.auto.tier." + AutoOpt.tier()), Draw.SEMIBOLD);
+        Draw.string(g, Ui.clip(AutoOpt.summary(), Draw.REGULAR, 0.7f, x1 - x0 - Draw.width(tier, 0.7f) - 10), x0, y + 9, 0.7f, -1, Draw.alpha(Ui.T2, a));
+        Draw.string(g, tier, x1, y + 9, 0.7f, 1, Draw.alpha(Ui.T1, a));
+        firstRow = false;
+        y += 22;
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "autoOpt", c.autoOpt, v -> c.autoOpt = v);
-        y = button(g, x0, y + 2, a, mx, my, top, bottom, "nyx.panel.auto.apply", () -> AutoOpt.apply(Minecraft.getInstance())) + 4;
-        y = button(g, x0, y + 2, a, mx, my, top, bottom, "nyx.panel.auto.max", () -> AutoOpt.maxFps(Minecraft.getInstance())) + 4;
+        line(g, x0, y, a);
+        button(g, x0, y, a, mx, my, top, bottom, "nyx.panel.auto.apply", () -> AutoOpt.apply(Minecraft.getInstance()));
+        float bw = Draw.width(Draw.text(Component.translatable("nyx.panel.auto.apply"), Draw.SEMIBOLD), 0.74f) + 24 + 6;
+        float bw2 = Draw.width(Draw.text(Component.translatable("nyx.panel.auto.max"), Draw.SEMIBOLD), 0.74f) + 24;
+        boolean oneRow = bw + bw2 <= x1 - x0;
+        y = button(g, oneRow ? x0 + bw : x0, oneRow ? y : y + 24, a, mx, my, top, bottom, "nyx.panel.auto.max", () -> AutoOpt.maxFps(Minecraft.getInstance())) + 2;
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "adaptive", c.adaptive, v -> c.adaptive = v);
         if (c.adaptive) y = choice(g, x0, y, x1, a, mx, my, top, bottom, "fpsTarget", new String[]{"fpsTarget.60", "fpsTarget.90", "fpsTarget.144",
                 "fpsTarget.240"}, c.fpsTarget, v -> c.fpsTarget = v);
-        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "bgFps", c.bgFps, v -> c.bgFps = v);
-        return y;
+        return toggle(g, x0, y, x1, a, mx, my, top, bottom, "bgFps", c.bgFps, v -> c.bgFps = v);
     }
 
     private float lookTab(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
-        y = section(g, x0, y, a, "theme");
+        y = section(g, x0, y, a, "theme") + 11;
         List<Theme> all = Theme.all();
-        int cols = 4;
-        float gap = 7, cw = (x1 - x0 - gap * (cols - 1)) / cols, ch = cw * 9 / 16;
+        int cols = x1 - x0 >= 460 ? 5 : 4;
+        float gap = 8, cw = (x1 - x0 - gap * (cols - 1)) / cols, ch = cw * 9 / 16;
         for (int i = 0; i < all.size(); i++) {
             Theme t = all.get(i);
-            float tx = x0 + (i % cols) * (cw + gap), ty = y + (i / cols) * (ch + 17);
-            boolean sel = t.id().equals(Theme.current().id());
-            boolean over = in(mx, my, tx, ty, tx + cw, ty + ch) && my >= top && my < bottom;
-            float h = hov("th" + i, over);
-            float grow = h * 1.5f;
-            if (sel) Draw.rect(g, tx - 1.5f - grow, ty - 1.5f - grow, tx + cw + 1.5f + grow, ty + ch + 1.5f + grow, 7, Draw.alpha(0xFFFFFFFF, a));
-            int tint = Draw.alpha(sel || over ? 0xFFFFFFFF : 0xFF9A9A9A, a);
-            if (t.id().startsWith("wall:")) {
-                Draw.image(g, t.blur(), tx - grow, ty - grow, cw + grow * 2, ch + grow * 2, t.blurW(), t.blurH(), tint);
-            } else {
-                Draw.image(g, Draw.tex("bg_" + t.id() + "_thumb"), tx - grow, ty - grow, cw + grow * 2, ch + grow * 2, 320,
-                        Math.round(320f * t.bgH() / t.bgW()), tint);
+            float tx = x0 + (i % cols) * (cw + gap), ty = y + (i / cols) * (ch + 20);
+            if (ty > bottom || ty + ch + 20 < top) continue;
+            boolean wall = t.id().startsWith("wall:");
+            if (tile(g, "th" + i, wall ? t.blur() : Draw.tex("bg_" + t.id() + "_thumb"), wall ? t.blurW() : 320, wall ? t.blurH() : Math.round(320f * t.bgH() / t.bgW()),
+                    t.name().getString(), t.id().equals(Theme.current().id()), tx, ty, cw, ch, a, mx, my, top, bottom)) {
+                hits.add(new Hit(tx, ty, tx + cw, ty + ch, () -> Theme.set(t)));
             }
-            Draw.string(g, clipText(t.name().getString(), Draw.SEMIBOLD, 0.66f, cw), tx + cw / 2, ty + ch + 4, 0.66f, 0,
-                    Draw.alpha(sel ? 0xFFFFFFFF : 0x88FFFFFF, a));
-            if (over) hits.add(new Hit(tx, ty, tx + cw, ty + ch, () -> Theme.set(t)));
         }
-        y += ((all.size() + cols - 1) / cols) * (ch + 17) + 4;
-        y = section(g, x0, y, a, "effects");
+        y += ((all.size() + cols - 1) / cols) * (ch + 20);
+        y = section(g, x0, y + 4, a, "effects");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "petals", c.petals, v -> c.petals = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "glitch", c.glitch, v -> c.glitch = v);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "blur", c.blur, v -> c.blur = v);
-        return y;
+        return slider(g, x0, y, x1, a, mx, my, top, bottom, "blur", c.blur, v -> c.blur = v);
+    }
+
+    /** Miniatura do wyboru: zaokrąglona, wybrana z pierścieniem akcentu. Zwraca, czy jest pod kursorem. */
+    private boolean tile(GuiGraphics g, String key, Identifier img, int tw, int th, String label, boolean sel, float x, float y, float w, float h, float a,
+                         int mx, int my, float top, float bottom) {
+        boolean over = in(mx, my, x, y, x + w, y + h) && my >= top && my < bottom;
+        float hv = hov(key, over), grow = 1.5f * spring("tz" + key, 0).update(over ? 1 : 0, dt, 300, 17);
+        float k = Math.max(0, Math.min(1, spring("tk" + key, sel ? 1 : 0).update(sel ? 1 : 0, dt, 280, 24)));
+        float x0 = x - grow, y0 = y - grow, x1 = x + w + grow, y1 = y + h + grow;
+        if (img != null) {
+            Draw.image(g, img, x0, y0, x1 - x0, y1 - y0, tw, th, Draw.alpha(Draw.lerpColor(0xFFB4B4B4, 0xFFFFFFFF, Math.max(k, hv)), a), 8);
+        } else {
+            Draw.card(g, x0, y0, x1, y1, 8, a);
+            Ui.icon(g, "icon_close", (x0 + x1) / 2, (y0 + y1) / 2, 8, Draw.alpha(Ui.T2, a));
+        }
+        if (k > 0.01f) {
+            int c = Draw.alpha(accent(), a * k);
+            float e = 2.5f;
+            Draw.stroke(g, x0 - e, y0 - e, x1 + e, y1 + e, 10.5f, c, c, 1.2f);
+        }
+        Draw.string(g, Ui.clip(label, Draw.SEMIBOLD, 0.66f, w), x + w / 2, y + h + 6, 0.66f, 0, Draw.alpha(Draw.lerpColor(Ui.T2, Ui.T1, Math.max(k, hv)), a));
+        return over;
     }
 
     private float musicTab(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
-        float h = 74;
-        Draw.rect(g, x0, y, x1, y + h, 14, Draw.alpha(0x14FFFFFF, a));
+        float h = NowPlaying.active ? 92 : 60, bx0 = x0 - P, bx1 = x1 + P;
+        Draw.card(g, bx0, y, bx1, y + h, 16, a);
         if (NowPlaying.active) {
-            float as = 54, ax = x0 + 10, ay = y + 10;
+            float as = 68, ax = bx0 + 12, ay = y + 12;
             Identifier art = NowPlaying.art();
+            Draw.shadow(g, ax, ay, ax + as, ay + as, 11, 8, Draw.alpha(0x60000000, a));
             if (art != null) {
-                Draw.image(g, art, ax, ay, as, as, 256, 256, Draw.alpha(0xFFFFFFFF, a));
+                Draw.image(g, art, ax, ay, as, as, 256, 256, Draw.alpha(0xFFFFFFFF, a), 11);
             } else {
-                Draw.rect(g, ax, ay, ax + as, ay + as, 9, Draw.alpha(0x30FFFFFF, a));
-                Draw.image(g, Draw.tex("icon_note"), ax + 17, ay + 17, 20, 20, 128, 128, Draw.alpha(0xCCFFFFFF, a));
+                Draw.card(g, ax, ay, ax + as, ay + as, 11, a);
+                Ui.icon(g, "icon_note", ax + as / 2, ay + as / 2, 24, Draw.alpha(Ui.T2, a));
             }
-            float tx = ax + as + 12, right = x1 - 12;
-            Draw.string(g, clipText(NowPlaying.title, Draw.SEMIBOLD, 1f, right - tx), tx, ay + 3, 1f, -1, Draw.alpha(0xFFFFFFFF, a));
-            Draw.string(g, clipText(NowPlaying.artist, Draw.REGULAR, 0.8f, right - tx), tx, ay + 16, 0.8f, -1, Draw.alpha(0x99FFFFFF, a));
+            float tx = ax + as + 14, right = bx1 - 16;
+            Draw.string(g, Ui.clip(NowPlaying.title, Draw.BOLD, 1.05f, right - tx - 22), tx, ay + 3, 1.05f, -1, Draw.alpha(Ui.T1, a));
+            Draw.string(g, Ui.clip(NowPlaying.artist, Draw.REGULAR, 0.78f, right - tx), tx, ay + 17, 0.78f, -1, Draw.alpha(Ui.T2, a));
+            Ui.equalizer(g, right - 12, ay + 8, 9, Draw.alpha(accent(), a), NowPlaying.playing);
             double pos = NowPlaying.position(), dur = NowPlaying.duration();
-            float f = dur > 0 ? (float) Math.min(1, pos / dur) : 0;
-            float py = ay + 32;
-            Draw.rect(g, tx, py, right, py + 2.5f, 1.25f, Draw.alpha(0x30FFFFFF, a));
-            Draw.rect(g, tx, py, tx + (right - tx) * f, py + 2.5f, 1.25f, Draw.alpha(0xF0FFFFFF, a));
-            float bcx = (tx + right) / 2, bcy = ay + 46;
-            media(g, "prev", bcx - 24, bcy, 5.5f, a, mx, my, () -> NowPlaying.command("prev"));
-            media(g, NowPlaying.playing ? "pause" : "play", bcx, bcy, 7, a, mx, my, () -> NowPlaying.command("toggle"));
-            media(g, "next", bcx + 24, bcy, 5.5f, a, mx, my, () -> NowPlaying.command("next"));
+            float f = dur > 0 ? (float) Math.min(1, pos / dur) : 0, py = ay + 34;
+            Draw.rect(g, tx, py, right, py + 3, 1.5f, Draw.alpha(0x22FFFFFF, a));
+            Draw.rect(g, tx, py, tx + Math.max(3, (right - tx) * f), py + 3, 1.5f, Draw.alpha(0xF0FFFFFF, a));
+            Draw.string(g, Draw.text(NowPlaying.time(pos), Draw.REGULAR), tx, py + 7, 0.6f, -1, Draw.alpha(Ui.T3, a));
+            Draw.string(g, Draw.text(NowPlaying.time(dur), Draw.REGULAR), right, py + 7, 0.6f, 1, Draw.alpha(Ui.T3, a));
+            float bcx = (tx + right) / 2, bcy = ay + 58;
+            media(g, "prev", bcx - 30, bcy, 5.5f, a, mx, my, () -> NowPlaying.command("prev"));
+            media(g, NowPlaying.playing ? "pause" : "play", bcx, bcy, 7.5f, a, mx, my, () -> NowPlaying.command("toggle"));
+            media(g, "next", bcx + 30, bcy, 5.5f, a, mx, my, () -> NowPlaying.command("next"));
         } else {
-            Draw.image(g, Draw.tex("icon_note"), x0 + 14, y + h / 2 - 8, 16, 16, 128, 128, Draw.alpha(0x88FFFFFF, a));
-            Draw.string(g, Draw.text(Component.translatable("nyx.panel.nomusic"), Draw.SEMIBOLD), x0 + 40, y + h / 2 - 4, 0.85f, -1,
-                    Draw.alpha(0x99FFFFFF, a));
+            Ui.icon(g, "icon_note", bx0 + 28, y + h / 2, 16, Draw.alpha(Ui.T3, a));
+            Draw.string(g, Draw.text(Component.translatable("nyx.panel.nomusic"), Draw.SEMIBOLD), bx0 + 48, y + h / 2 - 4, 0.85f, -1, Draw.alpha(Ui.T2, a));
         }
-        y += h + 8;
-        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "music", c.music, v -> c.music = v);
-        return y;
+        y += h + 10;
+        openGroup(g, x0, y, a, "music");
+        return toggle(g, x0, y, x1, a, mx, my, top, bottom, "music", c.music, v -> c.music = v);
     }
 
     private void media(GuiGraphics g, String icon, float cx, float cy, float r, float a, int mx, int my, Runnable action) {
-        boolean over = in(mx, my, cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4);
-        float h = hov("m" + icon + (int) cx, over);
-        if (h > 0.01f) Draw.rect(g, cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4, r + 4, Draw.alpha(0x22FFFFFF, a * h));
-        Draw.image(g, Draw.tex("icon_" + icon), cx - r, cy - r, r * 2, r * 2, 128, 128, Draw.alpha(0xF0FFFFFF, a));
-        hits.add(new Hit(cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4, action));
+        float p = r + 5;
+        boolean over = in(mx, my, cx - p, cy - p, cx + p, cy + p);
+        String key = "m" + icon;
+        float h = hov(key, over), z = spring(key, 1).update(over ? 1.1f : 1, dt, 340, 15);
+        if (h > 0.01f) Draw.rect(g, cx - p, cy - p, cx + p, cy + p, p, Draw.alpha(0x20FFFFFF, a * h));
+        Ui.icon(g, "icon_" + icon, cx, cy, r * 2 * z, Draw.alpha(0xF0FFFFFF, a));
+        hits.add(new Hit(cx - p, cy - p, cx + p, cy + p, () -> {
+            spring(key, 1).v -= 5;
+            action.run();
+        }));
     }
 
-    private float aboutTab(GuiGraphics g, float x0, float y, float a) {
+    private float aboutTab(GuiGraphics g, float x0, float y, float x1, float a) {
         String ver = FabricLoader.getInstance().getModContainer("nyx").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("?");
-        Draw.string(g, Draw.text("Nyx Client", Draw.BOLD), x0, y + 4, 1.6f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text("v" + ver + "  ·  Minecraft " + C.gameVersion(), Draw.REGULAR), x0, y + 22, 0.75f, -1,
-                Draw.alpha(0x88FFFFFF, a));
-        y += 42;
-        String[][] keys = {{"Right Shift", "nyx.panel.key.menu"}, {"Esc", "nyx.panel.key.close"}};
+        float h = 66;
+        Draw.card(g, x0 - P, y, x1 + P, y + h, 16, a);
+        Draw.shadow(g, x0 + 12, y + 23, x0 + 32, y + 43, 10, 16, Draw.alpha(Draw.withAlpha(accent(), 0x50), a));
+        Ui.iconTile(g, "icon_moon", x0 + 4, y + 15, 36, 12, 1, a);
+        Draw.string(g, Draw.text("Nyx Client", Draw.BOLD), x0 + 52, y + 19, 1.5f, -1, Draw.alpha(Ui.T1, a));
+        Draw.string(g, Draw.text("v" + ver + "  ·  Minecraft " + C.gameVersion(), Draw.REGULAR), x0 + 52, y + 37, 0.74f, -1, Draw.alpha(Ui.T2, a));
+        y += h + 10;
+        openGroup(g, x0, y, a, "keys");
+        String[][] keys = {{"Right Shift", "nyx.panel.key.menu"}, {"Tab", "nyx.panel.key.tab"}, {"Esc", "nyx.panel.key.close"}};
         for (String[] k : keys) {
+            line(g, x0, y, a);
+            Draw.string(g, Draw.text(Component.translatable(k[1]), Draw.SEMIBOLD), x0, y + 10.5f, 0.78f, -1, Draw.alpha(Ui.T1, a));
             Component key = Draw.text(k[0], Draw.SEMIBOLD);
-            float kw = Draw.width(key, 0.75f) + 12;
-            Draw.rect(g, x0, y, x0 + kw, y + 15, 5, Draw.alpha(0x1CFFFFFF, a));
-            Draw.string(g, key, x0 + 6, y + 4, 0.75f, -1, Draw.alpha(0xFFFFFFFF, a));
-            Draw.string(g, Draw.text(Component.translatable(k[1]), Draw.REGULAR), x0 + kw + 8, y + 4, 0.75f, -1, Draw.alpha(0xAAFFFFFF, a));
-            y += 20;
+            float kw = Draw.width(key, 0.7f) + 14;
+            Draw.rect(g, x1 - kw, y + 6, x1, y + 22, 5, Draw.alpha(Ui.FILL_HI, a));
+            Draw.stroke(g, x1 - kw, y + 6, x1, y + 22, 5, Draw.alpha(0x2CFFFFFF, a), Draw.alpha(0x10FFFFFF, a));
+            Draw.string(g, key, x1 - kw / 2, y + 10.8f, 0.7f, 0, Draw.alpha(Ui.T1, a));
+            y += 28;
         }
         return y;
-    }
-
-    private static Component clipText(String s, net.minecraft.network.chat.FontDescription f, float size, float max) {
-        if (s == null) s = "";
-        Component c = Draw.text(s, f);
-        if (Draw.width(c, size) <= max) return c;
-        while (s.length() > 1 && Draw.width(Draw.text(s + "…", f), size) > max) s = s.substring(0, s.length() - 1);
-        return Draw.text(s + "…", f);
     }
 
     // ── sterowanie ──
@@ -1766,14 +1877,16 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             listening = null;
             return true;
         }
+        if (e.key() == GLFW.GLFW_KEY_ESCAPE && module != null) {
+            openModule(null);
+            return true;
+        }
         if (e.key() == GLFW.GLFW_KEY_RIGHT_SHIFT || e.key() == GLFW.GLFW_KEY_ESCAPE) {
             onClose();
             return true;
         }
         if (e.key() == GLFW.GLFW_KEY_TAB) {
-            tab = lastTab = (tab + 1) % TABS.length;
-            tabAnim = 0;
-            scroll = scrollTarget = 0;
+            openTab((tab + 1) % TABS.length);
             return true;
         }
         return super.keyPressed(e);

@@ -11,14 +11,27 @@ impl NyxApp {
         let before = self.settings.clone();
         let full = ui.max_rect();
         let nav_w = 220.0;
-        let nav = Rect::from_min_max(full.min, pos2(full.left() + nav_w, full.bottom()));
-        ui.painter().rect_filled(nav, 0.0, theme::lerp(theme::bar(), theme::bg(), 0.3));
-        ui.painter().vline(nav.right(), nav.y_range(), egui::Stroke::new(1.0_f32, theme::border()));
+        // menu jako osobna tafla szkła z odstępem od krawędzi
+        let nav = Rect::from_min_max(full.min + vec2(22.0, 8.0), pos2(full.left() + 22.0 + nav_w, (full.top() + 8.0 + 366.0).min(full.bottom() - 22.0)));
+        ui.painter().rect_filled(nav, theme::r(22), theme::card());
+        theme::stroke_rect(ui.painter(), nav, 22, egui::Stroke::new(1.0_f32, theme::border()));
 
         // ── menu ustawień ──
-        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(nav.shrink2(vec2(14.0, 24.0))), |ui| {
-            ui.label(RichText::new(t("USTAWIENIA")).font(theme::semibold(11.0)).color(theme::dim()).extra_letter_spacing(1.2));
-            ui.add_space(6.0);
+        ui.allocate_new_ui(egui::UiBuilder::new().max_rect(nav.shrink2(vec2(10.0, 16.0))), |ui| {
+            ui.horizontal(|ui| {
+                ui.add_space(6.0);
+                ui.label(RichText::new(t("Ustawienia")).font(theme::bold(18.0)).color(theme::strong()));
+            });
+            ui.add_space(4.0);
+            // znacznik strony przesuwa się na sprężynie
+            let order = [SettingsPage::Appearance, SettingsPage::Nyx, SettingsPage::Minecraft, SettingsPage::Java, SettingsPage::Launcher, SettingsPage::Accounts, SettingsPage::About];
+            let at = order.iter().position(|p| *p == page).unwrap_or(0) as f32;
+            let sel = theme::spring(ui.ctx(), egui::Id::new("settings_nav"), at);
+            ui.spacing_mut().item_spacing.y = 4.0;
+            let start = ui.cursor().min;
+            let mark = Rect::from_min_size(start + vec2(0.0, sel * 42.0), vec2(ui.available_width(), 38.0));
+            ui.painter().rect_filled(mark, theme::r(19), theme::alpha(theme::accent(), 0.20));
+            theme::stroke_rect(ui.painter(), mark, 19, egui::Stroke::new(1.0_f32, theme::alpha(theme::accent(), 0.28)));
             let items = [
                 (SettingsPage::Appearance, "🎨", t("Wygląd")),
                 (SettingsPage::Nyx, "🌙", t("Mod Nyx")),
@@ -32,8 +45,9 @@ impl NyxApp {
                 let active = p == page;
                 let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
                 let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.1);
-                let fill = if active { theme::alpha(theme::accent(), 0.18) } else { theme::hover_fill(h) };
-                ui.painter().rect_filled(rect, theme::r(10), fill);
+                if !active {
+                    ui.painter().rect_filled(rect, theme::r(19), theme::hover_fill(h));
+                }
                 let color = if active { theme::accent_text() } else { theme::lerp(theme::muted(), theme::strong(), h) };
                 ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, icon, egui::FontId::proportional(15.0), color);
                 ui.painter().text(rect.left_center() + vec2(42.0, 0.0), Align2::LEFT_CENTER, label, theme::semibold(14.0), color);
@@ -44,7 +58,7 @@ impl NyxApp {
         });
 
         // ── treść ──
-        let content = Rect::from_min_max(pos2(nav.right() + 1.0, full.top()), full.max);
+        let content = Rect::from_min_max(pos2(nav.right() - 4.0, full.top()), full.max);
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(content), |ui| {
             egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
                 crate::app::page(ui, |ui| {
@@ -157,9 +171,9 @@ impl NyxApp {
                 let (rect, resp) = ui.allocate_exact_size(vec2(180.0, 62.0), Sense::click());
                 let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.1);
                 let p = ui.painter();
-                p.rect_filled(rect, theme::r(14), if selected { theme::alpha(theme::accent(), 0.14) } else { theme::lerp(theme::card(), theme::card_hi(), h) });
+                p.rect_filled(rect, theme::r(18), if selected { theme::alpha(theme::accent(), 0.14) } else { theme::lerp(theme::card(), theme::card_hi(), h) });
                 let stroke = if selected { egui::Stroke::new(1.5_f32, theme::accent()) } else { egui::Stroke::new(1.0_f32, theme::border()) };
-                theme::stroke_rect(p, rect, 14, stroke);
+                theme::stroke_rect(p, rect, 18, stroke);
                 let badge = Rect::from_center_size(rect.left_center() + vec2(28.0, 0.0), vec2(30.0, 22.0));
                 p.rect_filled(badge, theme::r(5), theme::alpha(theme::accent(), 0.25));
                 p.text(badge.center(), Align2::CENTER_CENTER, code.to_uppercase(), theme::semibold(11.0), theme::accent_text());
@@ -242,7 +256,7 @@ impl NyxApp {
         egui::Frame::new()
             .fill(theme::card())
             .stroke(egui::Stroke::new(1.0_f32, theme::border()))
-            .corner_radius(theme::r(12))
+            .corner_radius(theme::r(18))
             .inner_margin(egui::Margin::symmetric(18, 14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -391,7 +405,7 @@ impl NyxApp {
             egui::Frame::new()
                 .fill(if active { theme::alpha(theme::accent(), 0.08) } else { theme::card() })
                 .stroke(egui::Stroke::new(1.0_f32, if active { theme::alpha(theme::accent(), 0.6) } else { theme::border() }))
-                .corner_radius(theme::r(14))
+                .corner_radius(theme::r(18))
                 .inner_margin(egui::Margin::symmetric(16, 12))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -534,6 +548,10 @@ impl NyxApp {
         });
         ui.add_space(12.0);
         ui.label(RichText::new(t("Minimalistyczny launcher Minecraft napisany w Rust.")).color(theme::text()));
+        ui.add_space(8.0);
+        if ui.button(t("Co nowego")).clicked() {
+            self.show_all_news();
+        }
         ui.add_space(8.0);
         theme::section(ui, t("Podziękowania"));
         ui.label(RichText::new(t("Fonty: Poppins (OFL), Monocraft (OFL). Mody: Modrinth API. Fabric: FabricMC.")).size(12.5).color(theme::muted()));

@@ -17,11 +17,15 @@ import java.time.format.DateTimeFormatter;
 
 /**
  * HUD Nyx: „wyspa” u góry ekranu (jak Dynamic Island) – w spoczynku mała pigułka
- * z godziną, światem i FPS, a przy zdarzeniach (wejście do świata, zmiana wymiaru)
- * płynnie rozszerza się w kartę z powiadomieniem. W lewym górnym rogu statystyki.
+ * z godziną, światem i FPS, a przy zdarzeniach (wejście do świata, zmiana wymiaru, nowa
+ * piosenka) rozwija się na sprężynie w kartę. W lewym górnym rogu statystyki.
  */
 public final class NyxHud {
-    private static float w = 0, h = 0, content = 0;
+    private static final Draw.Spring W = new Draw.Spring(0), H = new Draw.Spring(0), OPEN = new Draw.Spring(0);
+    private static String lastTrack = "";
+    private static boolean showTrack;
+    /** Rozmiar wyspy i statystyk przy skali 100% z edytora HUD. */
+    private static final float SIZE = 0.8f;
     private static long last = System.nanoTime();
     private static long expandUntil;
     private static Component title = Component.empty(), subtitle = Component.empty();
@@ -102,6 +106,7 @@ public final class NyxHud {
         title = t;
         subtitle = sub;
         showHead = head;
+        showTrack = false;
         expandUntil = System.currentTimeMillis() + 4500;
     }
 
@@ -175,118 +180,120 @@ public final class NyxHud {
         }
     }
 
+    /** Tło elementów HUD: ciemne szkło z cienką krawędzią. */
+    private static void plate(GuiGraphics g, float w, float h, float r) {
+        Draw.rect(g, 0, 0, w, h, r, 0x8C08080B);
+        Draw.stroke(g, 0, 0, w, h, r, 0x24FFFFFF, 0x24FFFFFF);
+    }
+
+    /** Nowa piosenka: wyspa na chwilę pokazuje okładkę, tytuł i wykonawcę. */
+    private static void watchTrack(boolean music) {
+        String track = music ? NowPlaying.title + "\n" + NowPlaying.artist : "";
+        if (track.equals(lastTrack)) return;
+        boolean fresh = music && !NowPlaying.title.isBlank();
+        lastTrack = track;
+        // powiadomienie o świecie ma pierwszeństwo
+        if (!fresh || (System.currentTimeMillis() < expandUntil && !showTrack)) return;
+        title = Component.literal(NowPlaying.title);
+        subtitle = Component.literal(NowPlaying.artist == null ? "" : NowPlaying.artist);
+        showHead = false;
+        showTrack = true;
+        expandUntil = System.currentTimeMillis() + 3800;
+    }
+
     private static void island(GuiGraphics g, Minecraft mc) {
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
-        int sw = g.guiWidth();
-
+        MenuConfig cfg = MenuConfig.get();
+        boolean music = cfg.music && cfg.islandMusic && NowPlaying.active && NowPlaying.playing;
+        watchTrack(music);
         boolean expanded = System.currentTimeMillis() < expandUntil;
-        String time = LocalTime.now().format(HHMM);
-        Component tTime = Draw.text(time, Draw.SEMIBOLD);
-        boolean music = MenuConfig.get().music && MenuConfig.get().islandMusic && NowPlaying.active && NowPlaying.playing;
-        Component tName = music ? clipText(NowPlaying.title, 130) : Draw.text(worldName(mc), Draw.SEMIBOLD);
-        Component tFps = Draw.text(mc.getFps() + " FPS", Draw.SEMIBOLD);
-        float sz = 0.8f;
 
-        float tw, th;
+        float sz = 0.78f, padX = 13, gap = 10;
+        Component tTime = Draw.text(LocalTime.now().format(HHMM), Draw.SEMIBOLD);
+        Component tName = music ? Ui.clip(NowPlaying.title, Draw.SEMIBOLD, sz, 120) : Ui.clip(worldName(mc), Draw.SEMIBOLD, sz, 140);
+        String fps = String.valueOf(mc.getFps());
+        Component tFps = Draw.text(fps + " FPS", Draw.SEMIBOLD);
+        float timeW = Draw.width(tTime, sz), nameW = Draw.width(tName, sz);
+        // miejsce na FPS zależy od liczby cyfr, nie od samych cyfr – wyspa nie drga przy każdej zmianie
+        float fpsW = Draw.width(Draw.text("0".repeat(fps.length()) + " FPS", Draw.SEMIBOLD), sz);
+
+        float lead = showHead || showTrack ? 28 : 6, tw, th;
+        Component big = null, small = null;
+        if (expanded || OPEN.x > 0.02f) {
+            big = Ui.clip(title.getString(), Draw.SEMIBOLD, 0.92f, 190);
+            small = Ui.clip(subtitle.getString(), Draw.REGULAR, 0.74f, 190);
+        }
         if (expanded) {
-            float a = Draw.width(Draw.text(title, Draw.SEMIBOLD), 0.95f), b = Draw.width(Draw.text(subtitle, Draw.REGULAR), 0.8f);
-            tw = Math.max(a, b) + (showHead ? 40 : 22) + 14;
-            tw = Math.max(tw, 170);
-            th = 34;
+            tw = Math.max(150, 11 + lead + 9 + Math.max(Draw.width(big, 0.92f), Draw.width(small, 0.74f)) + (showTrack ? 34 : 18));
+            th = 42;
         } else {
-            tw = Draw.width(tTime, sz) + Draw.width(tName, sz) + (music ? 22 : Draw.width(tFps, sz)) + 14 * 2 + 12 * 2 + 6 + (music ? 6 : 0);
-            th = 17;
+            tw = padX + timeW + gap + (music ? 16 + nameW + gap + 12 : 8 + nameW + gap + fpsW) + padX;
+            th = 20;
         }
-        if (w == 0) {
-            w = tw;
-            h = th;
+        if (W.x == 0) {
+            W.x = tw;
+            H.x = th;
         }
-        w = Draw.approach(w, tw, 9, dt);
-        h = Draw.approach(h, th, 9, dt);
-        content = Draw.approach(content, expanded ? 1 : 0, 10, dt);
+        // rozwijanie żywe, zwijanie spokojniejsze
+        float w = Math.max(20, W.update(tw, dt, 230, expanded ? 19 : 25)), h = Math.max(12, H.update(th, dt, 230, expanded ? 20 : 26));
+        float k = Math.max(0, Math.min(1, OPEN.update(expanded ? 1 : 0, dt, 170, 25)));
 
-        float[] pl = place("island", w, h, sw, g.guiHeight());
+        float[] pl = place("island", w * SIZE, h * SIZE, g.guiWidth(), g.guiHeight());
         G2.push(g);
         G2.translate(g, pl[0], pl[1]);
-        G2.scale(g, pl[2], pl[2]);
-        float x0 = 0, y0 = 0, x1 = w, y1 = h;
-        float op = Math.max(0.1f, Math.min(1, MenuConfig.get().islandOpacity));
-        float ir = Math.min(h / 2, 14);
-        Draw.shadow(g, x0, y0, x1, y1, ir, 5, Draw.alpha(0x80000000, op));
-        // przezroczyste szkło: cienka jasna krawędź + ciemne, półprzezroczyste wnętrze
-        Draw.rect(g, x0 - 0.5f, y0 - 0.5f, x1 + 0.5f, y1 + 0.5f, ir + 0.5f, Draw.alpha(0x30FFFFFF, 0.4f + 0.6f * (1 - op)));
-        Draw.rect(g, x0, y0, x1, y1, ir, Draw.alpha(0xF0050307, op));
+        G2.scale(g, pl[2] * SIZE, pl[2] * SIZE);
+        // pierwiastek: wyspa zostaje prawie czarna także przy średnich ustawieniach krycia
+        float op = (float) Math.sqrt(Math.max(0.1f, Math.min(1, cfg.islandOpacity)));
+        float r = Math.min(h / 2, 10 + 4 * k);
+        Draw.shadow(g, 0, 0, w, h, r, 7, Draw.alpha(0x70000000, op));
+        Draw.rect(g, 0, 0, w, h, r, Draw.alpha(0xF4060608, op));
+        Draw.stroke(g, 0, 0, w, h, r, 0x34FFFFFF, 0x12FFFFFF);
 
-        g.enableScissor(Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1));
-        float small = 1 - content;
-        if (small > 0.02f) {
-            float cy = y0 + h / 2 - 3.5f;
-            float x = x0 + 12;
-            Draw.string(g, tTime, x, cy, sz, -1, Draw.alpha(0xFFFFFFFF, small));
-            x += Draw.width(tTime, sz) + 12;
+        g.enableScissor(1, 0, Math.round(w - 1), Math.round(h));
+        // stara treść znika, zanim pojawi się nowa – teksty się nie nakładają
+        float rest = Math.max(0, 1 - k * 2.4f), open = Math.max(0, k * 1.9f - 0.9f);
+        int accent = Ui.accent();
+        if (rest > 0.02f) {
+            float cy = h / 2, x = padX, ty = cy - 3.5f;
+            Draw.string(g, tTime, x, ty, sz, -1, Draw.alpha(Ui.T1, rest));
+            x += timeW + gap;
             if (music) {
-                // okładka + tytuł + animowany korektor
-                var art = NowPlaying.art();
-                if (art != null) {
-                    Draw.image(g, art, x, cy - 1.5f, 10, 10, 256, 256, Draw.alpha(0xFFFFFFFF, small));
-                } else {
-                    Draw.image(g, Draw.tex("icon_note"), x + 1, cy - 0.5f, 8, 8, 128, 128, Draw.alpha(Theme.current().accent(), small));
-                }
-                x += 14;
-                Draw.string(g, tName, x, cy, sz, -1, Draw.alpha(0xFFFFFFFF, small));
-                long t = System.currentTimeMillis();
-                for (int i = 0; i < 4; i++) {
-                    float bh = 2 + 5 * (0.5f + 0.5f * (float) Math.sin(t / (140.0 + i * 37) + i * 1.7));
-                    float bx = x1 - 30 + i * 4.5f;
-                    Draw.rect(g, bx, cy + 7.5f - bh, bx + 2.5f, cy + 7.5f, 1.2f, Draw.alpha(Theme.current().accent(), small));
-                }
+                art(g, x, cy - 5.5f, 11, 3, rest);
+                Draw.string(g, tName, x + 16, ty, sz, -1, Draw.alpha(0xE0FFFFFF, rest));
+                Ui.equalizer(g, w - padX - 12, cy, 8, Draw.alpha(accent, rest), true);
             } else {
-                // kropka statusu: zielona w singlu, akcent na serwerze
-                int dot = mc.isSingleplayer() ? 0xFF4ADE80 : Theme.current().accent();
-                Draw.rect(g, x, cy + 1.5f, x + 4, cy + 5.5f, 2, Draw.alpha(dot, small));
-                x += 8;
-                Draw.string(g, tName, x, cy, sz, -1, Draw.alpha(0xFFE8E0EC, small));
-                Draw.string(g, tFps, x1 - 12, cy, sz, 1, Draw.alpha(0xFFB9A8C4, small));
+                // kropka: zielona w singlu, akcent na serwerze
+                Draw.rect(g, x, cy - 1.75f, x + 3.5f, cy + 1.75f, 1.75f, Draw.alpha(mc.isSingleplayer() ? Ui.GREEN : accent, rest));
+                Draw.string(g, tName, x + 8, ty, sz, -1, Draw.alpha(0xE0FFFFFF, rest));
+                Draw.string(g, tFps, w - padX, ty, sz, 1, Draw.alpha(Ui.T2, rest));
             }
         }
-        if (content > 0.02f) {
-            float x = x0 + 9;
-            if (showHead) {
-                Draw.rect(g, x - 1, y0 + 6, x + 23, y0 + 30, 7, Draw.alpha(0x30FFFFFF, content));
-                PlayerFaceRenderer.draw(g, mc.player.getSkin(), Math.round(x), Math.round(y0 + 7), 22, Draw.alpha(0xFFFFFFFF, content));
-                x += 31;
+        if (open > 0.02f && big != null) {
+            float x = 11 + (1 - open) * 5, cy = h / 2;
+            if (showTrack) {
+                art(g, x, cy - 14, 28, 7, open);
+                Ui.equalizer(g, w - 26, cy, 10, Draw.alpha(accent, open), music);
+            } else if (showHead) {
+                PlayerFaceRenderer.draw(g, mc.player.getSkin(), Math.round(x + 2), Math.round(cy - 12), 24, Draw.alpha(0xFFFFFFFF, open));
             } else {
-                Draw.rect(g, x, y0 + 13, x + 8, y0 + 21, 4, Draw.alpha(Theme.current().accent(), content));
-                x += 14;
+                Draw.shadow(g, x, cy - 3, x + 6, cy + 3, 3, 5, Draw.alpha(Draw.withAlpha(accent, 0x90), open));
+                Draw.rect(g, x, cy - 3, x + 6, cy + 3, 3, Draw.alpha(accent, open));
             }
-            Draw.string(g, Draw.text(title, Draw.SEMIBOLD), x, y0 + 7, 0.95f, -1, Draw.alpha(0xFFFFFFFF, content));
-            Draw.string(g, Draw.text(subtitle, Draw.REGULAR), x, y0 + 19, 0.8f, -1, Draw.alpha(0xFFB9A8C4, content));
+            x += lead + 9;
+            boolean two = !subtitle.getString().isEmpty();
+            Draw.string(g, big, x, cy - (two ? 9.5f : 4), 0.92f, -1, Draw.alpha(Ui.T1, open));
+            if (two) Draw.string(g, small, x, cy + 3, 0.74f, -1, Draw.alpha(Ui.T2, open));
         }
         g.disableScissor();
         G2.pop(g);
     }
 
-    private static String clipKey;
-    private static float clipMax;
-    private static Component clipVal;
-
-    /** Przycięty tytuł – liczony raz na zmianę tytułu (wcześniej co klatkę, z mierzeniem tekstu w pętli). */
-    private static Component clipText(String s, float max) {
-        if (s != null && s.equals(clipKey) && max == clipMax && clipVal != null) return clipVal;
-        clipKey = s;
-        clipMax = max;
-        return clipVal = clip(s == null ? "" : s, max);
-    }
-
-    private static Component clip(String s, float max) {
-        Component c = Draw.text(s, Draw.SEMIBOLD);
-        while (s.length() > 1 && Draw.width(c, 0.8f) > max) {
-            s = s.substring(0, s.length() - 1);
-            c = Draw.text(s + "…", Draw.SEMIBOLD);
-        }
-        return c;
+    private static void art(GuiGraphics g, float x, float y, float s, float r, float a) {
+        var art = NowPlaying.art();
+        if (art != null) Draw.image(g, art, x, y, s, s, 256, 256, Draw.alpha(0xFFFFFFFF, a), r);
+        else Ui.icon(g, "icon_note", x + s / 2, y + s / 2, s * 0.8f, Draw.alpha(Ui.accent(), a));
     }
 
     /** Liczba z 2 miejscami po przecinku (bez String.format w każdej klatce). */
@@ -303,41 +310,36 @@ public final class NyxHud {
         MenuConfig cfg = MenuConfig.get();
         java.util.List<String[]> rows = new java.util.ArrayList<>();
         if (cfg.coords) rows.add(new String[]{"XYZ", (int) Math.floor(p.x) + " " + (int) Math.floor(p.y) + " " + (int) Math.floor(p.z)});
-        if (cfg.ping) rows.add(new String[]{mc.isSingleplayer() ? "Single" : "Multi", ping >= 0 && !mc.isSingleplayer() ? ping + " ms" : ""});
+        if (cfg.ping) rows.add(mc.isSingleplayer() || ping < 0 ? new String[]{mc.isSingleplayer() ? "Single" : "Multi", ""} : new String[]{"Ping", ping + " ms"});
         if (cfg.fps) rows.add(new String[]{"FPS", String.valueOf(mc.getFps())});
         if (cfg.bps) rows.add(new String[]{"BPS", two(bps)});
         if (rows.isEmpty()) {
             boxes.remove("stats");
             return;
         }
-        float bw = 0;
-        float[] ws = new float[rows.size()];
-        for (int i = 0; i < rows.size(); i++) {
-            String[] r = rows.get(i);
-            float kw = Draw.width(Draw.text(r[0], Draw.SEMIBOLD), 0.75f), vw = Draw.width(Draw.text(r[1], Draw.SEMIBOLD), 0.75f);
-            ws[i] = kw + (vw > 0 ? vw + 5 : 0) + 12;
-            bw = Math.max(bw, ws[i]);
+        // jedna tafla: etykiety po lewej, wartości wyrównane do prawej
+        float sz = 0.74f, rowH = 12.5f, need = 58;
+        for (String[] r : rows) {
+            need = Math.max(need, Draw.width(Draw.text(r[0], Draw.SEMIBOLD), sz) + (r[1].isEmpty() ? 0 : 14 + Draw.width(Draw.text(r[1], Draw.SEMIBOLD), sz)) + 18);
         }
-        float bh = rows.size() * 16 - 3;
-        float[] pl = place("stats", bw, bh, g.guiWidth(), g.guiHeight());
-        // po prawej stronie ekranu wiersze wyrównane do prawej
-        boolean right = pos("stats")[0] > 0.66f;
+        // rośnie od razu, zwęża się dopiero przy wyraźnej różnicy – bez drgania przy zmianie cyfr
+        if (need > statsW || need < statsW - 10) statsW = need;
+        float w = statsW, h = rows.size() * rowH + 9;
+        float[] pl = place("stats", w * SIZE, h * SIZE, g.guiWidth(), g.guiHeight());
         G2.push(g);
         G2.translate(g, pl[0], pl[1]);
-        G2.scale(g, pl[2], pl[2]);
-        float y = 0;
-        for (int i = 0; i < rows.size(); i++) {
-            String[] r = rows.get(i);
-            Component k = Draw.text(r[0], Draw.SEMIBOLD), v = Draw.text(r[1], Draw.SEMIBOLD);
-            float kw = Draw.width(k, 0.75f);
-            float x0 = right ? bw - ws[i] : 0, x1 = x0 + ws[i];
-            Draw.rect(g, x0, y, x1, y + 13, 6.5f, 0x88050307);
-            Draw.string(g, k, x0 + 6, y + 3.5f, 0.75f, -1, Theme.current().accent());
-            Draw.string(g, v, x0 + 6 + kw + 5, y + 3.5f, 0.75f, -1, 0xFFFFFFFF);
-            y += 16;
+        G2.scale(g, pl[2] * SIZE, pl[2] * SIZE);
+        plate(g, w, h, 9);
+        float y = 7.5f;
+        for (String[] r : rows) {
+            Draw.string(g, Draw.text(r[0], Draw.SEMIBOLD), 9, y, sz, -1, Ui.T2);
+            if (!r[1].isEmpty()) Draw.string(g, Draw.text(r[1], Draw.SEMIBOLD), w - 9, y, sz, 1, Ui.T1);
+            y += rowH;
         }
         G2.pop(g);
     }
+
+    private static float statsW;
 
     /** Zbroja (i przedmioty w rękach) z wytrzymałością. */
     private static void renderArmor(GuiGraphics g, Minecraft mc) {
@@ -373,7 +375,7 @@ public final class NyxHud {
         G2.push(g);
         G2.translate(g, pl[0], pl[1]);
         G2.scale(g, pl[2], pl[2]);
-        Draw.rect(g, 0, 0, w, h, 7, 0x88050307);
+        plate(g, w, h, 9);
         for (int i = 0; i < items.size(); i++) {
             var st = items.get(i);
             float x = vertical ? 3 : 3 + i * cellW, y = vertical ? 3 + i * cellH : 3;
@@ -398,7 +400,7 @@ public final class NyxHud {
     private static int durabilityColor(net.minecraft.world.item.ItemStack st) {
         if (!st.isDamageableItem()) return 0xFFFFFFFF;
         float f = 1 - st.getDamageValue() / (float) st.getMaxDamage();
-        return f > 0.6f ? 0xFF86EFAC : f > 0.3f ? 0xFFFDE047 : 0xFFF87171;
+        return f > 0.6f ? Ui.T1 : f > 0.3f ? Ui.YELLOW : Ui.RED;
     }
 
     /** Ekwipunek (27 slotów) jako mała siatka. */
@@ -409,11 +411,11 @@ public final class NyxHud {
         G2.push(g);
         G2.translate(g, pl[0], pl[1]);
         G2.scale(g, pl[2], pl[2]);
-        if (cfg.invBg) Draw.rect(g, 0, 0, w, h, 7, 0x88050307);
+        if (cfg.invBg) plate(g, w, h, 9);
         var inv = mc.player.getInventory();
         for (int i = 0; i < 27; i++) {
             int x = 3 + (i % 9) * 18, y = 3 + (i / 9) * 18;
-            if (cfg.invBg) Draw.rect(g, x + 1, y + 1, x + 17, y + 17, 3, 0x22FFFFFF);
+            if (cfg.invBg) Draw.rect(g, x + 1, y + 1, x + 17, y + 17, 4, 0x14FFFFFF);
             var st = inv.getItem(9 + i);
             if (st.isEmpty()) continue;
             g.renderItem(st, x + 1, y + 1);

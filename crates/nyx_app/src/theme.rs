@@ -28,6 +28,11 @@ pub struct Palette {
     pub dim: Color32,
 }
 
+/// Biel o danym kryciu: karty to jasna tafla szkła na ciemnym tle, a nie pełny kolor.
+const fn white(a: u8) -> Color32 {
+    Color32::from_rgba_premultiplied(a, a, a, a)
+}
+
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
@@ -38,16 +43,16 @@ pub const THEMES: [Palette; 4] = [
         name: "Nyx Ciemny",
         light: false,
         pixel: false,
-        bg: rgb(10, 10, 12),
-        bar: rgb(12, 12, 14),
-        surface: rgb(19, 19, 22),
-        card: rgb(20, 20, 23),
-        card_hi: rgb(30, 30, 34),
-        border: Color32::from_rgba_premultiplied(16, 16, 17, 16),
-        text: rgb(214, 214, 219),
+        bg: rgb(8, 8, 10),
+        bar: rgb(10, 10, 12),
+        surface: rgb(18, 18, 21),
+        card: white(13),
+        card_hi: white(24),
+        border: white(22),
+        text: rgb(218, 218, 223),
         strong: rgb(250, 250, 252),
-        muted: rgb(128, 128, 136),
-        dim: rgb(84, 84, 92),
+        muted: rgb(150, 150, 158),
+        dim: rgb(104, 104, 112),
     },
     Palette {
         id: "nyx-light",
@@ -57,9 +62,9 @@ pub const THEMES: [Palette; 4] = [
         bg: rgb(244, 244, 246),
         bar: rgb(250, 250, 251),
         surface: rgb(255, 255, 255),
-        card: rgb(255, 255, 255),
-        card_hi: rgb(236, 236, 239),
-        border: Color32::from_rgba_premultiplied(0, 0, 0, 14),
+        card: white(176),
+        card_hi: Color32::from_rgba_premultiplied(0, 0, 0, 17),
+        border: Color32::from_rgba_premultiplied(0, 0, 0, 20),
         text: rgb(40, 40, 44),
         strong: rgb(14, 14, 16),
         muted: rgb(106, 106, 112),
@@ -161,11 +166,39 @@ pub fn r(n: u8) -> CornerRadius {
 }
 
 pub fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    Color32::from_rgba_unmultiplied(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()), f(a.a(), b.a()))
+    // kolory są premultiplikowane (karty bywają półprzezroczyste), więc mieszamy wprost składowe
+    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_premultiplied(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()), f(a.a(), b.a()))
 }
 pub fn alpha(c: Color32, a: f32) -> Color32 {
-    Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (a.clamp(0.0, 1.0) * 255.0) as u8)
+    // from_rgba_unmultiplied mnoży liniowo i rozjaśnia kolor (blade etykiety i poświaty)
+    c.gamma_multiply(a.clamp(0.0, 1.0))
+}
+/// Czytelny kolor treści na tle `bg`: prawie czarny na jasnym, biały na ciemnym.
+pub fn on(bg: Color32) -> Color32 {
+    let lum = 0.299 * bg.r() as f32 + 0.587 * bg.g() as f32 + 0.114 * bg.b() as f32;
+    if lum > 160.0 { rgb(11, 11, 15) } else { Color32::WHITE }
+}
+
+/// Sprężyna zapamiętana pod `id`: dojeżdża do celu z lekkim przeskokiem i sama prosi o klatki, póki się rusza.
+pub fn spring(ctx: &egui::Context, id: egui::Id, target: f32) -> f32 {
+    let dt = ctx.input(|i| i.stable_dt).min(0.05);
+    let (mut x, mut v) = ctx.data(|d| d.get_temp::<(f32, f32)>(id)).unwrap_or((target, 0.0));
+    // jeden krok na klatkę, nawet gdy egui liczy układ dwa razy; drobne kroki trzymają stabilność
+    let steps = (dt / 0.004).ceil().max(1.0);
+    let h = dt / steps;
+    for _ in 0..steps as u32 {
+        v += (320.0 * (target - x) - 24.0 * v) * h;
+        x += v * h;
+    }
+    let eps = 0.002 * target.abs().max(1.0);
+    if (x - target).abs() < eps && v.abs() < eps * 10.0 {
+        (x, v) = (target, 0.0);
+    } else {
+        ctx.request_repaint_after(std::time::Duration::from_millis(8));
+    }
+    ctx.data_mut(|d| d.insert_temp(id, (x, v)));
+    x
 }
 /// Delikatne podĹ›wietlenie (biel na ciemnym, czerĹ„ na jasnym).
 pub fn hover_fill(t: f32) -> Color32 {
@@ -232,11 +265,11 @@ pub fn apply(ctx: &egui::Context, theme_id: &str, accent_rgb: [u8; 3]) {
     v.panel_fill = p.bg;
     v.window_fill = p.surface;
     v.window_stroke = Stroke::new(1.0_f32, p.border);
-    v.window_corner_radius = r(14);
-    v.menu_corner_radius = r(12);
+    v.window_corner_radius = r(20);
+    v.menu_corner_radius = r(16);
     v.window_shadow = egui::Shadow { offset: [0, 10], blur: 30, spread: 0, color: alpha(Color32::BLACK, if p.light { 0.12 } else { 0.5 }) };
     v.popup_shadow = v.window_shadow;
-    v.extreme_bg_color = if p.light { lerp(p.bg, Color32::WHITE, 0.5) } else { lerp(p.bg, Color32::BLACK, 0.2) };
+    v.extreme_bg_color = if p.light { lerp(p.bg, Color32::WHITE, 0.5) } else { if p.pixel { lerp(p.bg, Color32::BLACK, 0.2) } else { alpha(Color32::BLACK, 0.38) } };
     v.faint_bg_color = p.card;
     v.override_text_color = Some(p.text);
     v.hyperlink_color = accent_text();
@@ -245,13 +278,13 @@ pub fn apply(ctx: &egui::Context, theme_id: &str, accent_rgb: [u8; 3]) {
     v.slider_trailing_fill = true;
 
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.corner_radius = r(8);
+        w.corner_radius = r(11);
     }
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border);
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.text);
     v.widgets.inactive.bg_fill = p.card_hi;
     v.widgets.inactive.weak_bg_fill = p.card_hi;
-    v.widgets.inactive.bg_stroke = Stroke::NONE;
+    v.widgets.inactive.bg_stroke = if p.pixel { Stroke::NONE } else { Stroke::new(1.0_f32, p.border) };
     v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.text);
     v.widgets.hovered.bg_fill = lerp(p.card_hi, p.strong, 0.06);
     v.widgets.hovered.weak_bg_fill = lerp(p.card_hi, p.strong, 0.06);
@@ -259,7 +292,7 @@ pub fn apply(ctx: &egui::Context, theme_id: &str, accent_rgb: [u8; 3]) {
     v.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.strong);
     v.widgets.active.bg_fill = accent();
     v.widgets.active.weak_bg_fill = accent();
-    v.widgets.active.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
+    v.widgets.active.fg_stroke = Stroke::new(1.0_f32, on(accent()));
     v.widgets.open.weak_bg_fill = p.card_hi;
     ctx.set_visuals(v);
 
@@ -281,7 +314,7 @@ pub fn apply(ctx: &egui::Context, theme_id: &str, accent_rgb: [u8; 3]) {
 // â”€â”€ Kontenery â”€â”€
 
 pub fn card_frame() -> Frame {
-    Frame::new().fill(card()).stroke(Stroke::new(1.0_f32, border())).corner_radius(r(12)).inner_margin(Margin::same(16))
+    Frame::new().fill(card()).stroke(Stroke::new(1.0_f32, border())).corner_radius(r(18)).inner_margin(Margin::same(18))
 }
 
 pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -289,7 +322,7 @@ pub fn panel<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 }
 
 pub fn page_title(ui: &mut Ui, title: &str, subtitle: &str) {
-    ui.label(RichText::new(title).font(bold(24.0)).color(strong()));
+    ui.label(RichText::new(title).font(bold(28.0)).color(strong()));
     if !subtitle.is_empty() {
         ui.add_space(2.0);
         ui.label(RichText::new(subtitle).size(13.5).color(muted()));
@@ -299,15 +332,16 @@ pub fn page_title(ui: &mut Ui, title: &str, subtitle: &str) {
 
 pub fn section(ui: &mut Ui, text: &str) {
     ui.add_space(14.0);
-    ui.label(RichText::new(text.to_uppercase()).font(semibold(11.0)).color(dim()).extra_letter_spacing(1.4));
+    ui.label(RichText::new(text).font(semibold(13.0)).color(muted()));
     ui.add_space(4.0);
 }
 
 pub fn setting_row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&mut Ui)) {
     Frame::new()
         .fill(card())
-        .corner_radius(r(10))
-        .inner_margin(Margin::symmetric(16, 12))
+        .stroke(Stroke::new(1.0_f32, border()))
+        .corner_radius(r(16))
+        .inner_margin(Margin::symmetric(18, 13))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -321,7 +355,7 @@ pub fn setting_row(ui: &mut Ui, title: &str, desc: &str, control: impl FnOnce(&m
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
             });
         });
-    ui.add_space(3.0);
+    ui.add_space(2.0);
 }
 
 // â”€â”€ Kontrolki â”€â”€
@@ -332,15 +366,18 @@ pub fn toggle(ui: &mut Ui, on: &mut bool) -> Response {
         *on = !*on;
         response.mark_changed();
     }
-    let t = ui.ctx().animate_bool_with_time(response.id, *on, 0.15);
-    let off = if palette().light { rgb(210, 210, 216) } else { rgb(44, 44, 50) };
+    let t = spring(ui.ctx(), response.id, if *on { 1.0 } else { 0.0 });
+    let off = if palette().light { rgb(210, 210, 216) } else { rgb(46, 46, 52) };
+    let k = t.clamp(0.0, 1.0);
     let p = ui.painter();
-    p.rect_filled(rect, r(12), lerp(off, accent(), t));
-    let x = egui::lerp(rect.left() + 12.0..=rect.right() - 12.0, t);
+    p.rect_filled(rect, r(12), lerp(off, accent(), k));
+    let x = rect.left() + 12.0 + (rect.width() - 24.0) * t.clamp(-0.06, 1.06);
     if pixel() {
         p.rect_filled(Rect::from_center_size(pos2(x, rect.center().y), vec2(16.0, 16.0)), 0.0, Color32::WHITE);
     } else {
-        p.circle_filled(pos2(x, rect.center().y), 9.0, Color32::WHITE);
+        // gałka rozciąga się w połowie drogi
+        let w = 18.0 + 5.0 * (4.0 * k * (1.0 - k));
+        p.rect_filled(Rect::from_center_size(pos2(x, rect.center().y), vec2(w, 18.0)), r(9), Color32::WHITE);
     }
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -350,14 +387,20 @@ pub fn primary(ui: &mut Ui, text: &str, size: Vec2) -> Response {
     let enabled = ui.is_enabled();
     let hover = ui.ctx().animate_bool_with_time(response.id, response.hovered() && enabled, 0.12);
     let fill = if enabled { lerp(accent(), lerp(accent(), Color32::WHITE, 0.10), hover) } else { lerp(accent(), bg(), 0.6) };
+    let grow = if pixel() { 0.0 } else { 2.0 * spring(ui.ctx(), response.id.with("grow"), if response.is_pointer_button_down_on() { -1.0 } else if response.hovered() && enabled { 1.0 } else { 0.0 }) };
+    let rect = rect.expand2(vec2(grow, grow * 0.6));
     let p = ui.painter();
-    p.rect_filled(rect, r(10), fill);
+    if !pixel() && enabled {
+        // miękka poświata pod pigułką
+        p.add(egui::Shadow { offset: [0, 4], blur: 18, spread: 0, color: alpha(accent(), 0.16 + 0.18 * hover) }.as_shape(rect, r(99)));
+    }
+    p.rect_filled(rect, r(99), fill);
     if pixel() {
         // obramowanie jak przycisk w grze
         p.rect_stroke(rect, 0.0, Stroke::new(2.0_f32, lerp(accent(), Color32::BLACK, 0.45)), StrokeKind::Inside);
         p.hline(rect.x_range().shrink(2.0), rect.top() + 3.0, Stroke::new(2.0_f32, alpha(Color32::WHITE, 0.25)));
     }
-    p.text(rect.center(), Align2::CENTER_CENTER, text, semibold((size.y * 0.3).clamp(12.0, 17.0)), Color32::WHITE);
+    p.text(rect.center(), Align2::CENTER_CENTER, text, semibold((size.y * 0.3).clamp(12.0, 17.0)), on(fill));
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -365,8 +408,8 @@ pub fn secondary(ui: &mut Ui, text: &str) -> Response {
     ui.add(
         egui::Button::new(RichText::new(text).font(semibold(13.5)).color(text_color()))
             .fill(card_hi())
-            .stroke(Stroke::NONE)
-            .corner_radius(r(9)),
+            .stroke(if pixel() { Stroke::NONE } else { Stroke::new(1.0_f32, border()) })
+            .corner_radius(r(99)),
     )
 }
 
@@ -377,9 +420,9 @@ fn text_color() -> Color32 {
 pub fn danger(ui: &mut Ui, text: &str) -> Response {
     ui.add(
         egui::Button::new(RichText::new(text).font(semibold(13.5)).color(DANGER))
-            .fill(alpha(DANGER, 0.10))
+            .fill(alpha(DANGER, 0.12))
             .stroke(Stroke::NONE)
-            .corner_radius(r(9)),
+            .corner_radius(r(99)),
     )
 }
 
@@ -387,7 +430,7 @@ pub fn icon_button(ui: &mut Ui, icon: &str, active: bool, tooltip: &str) -> Resp
     let (rect, response) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::click());
     let hover = ui.ctx().animate_bool_with_time(response.id, response.hovered(), 0.12);
     let fill = if active { alpha(accent(), 0.22) } else { hover_fill(hover * 1.4) };
-    ui.painter().rect_filled(rect, r(10), fill);
+    ui.painter().rect_filled(rect, r(18), fill);
     let color = if active { accent_text() } else { lerp(muted(), strong(), hover) };
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, icon, FontId::proportional(17.0), color);
     response.on_hover_text(tooltip).on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -407,16 +450,17 @@ pub fn chip(ui: &mut Ui, text: &str, color: Color32) {
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> bool {
     let mut changed = false;
     Frame::new()
-        .fill(lerp(card_hi(), bg(), 0.5))
-        .corner_radius(r(10))
+        .fill(if pixel() { lerp(card_hi(), bg(), 0.5) } else if palette().light { alpha(Color32::BLACK, 0.06) } else { alpha(Color32::BLACK, 0.3) })
+        .stroke(Stroke::new(1.0_f32, border()))
+        .corner_radius(r(99))
         .inner_margin(Margin::same(3))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             ui.horizontal(|ui| {
                 for (v, label) in options {
                     let selected = *value == *v;
-                    let text = RichText::new(*label).font(semibold(12.5)).color(if selected { Color32::WHITE } else { muted() });
-                    let b = egui::Button::new(text).fill(if selected { accent() } else { Color32::TRANSPARENT }).corner_radius(r(8));
+                    let text = RichText::new(*label).font(semibold(12.5)).color(if selected { on(accent()) } else { muted() });
+                    let b = egui::Button::new(text).fill(if selected { accent() } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).corner_radius(r(99));
                     if ui.add(b).clicked() && !selected {
                         *value = *v;
                         changed = true;
@@ -466,11 +510,11 @@ pub fn paint_logo(p: &egui::Painter, c: Pos2, size: f32) {
 /// `parallax` przesuwa warstwy za kursorem.
 pub fn backdrop(painter: &egui::Painter, rect: Rect, time: f64, stars: bool, parallax: Vec2) {
     let p = palette();
-    let top = if p.light { lerp(p.bg, accent(), 0.06) } else { lerp(rgb(13, 13, 15), accent(), 0.03) };
+    let top = if p.light { lerp(p.bg, accent(), 0.06) } else { lerp(rgb(9, 9, 11), accent(), 0.03) };
     let mut mesh = egui::Mesh::default();
     for (pos, color) in [
         (rect.left_top(), top),
-        (rect.right_top(), lerp(top, accent(), if p.light { 0.08 } else { 0.10 })),
+        (rect.right_top(), lerp(top, accent(), if p.light { 0.08 } else { 0.09 })),
         (rect.right_bottom(), p.bg),
         (rect.left_bottom(), p.bg),
     ] {
@@ -481,8 +525,8 @@ pub fn backdrop(painter: &egui::Painter, rect: Rect, time: f64, stars: bool, par
     painter.add(Shape::mesh(mesh));
 
     let glow = pos2(rect.right() - rect.width() * 0.27, rect.top() + rect.height() * 0.42) + parallax * 10.0;
-    radial_glow(painter, glow, rect.height() * 0.85, alpha(accent(), if p.light { 0.10 } else { 0.14 }));
-    radial_glow(painter, pos2(rect.left() + rect.width() * 0.15, rect.bottom()) - parallax * 6.0, rect.height() * 0.6, alpha(accent(), if p.light { 0.04 } else { 0.05 }));
+    radial_glow(painter, glow, rect.height() * 0.85, alpha(accent(), if p.light { 0.10 } else { 0.17 }));
+    radial_glow(painter, pos2(rect.left() + rect.width() * 0.15, rect.bottom()) - parallax * 6.0, rect.height() * 0.6, alpha(accent(), if p.light { 0.04 } else { 0.09 }));
 
     if stars && !p.light {
         let mut seed = 0x9E3779B9u32;

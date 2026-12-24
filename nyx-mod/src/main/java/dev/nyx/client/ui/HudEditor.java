@@ -77,8 +77,9 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             float h = hv(id, over, dt);
             float pad = 3;
             int fill = Draw.alpha(Draw.lerpColor(0x14FFFFFF, Draw.withAlpha(accent, 0x30), h), a);
-            Draw.rect(g, b.x() - pad, b.y() - pad, b.x() + b.w() + pad, b.y() + b.h() + pad, 8, fill);
-            outline(g, b.x() - pad, b.y() - pad, b.x() + b.w() + pad, b.y() + b.h() + pad, Draw.alpha(Draw.lerpColor(0x55FFFFFF, accent, h), a));
+            Draw.rect(g, b.x() - pad, b.y() - pad, b.x() + b.w() + pad, b.y() + b.h() + pad, 11, fill);
+            int edge = Draw.alpha(Draw.lerpColor(0x55FFFFFF, accent, h), a);
+            Draw.stroke(g, b.x() - pad, b.y() - pad, b.x() + b.w() + pad, b.y() + b.h() + pad, 11, edge, edge);
             // etykieta: nazwa + skala
             float s = NyxHud.pos(id)[2];
             String label = Component.translatable("nyx.hud." + id).getString() + "  " + Math.round(s * 100) + "%";
@@ -87,16 +88,16 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             float ly = b.y() + b.h() + pad + 3;
             if (ly + 12 > height - 40) ly = b.y() - pad - 15;
             float lx = Math.max(4, Math.min(width - lw - 4, b.x() + b.w() / 2 - lw / 2));
-            Draw.rect(g, lx, ly, lx + lw, ly + 12, 6, Draw.alpha(h > 0.5f ? accent : 0xCC101014, a));
-            Draw.string(g, lc, lx + lw / 2, ly + 3.2f, 0.66f, 0, Draw.alpha(h > 0.5f ? 0xFF0B0B0F : 0xFFFFFFFF, a));
+            Draw.rect(g, lx, ly, lx + lw, ly + 12, 6, Draw.alpha(Draw.lerpColor(0xD00C0C10, accent, h), a));
+            Draw.string(g, lc, lx + lw / 2, ly + 3.2f, 0.66f, 0, Draw.alpha(Draw.lerpColor(0xFFFFFFFF, Ui.on(accent), h), a));
         }
 
         // podpowiedź u góry
         Component tip = Draw.text(Component.translatable("nyx.hudEditor.tip"), Draw.REGULAR);
         float tw = Draw.width(tip, 0.72f) + 20, ty = height * 0.28f;
         if (drag == null) {
-            Draw.rect(g, width / 2f - tw / 2, ty, width / 2f + tw / 2, ty + 15, 7.5f, Draw.alpha(0xAA0B0B0F, a));
-            Draw.string(g, tip, width / 2f, ty + 4.2f, 0.72f, 0, Draw.alpha(0xCCFFFFFF, a));
+            Draw.frost(g, width / 2f - tw / 2, ty, width / 2f + tw / 2, ty + 18, 9, a, Draw.PILL);
+            Draw.string(g, tip, width / 2f, ty + 5.7f, 0.72f, 0, Draw.alpha(0xCCFFFFFF, a));
         }
 
         // pasek narzędzi na dole
@@ -111,8 +112,7 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             total += ws[i] + gap;
         }
         float bx = width / 2f - total / 2 - 6, by = height - 34 + (1 - a) * 20;
-        Draw.shadow(g, bx, by, bx + total + 12, by + bh + 12, 13, 6, Draw.alpha(0x80000000, a));
-        Draw.rect(g, bx, by, bx + total + 12, by + bh + 12, 13, Draw.alpha(0xE60B0B0F, a));
+        Draw.frost(g, bx, by, bx + total + 12, by + bh + 12, 16, a);
         float x = bx + 6;
         for (int i = 0; i < items.size(); i++) {
             String[] it = items.get(i);
@@ -120,28 +120,21 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             boolean over = mx >= x0 && mx < x1 && my >= y0 && my < y1 && drag == null;
             float h = hv("tb" + i, over, dt);
             boolean primary = it[0].equals("done");
-            int bg = primary ? accent : 0x16FFFFFF;
+            int bg = primary ? accent : Ui.FILL;
             Draw.rect(g, x0, y0, x1, y1, bh / 2, Draw.alpha(bg, a));
             if (h > 0.01f) Draw.rect(g, x0, y0, x1, y1, bh / 2, Draw.alpha(primary ? 0x22000000 : 0x14FFFFFF, a * h));
             float tx = x0 + 10;
             if (it[0].equals("el")) {
                 boolean on = NyxHud.visible(it[1]);
-                Draw.rect(g, x0 + 8, y0 + bh / 2 - 3.5f, x0 + 15, y0 + bh / 2 + 3.5f, 3.5f, Draw.alpha(on ? 0xFF4ADE80 : 0x44FFFFFF, a));
+                Draw.rect(g, x0 + 8, y0 + bh / 2 - 3.5f, x0 + 15, y0 + bh / 2 + 3.5f, 3.5f, Draw.alpha(on ? Ui.GREEN : 0x44FFFFFF, a));
                 tx = x0 + 20;
             }
             Draw.string(g, Draw.text(itemLabel(it), Draw.SEMIBOLD), tx, y0 + bh / 2 - 3.3f, 0.75f, -1,
-                    Draw.alpha(primary ? 0xFF0B0B0F : 0xFFFFFFFF, a));
+                    Draw.alpha(primary ? Ui.on(accent) : Ui.T1, a));
             clickRects.add(new float[]{x0, y0, x1, y1});
             clicks.add(() -> click(it));
             x += ws[i] + gap;
         }
-    }
-
-    private static void outline(GuiGraphics g, float x0, float y0, float x1, float y1, int c) {
-        g.fill((int) x0, (int) y0, (int) x1, (int) y0 + 1, c);
-        g.fill((int) x0, (int) y1 - 1, (int) x1, (int) y1, c);
-        g.fill((int) x0, (int) y0, (int) x0 + 1, (int) y1, c);
-        g.fill((int) x1 - 1, (int) y0, (int) x1, (int) y1, c);
     }
 
     private String itemLabel(String[] it) {

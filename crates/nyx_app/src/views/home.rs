@@ -6,17 +6,16 @@ use eframe::egui::{self, pos2, vec2, Align2, Color32, Rect, RichText, Sense, UiB
 
 impl NyxApp {
     /// Przesunięcie tła za kursorem (−1..1).
-    pub fn parallax(&self, ui: &egui::Ui, rect: Rect) -> egui::Vec2 {
+    pub fn parallax(&self, ctx: &egui::Context, rect: Rect) -> egui::Vec2 {
         if !self.settings.animations {
             return egui::Vec2::ZERO;
         }
-        let target = ui
-            .ctx()
+        let target = ctx
             .pointer_hover_pos()
             .map(|p| (p - rect.center()) / (rect.size() * 0.5))
             .unwrap_or_default();
-        let x = ui.ctx().animate_value_with_time(egui::Id::new("px"), target.x.clamp(-1.0, 1.0), 0.6);
-        let y = ui.ctx().animate_value_with_time(egui::Id::new("py"), target.y.clamp(-1.0, 1.0), 0.6);
+        let x = ctx.animate_value_with_time(egui::Id::new("px"), target.x.clamp(-1.0, 1.0), 0.6);
+        let y = ctx.animate_value_with_time(egui::Id::new("py"), target.y.clamp(-1.0, 1.0), 0.6);
         vec2(x, y)
     }
 
@@ -26,8 +25,7 @@ impl NyxApp {
         let strip_h = if self.instances.len() > 1 { 150.0 } else { 0.0 };
         let hero = Rect::from_min_max(full.min, pos2(full.right(), full.bottom() - strip_h));
 
-        let parallax = self.parallax(ui, full);
-        theme::backdrop(ui.painter(), full, time, self.settings.starfield, parallax);
+        let parallax = self.parallax(ui.ctx(), ui.ctx().screen_rect());
         if self.settings.starfield || self.settings.animations {
             crate::theme::animate(ui.ctx());
         }
@@ -48,8 +46,9 @@ impl NyxApp {
         if let Some(acc) = &account {
             let font = theme::semibold(13.5);
             let galley = ui.fonts(|f| f.layout_no_wrap(acc.name.clone(), font, Color32::WHITE));
-            let tag = Rect::from_center_size(pos2(model_rect.center().x, model_rect.top() + 2.0), galley.size() + vec2(18.0, 8.0));
-            ui.painter().rect_filled(tag, theme::r(6), theme::alpha(Color32::BLACK, 0.45));
+            let tag = Rect::from_center_size(pos2(model_rect.center().x, model_rect.top() + 2.0), galley.size() + vec2(24.0, 10.0));
+            ui.painter().rect_filled(tag, theme::r(20), theme::alpha(Color32::BLACK, 0.5));
+            theme::stroke_rect(ui.painter(), tag, 20, egui::Stroke::new(1.0_f32, theme::alpha(Color32::WHITE, 0.1)));
             ui.painter().galley(tag.center() - galley.size() / 2.0, galley, Color32::WHITE);
         }
 
@@ -69,7 +68,7 @@ impl NyxApp {
                 ui.add_space(10.0);
                 ui.label(RichText::new(t("Wybierz wersję Minecrafta – Nyx pobierze grę, Javę i biblioteki.")).size(15.0).color(theme::muted()));
                 ui.label(RichText::new(t("Zacznijmy grać")).font(theme::bold(46.0)).color(theme::strong()));
-                ui.label(RichText::new(t("WITAJ W NYX")).font(theme::semibold(12.0)).color(theme::accent_text()).extra_letter_spacing(1.5));
+                ui.label(RichText::new(t("Witaj w Nyx")).font(theme::semibold(14.0)).color(theme::accent_text()));
             }
             Some(inst) => {
                 ui.horizontal(|ui| {
@@ -116,8 +115,8 @@ impl NyxApp {
                 });
                 ui.add_space(2.0);
                 ui.label(RichText::new(&inst.name).font(theme::bold(46.0)).color(theme::strong()));
-                let label = if inst.last_played.is_some() { "OSTATNIO GRANE" } else { "GOTOWE DO GRY" };
-                ui.label(RichText::new(label).font(theme::semibold(12.0)).color(theme::accent_text()).extra_letter_spacing(1.5));
+                let label = if inst.last_played.is_some() { t("Ostatnio grane") } else { t("Gotowe do gry") };
+                ui.label(RichText::new(label).font(theme::semibold(14.0)).color(theme::accent_text()));
             }
         });
 
@@ -139,13 +138,14 @@ impl NyxApp {
                     ui.horizontal(|ui| {
                         for inst in list {
                             let active = Some(&inst.id) == selected_id.as_ref();
-                            let (rect, resp) = ui.allocate_exact_size(vec2(210.0, 82.0), Sense::click());
+                            let (rect, resp) = ui.allocate_exact_size(vec2(216.0, 88.0), Sense::click());
                             let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
-                            let rect = rect.translate(vec2(0.0, -2.0 * hover));
+                            let lift = theme::spring(ui.ctx(), resp.id.with("lift"), if resp.hovered() { 1.0 } else { 0.0 });
+                            let rect = rect.translate(vec2(0.0, 3.0 - 3.0 * lift));
                             let p = ui.painter();
-                            p.rect_filled(rect, theme::r(14), theme::lerp(theme::card(), theme::card_hi(), hover));
+                            p.rect_filled(rect, theme::r(18), theme::lerp(theme::card(), theme::card_hi(), hover));
                             let stroke = if active { egui::Stroke::new(1.5_f32, theme::accent()) } else { egui::Stroke::new(1.0_f32, theme::border()) };
-                            theme::stroke_rect(p, rect, 14, stroke);
+                            theme::stroke_rect(p, rect, 18, stroke);
                             let stripe = Rect::from_min_size(rect.min + vec2(14.0, 16.0), vec2(4.0, rect.height() - 32.0));
                             p.rect_filled(stripe, theme::r(2), theme::hash_color(&inst.mc_version));
                             p.text(rect.min + vec2(30.0, 22.0), Align2::LEFT_CENTER, &inst.name, theme::semibold(14.0), theme::strong());
@@ -154,7 +154,7 @@ impl NyxApp {
                             if hover > 0.01 {
                                 let c = pos2(rect.right() - 26.0, rect.center().y);
                                 p.circle_filled(c, 15.0, theme::alpha(theme::accent(), hover));
-                                p.text(c + vec2(1.0, 0.0), Align2::CENTER_CENTER, "▶", egui::FontId::proportional(12.0), theme::alpha(Color32::WHITE, hover));
+                                p.text(c + vec2(1.0, 0.0), Align2::CENTER_CENTER, "▶", egui::FontId::proportional(12.0), theme::alpha(theme::on(theme::accent()), hover));
                             }
                             let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(t("Kliknij – wybierz, dwuklik – graj"));
                             if resp.double_clicked() {

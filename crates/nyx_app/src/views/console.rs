@@ -33,9 +33,9 @@ impl NyxApp {
                 .cloned()
                 .collect();
             egui::Frame::new()
-                .fill(theme::lerp(theme::bg(), Color32::BLACK, if theme::palette().light { 0.0 } else { 0.25 }))
+                .fill(if theme::palette().light { theme::card() } else { theme::alpha(Color32::BLACK, 0.42) })
                 .stroke(egui::Stroke::new(1.0_f32, theme::border()))
-                .corner_radius(theme::r(14))
+                .corner_radius(theme::r(18))
                 .inner_margin(egui::Margin::same(14))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());

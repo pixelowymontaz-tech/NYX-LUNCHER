@@ -1,0 +1,20 @@
+## 1.0.30 A brand new look
+- The launcher, Nyx panel and main menu are rebuilt from scratch: dark glass, rounded cards and smooth animations
+- New main menu: one bar at the bottom and a small island with the time and music that expands on hover
+- The in-game Dynamic Island is smaller and shows a card when the song changes
+- Stats, armor and inventory share one glass style
+- New lock screen with a music player
+- The launcher shows what is new after every update
+
+## 1.0.29 New skies and clouds
+- 12 new high quality skies (25 in total)
+- Custom Sky also works on Minecraft 1.21.4
+- New option: turn off Minecraft clouds (in Custom Sky and the Performance tab)
+
+## 1.0.28 More FPS
+- Fake chunks (Distant Horizons) removed, your worlds are untouched
+
+## 1.0.27 Knives
+- Spin with the right mouse button, every model spins differently
+- 3 new models: Tanto, Kukri and a hook knife
+- New sounds

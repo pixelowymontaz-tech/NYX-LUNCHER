@@ -1,0 +1,20 @@
+## 1.0.30 Całkiem nowy wygląd
+- Launcher, panel Nyx i menu główne zrobione od nowa: ciemne szkło, zaokrąglone karty i płynne animacje
+- Nowe menu główne: jeden pasek na dole i mała wyspa z godziną i muzyką, która rozwija się po najechaniu
+- Dynamic Island w grze jest mniejsza i pokazuje kartę przy zmianie piosenki
+- Statystyki, zbroja i ekwipunek w jednym stylu ze szkła
+- Nowy ekran blokady z odtwarzaczem
+- Po każdej aktualizacji launcher pokazuje, co doszło
+
+## 1.0.29 Nowe nieba i chmury
+- 12 nowych nieb w wysokiej jakości (razem 25)
+- Custom Sky działa też na Minecraft 1.21.4
+- Nowa opcja: wyłącz chmury Minecrafta (w Custom Sky i w zakładce Wydajność)
+
+## 1.0.28 Więcej FPS
+- Usunięte fake chunki (Distant Horizons), światy zostają nietknięte
+
+## 1.0.27 Noże
+- Kręcenie na prawy przycisk myszy, każdy model kręci się inaczej
+- 3 nowe modele: Tanto, Kukri i nóż z hakiem
+- Nowe dźwięki

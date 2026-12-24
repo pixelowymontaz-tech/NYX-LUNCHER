@@ -65,6 +65,8 @@ pub struct Settings {
     // ── Stan ──
     pub selected_instance: Option<String>,
     pub onboarded: bool,
+    /// Wersja launchera, której listę zmian użytkownik już widział.
+    pub seen_version: String,
 }
 
 impl Default for Settings {
@@ -101,6 +103,7 @@ impl Default for Settings {
             start_maximized: false,
             selected_instance: None,
             onboarded: false,
+            seen_version: String::new(),
         }
     }
 }

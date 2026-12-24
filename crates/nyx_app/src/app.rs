@@ -200,6 +200,8 @@ pub struct NyxApp {
     pub catalog_requested: bool,
     pub started: Instant,
     pub splash_done: bool,
+    /// Otwarte okno „Co nowego”: pokazuje wersje nowsze niż ta.
+    pub news: Option<String>,
     /// Ekran instalatora / deinstalatora (Windows).
     pub setup: Option<crate::installer::Setup>,
     /// Import ustawień MC z innych launcherów.
@@ -279,6 +281,7 @@ impl NyxApp {
             catalog_requested: false,
             started: Instant::now(),
             splash_done: false,
+            news: None,
             setup: crate::installer::startup(),
             opt_sources: None,
             opt_pick: 0,
@@ -326,6 +329,7 @@ impl NyxApp {
                 crate::i18n::set_language(&lang);
             }
         }
+        app.init_news();
         app.load_metadata();
         app.check_update();
         app
@@ -377,7 +381,7 @@ impl NyxApp {
             .anchor(Align2::LEFT_BOTTOM, vec2(18.0, -18.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                theme::card_frame().fill(theme::surface()).show(ui, |ui| {
+                theme::card_frame().fill(island_fill()).corner_radius(theme::r(22)).show(ui, |ui| {
                     ui.set_width(300.0);
                     match &state {
                         UpdateState::Downloading(v, f) => {
@@ -1088,11 +1092,11 @@ impl NyxApp {
 
     fn navbar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("navbar")
-            .exact_height(62.0)
-            .frame(Frame::new().fill(theme::bar()).inner_margin(Margin::symmetric(18, 0)))
+            .exact_height(68.0)
+            .show_separator_line(theme::pixel())
+            .frame(Frame::new().fill(if theme::pixel() { theme::bar() } else { Color32::TRANSPARENT }).inner_margin(Margin::symmetric(22, 0)))
             .show(ctx, |ui| {
                 let full = ui.max_rect();
-                ui.painter().hline(full.x_range(), full.bottom(), egui::Stroke::new(1.0_f32, theme::border()));
 
                 // lewo: logo
                 ui.horizontal_centered(|ui| {
@@ -1115,8 +1119,26 @@ impl NyxApp {
                     .collect();
                 let total: f32 = widths.iter().sum::<f32>() + 6.0 * (tabs.len() as f32 - 1.0) + 8.0;
                 let bar = Rect::from_center_size(full.center(), vec2(total, 40.0));
-                ui.painter().rect_filled(bar, theme::r(12), theme::lerp(theme::card(), theme::bar(), 0.3));
+                ui.painter().rect_filled(bar, theme::r(20), theme::card());
+                theme::stroke_rect(ui.painter(), bar, 20, egui::Stroke::new(1.0_f32, theme::border()));
                 let mut x = bar.left() + 4.0;
+
+                // jedna pigułka przeskakuje na sprężynie między zakładkami
+                let active_tab = tabs.iter().position(|(_, v)| *v == self.view || (matches!(self.view, View::Instance(_)) && *v == View::Versions));
+                let pill = egui::Id::new("nav_pill");
+                let shown = ctx.animate_bool_with_time(pill.with("on"), active_tab.is_some(), 0.18);
+                let left = |i: usize| x + widths[..i].iter().sum::<f32>() + 6.0 * i as f32;
+                let last: usize = ctx.data_mut(|d| {
+                    let slot = d.get_temp_mut_or::<usize>(pill.with("last"), active_tab.unwrap_or(0));
+                    *slot = active_tab.unwrap_or(*slot);
+                    *slot
+                });
+                let (px, pw) = (theme::spring(ctx, pill.with("x"), left(last)), theme::spring(ctx, pill.with("w"), widths[last]));
+                if shown > 0.0 {
+                    let r = Rect::from_min_size(pos2(px, bar.top() + 4.0), vec2(pw.max(20.0), 32.0));
+                    ui.painter().rect_filled(r, theme::r(16), theme::alpha(theme::card_hi(), shown));
+                    theme::stroke_rect(ui.painter(), r, 16, egui::Stroke::new(1.0_f32, theme::alpha(theme::border(), shown)));
+                }
                 for ((label, view), w) in tabs.iter().zip(&widths) {
                     let rect = Rect::from_min_size(pos2(x, bar.top() + 4.0), vec2(*w, 32.0));
                     x += w + 6.0;
@@ -1128,13 +1150,8 @@ impl NyxApp {
                     let resp = ui.interact(rect, id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
                     let t = ctx.animate_bool_with_time(id, active, 0.18);
                     let h = ctx.animate_bool_with_time(id.with("h"), resp.hovered(), 0.1);
-                    if t > 0.0 {
-                        ui.painter().rect_filled(rect, theme::r(9), theme::alpha(theme::card_hi(), t));
-                        // mała kreska w kolorze akcentu pod aktywną zakładką
-                        let dot = Rect::from_center_size(pos2(rect.center().x, rect.bottom() - 3.5), vec2(14.0 * t, 2.0));
-                        ui.painter().rect_filled(dot, theme::r(1), theme::alpha(theme::accent_text(), t));
-                    } else if h > 0.0 {
-                        ui.painter().rect_filled(rect, theme::r(9), theme::hover_fill(h));
+                    if h > 0.0 && !active {
+                        ui.painter().rect_filled(rect, theme::r(16), theme::hover_fill(h));
                     }
                     let color = theme::lerp(theme::lerp(theme::muted(), theme::text(), h), theme::strong(), t);
                     ui.painter().text(rect.center(), Align2::CENTER_CENTER, *label, font.clone(), color);
@@ -1146,8 +1163,11 @@ impl NyxApp {
                 // prawo: konsola, ustawienia, konto
                 let right = Rect::from_min_max(pos2(bar.right() + 10.0, full.top()), full.right_bottom());
                 ui.allocate_new_ui(egui::UiBuilder::new().max_rect(right).layout(egui::Layout::right_to_left(egui::Align::Center)), |ui| {
-                    self.account_button(ui);
+                    // szklana pigułka pod ikonami: rozmiar znamy dopiero po ich ułożeniu
+                    let glass = ui.painter().add(egui::Shape::Noop);
+                    ui.spacing_mut().item_spacing.x = 4.0;
                     ui.add_space(4.0);
+                    self.account_button(ui);
                     let in_settings = matches!(self.view, View::Settings(_));
                     if theme::icon_button(ui, "⚙", in_settings, t("Ustawienia")).clicked() {
                         self.go(View::Settings(SettingsPage::Appearance));
@@ -1156,7 +1176,14 @@ impl NyxApp {
                     if theme::icon_button(ui, "🖥", self.view == View::Console, t("Konsola")).clicked() {
                         self.go(View::Console);
                     }
+                    let x0 = ui.cursor().right();
+                    let area = Rect::from_center_size(pos2((x0 + right.right()) / 2.0, bar.center().y), vec2(right.right() - x0, 44.0));
+                    ui.painter().set(
+                        glass,
+                        egui::epaint::RectShape::new(area, theme::r(22), theme::card(), egui::Stroke::new(1.0_f32, theme::border()), egui::StrokeKind::Inside),
+                    );
                     if running {
+                        ui.add_space(8.0);
                         ui.label(RichText::new(t("• w grze")).font(theme::semibold(12.0)).color(theme::OK));
                     }
                 });
@@ -1170,8 +1197,8 @@ impl NyxApp {
 
         let (rect, resp) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::click());
         let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.1);
-        ui.painter().rect_filled(rect.expand(2.0 * hover), theme::r(10), theme::alpha(theme::accent(), 0.35 * hover));
-        skin::paint_face(ui.painter(), rect.shrink(3.0), &skin.skin);
+        ui.painter().rect_filled(rect, theme::r(18), theme::hover_fill(1.6 * hover));
+        skin::paint_face(ui.painter(), rect.shrink(6.0), &skin.skin);
         let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
         if resp.clicked() {
             ui.memory_mut(|m| m.toggle_popup(popup_id));
@@ -1235,7 +1262,7 @@ impl NyxApp {
         let toasts: Vec<(String, bool, f32)> = s.toasts.iter().map(|t| (t.text.clone(), t.error, t.at.elapsed().as_secs_f32())).collect();
         drop(s);
         egui::Area::new(egui::Id::new("toasts"))
-            .anchor(Align2::RIGHT_TOP, vec2(-18.0, 74.0))
+            .anchor(Align2::CENTER_TOP, vec2(0.0, 74.0))
             .order(egui::Order::Foreground)
             .interactable(false)
             .show(ctx, |ui| {
@@ -1244,13 +1271,13 @@ impl NyxApp {
                     ui.set_opacity(fade);
                     let color = if *error { theme::DANGER } else { theme::OK };
                     Frame::new()
-                        .fill(theme::surface())
-                        .stroke(egui::Stroke::new(1.0_f32, theme::alpha(color, 0.35)))
-                        .corner_radius(theme::r(12))
-                        .inner_margin(Margin::symmetric(14, 10))
+                        .fill(island_fill())
+                        .stroke(egui::Stroke::new(1.0_f32, theme::border()))
+                        .corner_radius(theme::r(20))
+                        .inner_margin(Margin::symmetric(18, 10))
                         .shadow(egui::Shadow { offset: [0, 6], blur: 20, spread: 0, color: theme::alpha(Color32::BLACK, 0.4) })
                         .show(ui, |ui| {
-                            ui.set_max_width(340.0);
+                            ui.set_max_width(420.0);
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(if *error { "✖" } else { "✔" }).color(color));
                                 ui.label(RichText::new(text).size(13.0));
@@ -1271,10 +1298,10 @@ impl NyxApp {
         let Some((title, stage, done, total)) = task else { return };
         let time = ctx.input(|i| i.time);
         egui::Area::new(egui::Id::new("task"))
-            .anchor(Align2::RIGHT_BOTTOM, vec2(-18.0, -18.0))
+            .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -18.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                theme::card_frame().fill(theme::surface()).show(ui, |ui| {
+                theme::card_frame().fill(island_fill()).corner_radius(theme::r(22)).show(ui, |ui| {
                     ui.set_width(300.0);
                     ui.horizontal(|ui| {
                         ui.add(egui::Spinner::new().color(theme::accent()));
@@ -1305,6 +1332,13 @@ impl eframe::App for NyxApp {
             return;
         }
 
+        // wspólne tło pod całym oknem – pasek i karty są z przezroczystego szkła
+        let screen = ctx.screen_rect();
+        let scenic = matches!(self.view, View::Home | View::Wardrobe);
+        let parallax = if scenic { self.parallax(ctx, screen) } else { egui::Vec2::ZERO };
+        let time = ctx.input(|i| i.time);
+        theme::backdrop(&ctx.layer_painter(egui::LayerId::background()), screen, time, scenic && self.settings.starfield, parallax);
+
         self.navbar(ctx);
         let fade = if self.settings.animations {
             (self.view_since.elapsed().as_secs_f32() / 0.2).min(1.0)
@@ -1315,7 +1349,7 @@ impl eframe::App for NyxApp {
             ctx.request_repaint_after(Duration::from_millis(16));
         }
 
-        egui::CentralPanel::default().frame(Frame::new().fill(theme::bg())).show(ctx, |ui| {
+        egui::CentralPanel::default().frame(Frame::new()).show(ctx, |ui| {
             ui.set_opacity(fade);
             let view = self.view.clone();
             match view {
@@ -1329,9 +1363,15 @@ impl eframe::App for NyxApp {
             }
         });
         self.floating_task(ctx);
+        self.news_modal(ctx);
         self.update_banner(ctx);
         self.toasts(ctx);
     }
+}
+
+/// Tło kapsułek nad treścią (powiadomienia, postęp): prawie kryjące, żeby tekst był czytelny.
+fn island_fill() -> Color32 {
+    theme::alpha(theme::surface(), if theme::pixel() { 1.0 } else { 0.95 })
 }
 
 /// Wspólny margines stron.

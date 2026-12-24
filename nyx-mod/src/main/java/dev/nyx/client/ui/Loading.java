@@ -64,7 +64,7 @@ public final class Loading {
         float cw = Math.min(280, w - 40), ch = 92;
         float lift = (1 - Draw.ease(Math.min(1, t / 0.6f))) * 14;
         float cx0 = w / 2f - cw / 2, cy0 = h / 2f - ch / 2 + lift, cx1 = cx0 + cw, cy1 = cy0 + ch;
-        Draw.frost(g, cx0, cy0, cx1, cy1, 18, a, 0xA00A0A0E);
+        Draw.frost(g, cx0, cy0, cx1, cy1, 20, a);
         int accent = th.accent();
 
         // pierścień: postęp albo kręcące się kropki
@@ -73,7 +73,7 @@ public final class Loading {
         ring(g, rcx, rcy, 17, t, progress >= 0 ? shown : -1, accent, a);
         if (serverCard && server != null) {
             Identifier icon = Favorites.icon(server);
-            if (icon != null) Draw.image(g, icon, rcx - 9, rcy - 9, 18, 18, 64, 64, Draw.alpha(0xFFFFFFFF, a));
+            if (icon != null) Draw.image(g, icon, rcx - 9, rcy - 9, 18, 18, 64, 64, Draw.alpha(0xFFFFFFFF, a), 5);
         } else if (progress >= 0) {
             Component pct = Draw.text(Math.round(shown * 100) + "%", Draw.BOLD);
             Draw.string(g, pct, rcx, rcy - 3.5f, 0.75f, 0, Draw.alpha(0xFFFFFFFF, a));
@@ -104,7 +104,8 @@ public final class Loading {
                 float bx = b.getX(), byy = Math.max(b.getY(), cy1 + 14), bw = b.getWidth(), bh = b.getHeight();
                 b.setY((int) byy);
                 boolean over = mx >= bx && mx < bx + bw && my >= byy && my < byy + bh;
-                Draw.rect(g, bx, byy, bx + bw, byy + bh, bh / 2, Draw.alpha(over ? 0x30FFFFFF : 0x1AFFFFFF, a));
+                Draw.frost(g, bx, byy, bx + bw, byy + bh, bh / 2, a, Draw.PILL);
+                if (over) Draw.rect(g, bx, byy, bx + bw, byy + bh, bh / 2, Draw.alpha(0x1CFFFFFF, a));
                 Draw.string(g, Draw.text(b.getMessage().getString(), Draw.SEMIBOLD), bx + bw / 2, byy + bh / 2 - 3.5f, 0.85f, 0,
                         Draw.alpha(0xFFFFFFFF, a));
             }

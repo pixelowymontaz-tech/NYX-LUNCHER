@@ -69,9 +69,10 @@ public class HeartEditor extends dev.nyx.client.compat.NyxScreen {
         boolean over = mx >= x0 && mx < x1 && my >= y0 && my < y1;
         float h = hv(key, over, dt);
         int accent = Theme.current().accent() | 0xFF000000;
-        Draw.rect(g, x0, y0, x1, y1, (y1 - y0) / 2, Draw.alpha(active ? accent : 0x1EFFFFFF + ((int) (h * 0x16) << 24), a));
+        Draw.rect(g, x0, y0, x1, y1, (y1 - y0) / 2, Draw.alpha(active ? accent : Draw.lerpColor(Ui.FILL_HI, 0x36FFFFFF, h), a));
+        if (!active) Draw.stroke(g, x0, y0, x1, y1, (y1 - y0) / 2, Draw.alpha(0x2CFFFFFF, a), Draw.alpha(0x0EFFFFFF, a));
         Draw.string(g, Draw.text(Component.translatable("nyx.heartEditor." + key), Draw.SEMIBOLD), (x0 + x1) / 2, (y0 + y1) / 2 - 3.5f, 0.72f, 0,
-                Draw.alpha(active ? 0xFF0B0B0F : 0xFFFFFFFF, a));
+                Draw.alpha(active ? Ui.on(accent) : Ui.T1, a));
         rects.add(new float[]{x0, y0, x1, y1});
         actions.add(run);
     }
@@ -106,7 +107,7 @@ public class HeartEditor extends dev.nyx.client.compat.NyxScreen {
         float tw = size / 2 - 3;
         button(g, "full", gx, gy - 26, gx + tw, gy - 10, tab == 0, mx, my, dt, a, () -> tab = 0);
         button(g, "empty", gx + tw + 6, gy - 26, gx + size, gy - 10, tab == 1, mx, my, dt, a, () -> tab = 1);
-        Draw.rect(g, gx - 6, gy - 6, gx + size + 6, gy + size + 6, 10, Draw.alpha(0x14FFFFFF, a));
+        Draw.card(g, gx - 7, gy - 7, gx + size + 7, gy + size + 7, 13, a);
         int[] px = cur();
         for (int y = 0; y < S; y++) {
             for (int x = 0; x < S; x++) {

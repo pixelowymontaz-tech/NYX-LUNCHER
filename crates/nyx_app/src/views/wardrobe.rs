@@ -8,9 +8,7 @@ use nyx_auth::AccountKind;
 impl NyxApp {
     pub fn wardrobe_view(&mut self, ui: &mut egui::Ui) {
         let full = ui.max_rect();
-        let time = ui.input(|i| i.time);
-        let parallax = self.parallax(ui, full);
-        theme::backdrop(ui.painter(), full, time, self.settings.starfield, parallax);
+        theme::animate(ui.ctx());
 
         let account = self.accounts.selected().cloned();
         let skin = self.skin_for(account.as_ref());
@@ -38,9 +36,9 @@ impl NyxApp {
 
         ui.allocate_new_ui(UiBuilder::new().max_rect(panel), |ui| {
             egui::Frame::new()
-                .fill(theme::alpha(theme::surface(), 0.92))
+                .fill(if theme::pixel() { theme::surface() } else { theme::card() })
                 .stroke(egui::Stroke::new(1.0_f32, theme::border()))
-                .corner_radius(theme::r(20))
+                .corner_radius(theme::r(24))
                 .inner_margin(egui::Margin::same(22))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());

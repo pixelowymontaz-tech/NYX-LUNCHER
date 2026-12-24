@@ -34,9 +34,9 @@ import java.util.function.Supplier;
 
 /**
  * Menu główne Nyx.
- * Ekran blokady: data, duży zegar z glitchem i karta muzyki – kliknięcie odblokowuje.
- * Ekran główny: ciemne okrągłe przyciski, ulubione serwery, mini odtwarzacz.
- * Panele z matowego, ciemnego szkła (rozmyta tapeta pod spodem).
+ * Ekran blokady: data, duży zegar i karta muzyki – kliknięcie odblokowuje.
+ * Ekran główny: mała wyspa z godziną i muzyką, a na dole ulubione serwery i dok.
+ * Wszystko z matowego, ciemnego szkła (rozmyta tapeta pod spodem).
  */
 public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
     private static boolean unlockedOnce;
@@ -95,6 +95,7 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         skin = C.skin(mc);
         NowPlaying.start();
         Favorites.reload();
+        Ui.forget();
         buttons.clear();
         buttons.add(new Btn("single", "nyx.menu.single", () -> mc.setScreen(new SelectWorldScreen(this))));
         buttons.add(new Btn("multi", "nyx.menu.multi", this::openServers));
@@ -162,11 +163,15 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
     }
 
     private float bounce(String key, boolean over) {
-        return spring(key, 1).update(over ? 1.12f : 1f, dt, 300, 15);
+        return bounce(key, over, 1.12f);
+    }
+
+    private float bounce(String key, boolean over, float to) {
+        return spring(key, 1).update(over ? to : 1f, dt, 300, 16);
     }
 
     private void press(String key) {
-        spring(key, 1).v -= 5f;
+        spring(key, 1).v -= key.equals("btnsingle") || key.equals("btnmulti") ? 1.2f : 5f;
     }
 
     private float hov(String key, boolean over) {
@@ -241,7 +246,7 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
             petals.render(g, 0.9f - lock * 0.3f, t.petal());
             //#endif
         }
-        if (lock > 0.01f) scanlines(g, lock);
+        if (lock > 0.01f && cfg.glitch) scanlines(g, lock);
         if (glitch > 0) glitchBands(g, t);
         if (intro < 1) {
             g.fill(0, 0, width, height, Draw.alpha(0xFF000000, 1 - Draw.ease(intro)));
@@ -374,11 +379,12 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
                 Draw.alpha(0x99FFFFFF, a * (0.5f + 0.5f * pulse)));
 
         float cardY = hy + 16 * ui;
-        float cw = Math.max(180, Math.min(270, width * 0.28f));
+        float cw = Math.max(224, Math.min(270, width * 0.28f));
         float x0 = width / 2f - cw / 2 + jx * 1.5f;
         boolean music = MenuConfig.get().music && NowPlaying.active;
         if (music) {
-            musicCard(g, x0, cardY, cw, a, mouseX, mouseY, true);
+            Draw.frost(g, x0, cardY, x0 + cw, cardY + MUSIC_H, 20, a, Draw.PILL);
+            player(g, x0, cardY, cw, 1, a, mouseX, mouseY, !unlocked);
             userChip(g, 10, height - 30 - lift, a);
         } else {
             userCard(g, x0, cardY, cw, a);
@@ -386,270 +392,276 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
     }
 
     private void userCard(GuiGraphics g, float x0, float y, float cw, float a) {
-        float ch = 44;
-        Draw.frost(g, x0, y, x0 + cw, y + ch, 14, a);
-        int head = 28;
-        PlayerFaceRenderer.draw(g, skin.get(), Math.round(x0 + 8), Math.round(y + 8), head, Draw.alpha(0xFFFFFFFF, a));
-        float tx = x0 + 16 + head;
-        Draw.string(g, Draw.text(Minecraft.getInstance().getUser().getName(), Draw.SEMIBOLD), tx, y + 12, 0.95f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, Draw.text(Component.translatable("nyx.lock.welcome"), Draw.REGULAR), tx, y + 24, 0.8f, -1, Draw.alpha(0x99FFFFFF, a));
+        float ch = 48;
+        Draw.frost(g, x0, y, x0 + cw, y + ch, 16, a, Draw.PILL);
+        PlayerFaceRenderer.draw(g, skin.get(), Math.round(x0 + 11), Math.round(y + 11), 26, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, Ui.clip(Minecraft.getInstance().getUser().getName(), Draw.SEMIBOLD, 0.95f, cw - 60), x0 + 47, y + 14, 0.95f, -1, Draw.alpha(Ui.T1, a));
+        Draw.string(g, Draw.text(Component.translatable("nyx.lock.welcome"), Draw.REGULAR), x0 + 47, y + 26.5f, 0.76f, -1, Draw.alpha(Ui.T2, a));
     }
 
     private void userChip(GuiGraphics g, float x, float y, float a) {
         Component name = Draw.text(Minecraft.getInstance().getUser().getName(), Draw.SEMIBOLD);
-        float w = Draw.width(name, 0.8f) + 30;
-        Draw.frost(g, x, y, x + w, y + 20, 10, a);
-        PlayerFaceRenderer.draw(g, skin.get(), Math.round(x + 5), Math.round(y + 5), 10, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, name, x + 20, y + 6.5f, 0.8f, -1, Draw.alpha(0xE0FFFFFF, a));
+        float w = Draw.width(name, 0.78f) + 32;
+        Draw.frost(g, x, y, x + w, y + 20, 10, a, Draw.PILL);
+        PlayerFaceRenderer.draw(g, skin.get(), Math.round(x + 6), Math.round(y + 5), 10, Draw.alpha(0xFFFFFFFF, a));
+        Draw.string(g, name, x + 21, y + 6.4f, 0.78f, -1, Draw.alpha(0xE0FFFFFF, a));
     }
 
-    /** Karta muzyki: duża (ekran blokady) albo kompaktowa (róg ekranu głównego). */
-    private void musicCard(GuiGraphics g, float x0, float y0, float w, float a, int mouseX, int mouseY, boolean big) {
-        float h = big ? 86 : 42;
-        float x1 = x0 + w, y1 = y0 + h;
-        Draw.frost(g, x0, y0, x1, y1, big ? 16 : 13, a);
-        float as = big ? 40 : 28, ax = x0 + (big ? 10 : 7), ay = y0 + (big ? 10 : 7);
+    private static final float MUSIC_H = 92;
+
+    /** Odtwarzacz: okładka, tytuł, postęp i sterowanie – ta sama treść na ekranie blokady i w rozwiniętej wyspie. */
+    private void player(GuiGraphics g, float x0, float y0, float w, float s, float a, int mouseX, int mouseY, boolean live) {
+        float x1 = x0 + w, as = 38 * s, ax = x0 + 12 * s, ay = y0 + 12 * s;
+        art(g, ax, ay, as, 9 * s, a);
+        float tx = ax + as + 10 * s, right = x1 - 14 * s;
+        Draw.string(g, Ui.clip(NowPlaying.title, Draw.SEMIBOLD, 0.94f * s, right - tx - 20 * s), tx, ay + 7 * s, 0.94f * s, -1, Draw.alpha(Ui.T1, a));
+        Draw.string(g, Ui.clip(NowPlaying.artist, Draw.REGULAR, 0.76f * s, right - tx - 20 * s), tx, ay + 20 * s, 0.76f * s, -1, Draw.alpha(Ui.T2, a));
+        Ui.equalizer(g, right - 12, ay + 12 * s, 9 * s, Draw.alpha(NowPlaying.isSpotify() ? 0xFF1ED760 : Ui.accent(), a), NowPlaying.playing);
+        double pos = NowPlaying.position(), dur = NowPlaying.duration();
+        float px0 = x0 + 14 * s, py = y0 + 58 * s, f = dur > 0 ? (float) Math.min(1, pos / dur) : 0, small = Math.max(0.52f, 0.6f * s);
+        Draw.rect(g, px0, py, right, py + 3 * s, 1.5f * s, Draw.alpha(0x26FFFFFF, a));
+        Draw.rect(g, px0, py, px0 + Math.max(3, (right - px0) * f), py + 3 * s, 1.5f * s, Draw.alpha(0xF0FFFFFF, a));
+        Draw.string(g, Draw.text(NowPlaying.time(pos), Draw.REGULAR), px0, py + 9 * s, small, -1, Draw.alpha(Ui.T3, a));
+        Draw.string(g, Draw.text(NowPlaying.time(dur), Draw.REGULAR), right, py + 9 * s, small, 1, Draw.alpha(Ui.T3, a));
+        float cy = y0 + 77 * s, cx = x0 + w / 2;
+        mediaButton(g, "prev", cx - 28 * s, cy, 5.5f * s, a, mouseX, mouseY, live, () -> NowPlaying.command("prev"));
+        mediaButton(g, NowPlaying.playing ? "pause" : "play", cx, cy, 7 * s, a, mouseX, mouseY, live, () -> NowPlaying.command("toggle"));
+        mediaButton(g, "next", cx + 28 * s, cy, 5.5f * s, a, mouseX, mouseY, live, () -> NowPlaying.command("next"));
+    }
+
+    private void art(GuiGraphics g, float x, float y, float s, float r, float a) {
         Identifier art = NowPlaying.art();
         if (art != null) {
-            Draw.image(g, art, ax, ay, as, as, 256, 256, Draw.alpha(0xFFFFFFFF, a));
+            Draw.image(g, art, x, y, s, s, 256, 256, Draw.alpha(0xFFFFFFFF, a), r);
         } else {
-            Draw.rect(g, ax, ay, ax + as, ay + as, 7, Draw.alpha(0x30FFFFFF, a));
-            float is = as * 0.45f;
-            Draw.image(g, Draw.tex("icon_note"), ax + as / 2 - is / 2, ay + as / 2 - is / 2, is, is, 128, 128, Draw.alpha(0xCCFFFFFF, a));
-        }
-        float tx = ax + as + 9, right = x1 - (big ? 26 : 30);
-        Draw.string(g, clip(NowPlaying.title, Draw.SEMIBOLD, 0.95f, right - tx), tx, ay + (big ? 6 : 3.5f), 0.95f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, clip(NowPlaying.artist, Draw.REGULAR, 0.8f, right - tx), tx, ay + (big ? 18 : 15.5f), 0.8f, -1, Draw.alpha(0x99FFFFFF, a));
-        if (big) {
-            // korektor w rogu (zielony dla Spotify)
-            int eq = NowPlaying.isSpotify() ? 0xFF1ED760 : 0xFFFFFFFF;
-            for (int i = 0; i < 3; i++) {
-                float bh = NowPlaying.playing ? 2 + 5 * (0.5f + 0.5f * (float) Math.sin(time * (7 + i * 2.3f) + i * 1.9f)) : 2;
-                float bx = x1 - 20 + i * 3.6f;
-                Draw.rect(g, bx, y0 + 18 - bh, bx + 2.2f, y0 + 18, 1.1f, Draw.alpha(eq, a));
-            }
-            double pos = NowPlaying.position(), dur = NowPlaying.duration();
-            float px0 = x0 + 12, px1 = x1 - 12, py = y0 + 58;
-            float f = dur > 0 ? (float) Math.min(1, pos / dur) : 0;
-            Draw.rect(g, px0, py, px1, py + 2.5f, 1.25f, Draw.alpha(0x30FFFFFF, a));
-            Draw.rect(g, px0, py, px0 + (px1 - px0) * f, py + 2.5f, 1.25f, Draw.alpha(0xF0FFFFFF, a));
-            Draw.string(g, Draw.text(NowPlaying.time(pos), Draw.REGULAR), px0, py + 5, 0.6f, -1, Draw.alpha(0x88FFFFFF, a));
-            Draw.string(g, Draw.text(NowPlaying.time(dur), Draw.REGULAR), px1, py + 5, 0.6f, 1, Draw.alpha(0x88FFFFFF, a));
-            float cy = y1 - 12, cx = x0 + w / 2;
-            mediaButton(g, "prev", cx - 26, cy, 6, a, mouseX, mouseY, () -> NowPlaying.command("prev"));
-            mediaButton(g, NowPlaying.playing ? "pause" : "play", cx, cy, 8, a, mouseX, mouseY, () -> NowPlaying.command("toggle"));
-            mediaButton(g, "next", cx + 26, cy, 6, a, mouseX, mouseY, () -> NowPlaying.command("next"));
-        } else {
-            mediaButton(g, NowPlaying.playing ? "pause" : "play", x1 - 16, y0 + h / 2, 7, a, mouseX, mouseY, () -> NowPlaying.command("toggle"));
+            Draw.card(g, x, y, x + s, y + s, r, a);
+            Ui.icon(g, "icon_note", x + s / 2, y + s / 2, s * 0.5f, Draw.alpha(0xCCFFFFFF, a));
         }
     }
 
-    private void mediaButton(GuiGraphics g, String icon, float cx, float cy, float r, float a, int mouseX, int mouseY, Runnable action) {
-        boolean over = in(mouseX, mouseY, cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4);
-        String key = "media_" + icon + (int) cx;
-        float h = hov(key, over);
-        float sc = bounce(key, over);
-        if (h > 0.01f) {
-            Draw.rect(g, cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4, r + 4, Draw.alpha(0x22FFFFFF, a * h));
-        }
-        float rr = r * sc;
-        Draw.image(g, Draw.tex("icon_" + icon), cx - rr, cy - rr, rr * 2, rr * 2, 128, 128, Draw.alpha(0xF0FFFFFF, a));
-        hits.add(new Hit(cx - r - 4, cy - r - 4, cx + r + 4, cy + r + 4, () -> {
+    private void mediaButton(GuiGraphics g, String icon, float cx, float cy, float r, float a, int mouseX, int mouseY, boolean live, Runnable action) {
+        float p = r + 4.5f;
+        boolean over = live && in(mouseX, mouseY, cx - p, cy - p, cx + p, cy + p);
+        String key = "media_" + icon;
+        float h = hov(key, over), rr = r * bounce(key, over);
+        if (h > 0.01f) Draw.rect(g, cx - p, cy - p, cx + p, cy + p, p, Draw.alpha(0x20FFFFFF, a * h));
+        Ui.icon(g, "icon_" + icon, cx, cy, rr * 2, Draw.alpha(0xF0FFFFFF, a));
+        if (live) hits.add(new Hit(cx - p, cy - p, cx + p, cy + p, () -> {
             press(key);
             action.run();
         }));
     }
 
-    private static Component clip(String s, net.minecraft.network.chat.FontDescription f, float size, float max) {
-        if (s == null) s = "";
-        Component c = Draw.text(s, f);
-        if (Draw.width(c, size) <= max) return c;
-        while (s.length() > 1 && Draw.width(Draw.text(s + "…", f), size) > max) {
-            s = s.substring(0, s.length() - 1);
+    // ── wyspa ──
+
+    /**
+     * Wyspa u góry ekranu głównego: godzina, a gdy coś gra – okładka, tytuł i korektor.
+     * Pod kursorem rozwija się na sprężynie w odtwarzacz.
+     */
+    private void renderIsland(GuiGraphics g, int mouseX, int mouseY, float a, boolean live) {
+        boolean music = MenuConfig.get().music && NowPlaying.active;
+        Component clock = Draw.text(LocalDateTime.now().format(NyxHud.HHMM), Draw.SEMIBOLD);
+        Component label = music ? Ui.clip(NowPlaying.title, Draw.SEMIBOLD, 0.62f, 88) : Draw.text(shortDate(), Draw.REGULAR);
+        float cw = Draw.width(clock, 0.66f), lw = Draw.width(label, 0.62f);
+        float small = 10 + cw + 7 + (music ? 13 + lw + 7 + 12 : lw) + 10, smallH = 16;
+        Draw.Spring sw = spring("islandW", small), sh = spring("islandH", smallH), sk = spring("islandK", 0);
+        float x0 = width / 2f - sw.x / 2, y0 = 7 - (1 - a) * 40;
+        boolean open = live && music && in(mouseX, mouseY, x0 - 4, 0, x0 + sw.x + 4, y0 + sh.x + 4);
+        sw.update(open ? 180 : small, dt, 260, open ? 21 : 26);
+        sh.update(open ? 72 : smallH, dt, 260, open ? 22 : 27);
+        float k = Math.max(0, Math.min(1, sk.update(open ? 1 : 0, dt, 200, 26)));
+        x0 = width / 2f - sw.x / 2;
+        float x1 = x0 + sw.x, y1 = y0 + sh.x, r = Math.min(sh.x / 2, 8 + 8 * k);
+        Draw.frost(g, x0, y0, x1, y1, r, a, 0xD8060608);
+        g.enableScissor(Math.round(x0 + 2), Math.round(Math.max(0, y0)), Math.round(x1 - 2), Math.round(Math.max(1, y1)));
+        float s = Math.max(0, 1 - k * 2.2f), b = Math.max(0, k * 2 - 1);
+        if (s > 0.01f) {
+            float cy = y0 + smallH / 2, x = x0 + 10;
+            Draw.string(g, clock, x, cy - 3, 0.66f, -1, Draw.alpha(Ui.T1, a * s));
+            x += cw + 7;
+            if (music) {
+                art(g, x, cy - 5, 10, 3, a * s);
+                Draw.string(g, label, x + 13, cy - 2.8f, 0.62f, -1, Draw.alpha(0xD8FFFFFF, a * s));
+                Ui.equalizer(g, x1 - 22, cy, 6.5f, Draw.alpha(Ui.accent(), a * s), NowPlaying.playing);
+            } else {
+                Draw.string(g, label, x, cy - 2.8f, 0.62f, -1, Draw.alpha(Ui.T2, a * s));
+            }
         }
-        return Draw.text(s + "…", f);
+        if (b > 0.01f) player(g, width / 2f - 90, y0 + (1 - b) * -5, 180, 0.78f, a * b, mouseX, mouseY, live && open);
+        g.disableScissor();
+    }
+
+    private String shortDate() {
+        String d = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEE, d MMM", locale()));
+        return Character.toUpperCase(d.charAt(0)) + d.substring(1);
     }
 
     // ── ekran główny ──
 
+    private static final float DOCK_H = 38, DOCK_Y = 14;
+
+    /** Tapeta zostaje odsłonięta: u góry mała wyspa i nick, na dole jeden dok, a nad nim ulubione serwery. */
     private void renderHome(GuiGraphics g, int mouseX, int mouseY) {
-        boolean live = unlocked && !dialog && !servers;
-        float size = Math.max(22, Math.min(36, height * 0.085f)), gap = size * 0.3f;
-        float total = buttons.size() * size + (buttons.size() - 1) * gap;
-        float rowY = height * 0.54f;
-        for (int i = 0; i < buttons.size(); i++) {
-            Btn b = buttons.get(i);
-            float raw = unlock * 1.7f - i * 0.09f;
-            if (raw <= 0) continue;
-            float appear = Draw.ease(raw), pop = Draw.back(raw);
-            float x0 = width / 2f - total / 2 + i * (size + gap);
-            boolean over = live && in(mouseX, mouseY, x0, rowY - size / 2, x0 + size, rowY + size / 2);
-            String key = "btn" + i;
-            float h = hov(key, over);
-            boolean on = (b.icon().equals("customize") && picker) || (b.icon().equals("multi") && servers);
-            float sc = bounce(key, over) * (0.5f + 0.5f * pop);
-            float cx = x0 + size / 2, cy = rowY + (1 - pop) * 16 - h * 1.5f, r = size / 2 * sc;
-            Draw.frost(g, cx - r, cy - r, cx + r, cy + r, r, appear, 0xA8141417);
-            if (h > 0.01f) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(0x14FFFFFF, appear * h));
-            if (on) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(Draw.withAlpha(Theme.current().accent(), 0x30), appear));
-            float is = size * 0.42f * sc;
-            Draw.image(g, Draw.tex("icon_" + b.icon()), cx - is / 2, cy - is / 2, is, is, 128, 128, Draw.alpha(0xFFFFFFFF, appear));
-            if (h > 0.01f) {
-                Component label = Draw.text(Component.translatable(b.label()), Draw.SEMIBOLD);
-                float lw = Draw.width(label, 0.8f) + 16, ly = rowY + size / 2 + 8 + (1 - h) * -5;
-                Draw.frost(g, cx - lw / 2, ly, cx + lw / 2, ly + 15, 7.5f, h, 0xC0141418);
-                Draw.string(g, label, cx, ly + 4, 0.8f, 0, Draw.alpha(0xFFFFFFFF, h));
-            }
-            if (live) hits.add(new Hit(x0, rowY - size / 2, x0 + size, rowY + size / 2, () -> {
-                press(key);
-                b.action().run();
-            }));
-        }
-
-        float a = Draw.ease(unlock * 1.4f - 0.3f);
-        // nick na dole jak w referencji
-        Component name = Draw.text(Minecraft.getInstance().getUser().getName(), Draw.SEMIBOLD);
-        float nw = Draw.width(name, 0.9f);
-        PlayerFaceRenderer.draw(g, skin.get(), Math.round(width / 2f - nw / 2 - 7), height - 21, 9, Draw.alpha(0xFFFFFFFF, a));
-        Draw.string(g, name, width / 2f + 7, height - 20, 0.9f, 0, Draw.alpha(0xD0FFFFFF, a));
-
-        float fa = Draw.ease(unlock * 1.5f - 0.5f) * (1 - Math.max(pick, srv));
-        if (fa > 0.01f) {
-            renderFavorites(g, mouseX, mouseY, fa, unlock * 1.5f - 0.5f, live && !picker, rowY + size / 2 + 30);
-        }
-        float mIn = Draw.back(unlock * 1.5f - 0.6f);
-        if (MenuConfig.get().music && NowPlaying.active && mIn > 0.01f) {
-            float mw = Math.min(190, width * 0.3f);
-            musicCard(g, 10, 10 - (1 - mIn) * 60, mw, Draw.ease(unlock * 1.5f - 0.6f), mouseX, mouseY, false);
+        boolean live = unlocked && !dialog && !servers && !picker;
+        float ft = unlock * 1.6f - 0.5f, fa = Draw.ease(ft) * (1 - Math.max(pick, srv));
+        renderDock(g, mouseX, mouseY);
+        if (fa > 0.01f) renderFavorites(g, mouseX, mouseY, fa, ft, live, height - DOCK_Y - DOCK_H - 9 - 22);
+        float ia = Draw.ease(unlock * 1.6f - 0.4f);
+        if (ia > 0.01f) {
+            userChip(g, 10, 9 - (1 - ia) * 30, ia);
+            C.layer(g);
+            renderIsland(g, mouseX, mouseY, ia, live);
         }
     }
 
+    /** Dok: gra (jeden gracz, serwery) jako pigułki z nazwą, dalej okrągłe ikony, na końcu „Wyjdź”. */
+    private void renderDock(GuiGraphics g, int mouseX, int mouseY) {
+        float raw = unlock * 1.6f - 0.25f, a = Draw.ease(raw) * (1 - srv);
+        if (raw <= 0 || a <= 0.01f) return;
+        float pad = 5, size = DOCK_H - 2 * pad, gap = 4, sep = 9;
+        int n = buttons.size();
+        float[] ws = new float[n];
+        float w = 2 * pad + (n - 1) * gap + 2 * sep;
+        for (int i = 0; i < n; i++) {
+            ws[i] = i < 2 ? 30 + Draw.width(Draw.text(Component.translatable(buttons.get(i).label()), Draw.SEMIBOLD), 0.84f) + 13 : size;
+            w += ws[i];
+        }
+        float x0 = width / 2f - w / 2, y0 = height - DOCK_Y - DOCK_H + (1 - Draw.back(raw)) * 30, cy = y0 + DOCK_H / 2, x = x0 + pad;
+        Draw.frost(g, x0, y0, x0 + w, y0 + DOCK_H, DOCK_H / 2, a, Draw.PILL);
+        boolean live = unlocked && !dialog && !servers;
+        for (int i = 0; i < n; i++) {
+            Btn b = buttons.get(i);
+            if (i == 2 || i == n - 1) {
+                float lx = x + (sep - gap) / 2;
+                Draw.rect(g, lx - 0.25f, cy - 8, lx + 0.25f, cy + 8, 0, Draw.alpha(0x26FFFFFF, a));
+                x += sep;
+            }
+            String key = "btn" + b.icon();
+            boolean text = i < 2, over = live && in(mouseX, mouseY, x - gap / 2, y0, x + ws[i] + gap / 2, y0 + DOCK_H);
+            boolean on = b.icon().equals("customize") && picker;
+            float h = hov(key, over), z = bounce(key, over, text ? 1.03f : 1.1f), hw = ws[i] / 2 * z, hh = size / 2 * (text ? 1 + (z - 1) * 0.6f : z), cx = x + ws[i] / 2;
+            float k = Math.max(0, Math.min(1, spring("on" + key, 0).update(on ? 1 : 0, dt, 280, 24)));
+            int bg = text ? Draw.lerpColor(0x16FFFFFF, 0x2EFFFFFF, h) : Draw.lerpColor(Draw.lerpColor(0x00FFFFFF, 0x26FFFFFF, h), Ui.accent(), k);
+            Draw.rect(g, cx - hw, cy - hh, cx + hw, cy + hh, hh, Draw.alpha(bg, a));
+            if (text) {
+                int top = Draw.lerpColor(0x24FFFFFF, Draw.withAlpha(Ui.accent(), 0xA0), h);
+                Draw.stroke(g, cx - hw, cy - hh, cx + hw, cy + hh, hh, Draw.alpha(top, a), Draw.alpha(0x0CFFFFFF, a));
+                Ui.icon(g, "icon_" + b.icon(), cx - hw + 17, cy, 11, Draw.alpha(Draw.lerpColor(0xF0FFFFFF, Ui.accent(), h), a));
+                Draw.string(g, Draw.text(Component.translatable(b.label()), Draw.SEMIBOLD), cx - hw + 28, cy - 3.9f, 0.84f, -1, Draw.alpha(Ui.T1, a));
+            } else {
+                Ui.icon(g, "icon_" + b.icon(), cx, cy, 11 * z, Draw.alpha(Draw.lerpColor(Draw.lerpColor(0xCCFFFFFF, 0xFFFFFFFF, h), Ui.on(Ui.accent()), k), a));
+                if (h > 0.02f) tooltip(g, Component.translatable(b.label()), cx, y0 - 5, h * a);
+            }
+            if (live) hits.add(new Hit(x - gap / 2, y0, x + ws[i] + gap / 2, y0 + DOCK_H, () -> {
+                press(key);
+                b.action().run();
+            }));
+            x += ws[i] + gap;
+        }
+    }
+
+    /** Dymek z nazwą nad punktem (cx, bottom). */
+    private void tooltip(GuiGraphics g, Component text, float cx, float bottom, float a) {
+        Component label = Draw.text(text, Draw.SEMIBOLD);
+        float lw = Draw.width(label, 0.74f) + 18, y = bottom - 17 + (1 - a) * 4;
+        Draw.frost(g, cx - lw / 2, y, cx + lw / 2, y + 17, 8.5f, a, 0xD00C0C10);
+        Draw.string(g, label, cx, y + 5.2f, 0.74f, 0, Draw.alpha(Ui.T1, a));
+    }
+
     /**
-     * Ulubione serwery: karty z ikoną, nazwą, liczbą graczy i pingiem; po najechaniu karta się unosi,
-     * świeci akcentem, a na ikonie pojawia się „graj”. Na końcu kafelek z całą listą (albo „+N”).
+     * Ulubione serwery: małe szklane pigułki nad dokiem (ikona, nazwa, liczba graczy).
+     * Szczegóły (gracze, ping) są w dymku. Na końcu kółko z całą listą albo „+N”.
      */
-    private void renderFavorites(GuiGraphics g, int mouseX, int mouseY, float a, float t, boolean live, float minY) {
+    private void renderFavorites(GuiGraphics g, int mouseX, int mouseY, float a, float t, boolean live, float y) {
         List<ServerData> favs = Favorites.favorites();
-        float y = Math.max(minY, height * 0.66f);
+        float ch = 22, gap = 6;
         if (favs.isEmpty()) {
             // zachęta: przycisk otwierający listę serwerów
             Component label = Draw.text(Component.translatable("nyx.servers.hint"), Draw.SEMIBOLD);
-            float w = Draw.width(label, 0.75f) + 30, x = width / 2f - w / 2;
-            boolean over = live && in(mouseX, mouseY, x, y, x + w, y + 20);
+            float w = Draw.width(label, 0.72f) + 30, x = width / 2f - w / 2, yy = y + (1 - Draw.back(t)) * 10;
+            boolean over = live && in(mouseX, mouseY, x, y, x + w, y + ch);
             float h = hov("favhint", over);
-            float pop = Draw.back(t);
-            float yy = y + (1 - pop) * 10;
-            Draw.frost(g, x, yy, x + w, yy + 20, 10, a);
-            if (h > 0.01f) Draw.rect(g, x, yy, x + w, yy + 20, 10, Draw.alpha(0x16FFFFFF, a * h));
-            Draw.image(g, Draw.tex("icon_star"), x + 9, yy + 6, 8, 8, 128, 128, Draw.alpha(0xFFFACC15, a));
-            Draw.string(g, label, x + 21, yy + 6.5f, 0.75f, -1, Draw.alpha(0xD0FFFFFF, a));
-            if (live) hits.add(new Hit(x, y, x + w, y + 20, this::openServers));
+            Draw.frost(g, x, yy, x + w, yy + ch, ch / 2, a, Draw.PILL);
+            if (h > 0.01f) Draw.rect(g, x, yy, x + w, yy + ch, ch / 2, Draw.alpha(0x16FFFFFF, a * h));
+            Ui.icon(g, "icon_star", x + 13, yy + ch / 2, 8, Draw.alpha(0xFFFACC15, a));
+            Draw.string(g, label, x + 21, yy + ch / 2 - 3.3f, 0.72f, -1, Draw.alpha(0xD0FFFFFF, a));
+            if (live) hits.add(new Hit(x, y, x + w, y + ch, this::openServers));
             return;
         }
-        float ch = 36, gap = 8, all = ch;
-        float cw = Math.max(110, Math.min(156, (width * 0.9f - all - gap) / Math.max(1, favs.size()) - gap));
-        int n = (int) Math.max(1, Math.min(favs.size(), (width * 0.9f - all) / (cw + gap)));
-        float total = n * (cw + gap) + all;
-        // nagłówek: ★ ULUBIONE · ilu graczy online łącznie
-        int online = 0;
-        for (ServerData d : favs) {
-            ServerData st = Favorites.status(d);
-            if (st.state() == ServerData.State.SUCCESSFUL && st.players != null) online += st.players.online();
+        // ile pigułek się mieści
+        float max = width * 0.92f - ch, total = 0;
+        int n = 0;
+        float[] ws = new float[favs.size()];
+        for (; n < favs.size(); n++) {
+            ServerData st = Favorites.status(favs.get(n));
+            String on = onlineLabel(st);
+            ws[n] = 26 + Draw.width(Ui.clip(favs.get(n).name, Draw.SEMIBOLD, 0.74f, 96), 0.74f) + 12 + (on.isEmpty() ? 0 : 3 + Draw.width(Draw.text(on, Draw.REGULAR), 0.66f)) + 9;
+            if (n > 0 && total + ws[n] + gap > max) break;
+            total += ws[n] + gap;
         }
-        Component head = Draw.text(Component.translatable("nyx.servers.title").getString().toUpperCase(locale()), Draw.SEMIBOLD);
-        float hx = width / 2f - total / 2;
-        Draw.image(g, Draw.tex("icon_star_fill"), hx + 1, y - 12.5f, 6.5f, 6.5f, 128, 128, Draw.alpha(0xFFFACC15, a));
-        Draw.string(g, head, hx + 10, y - 12, 0.66f, -1, Draw.alpha(0xB0FFFFFF, a));
-        if (online > 0) {
-            Draw.string(g, Draw.text(Component.translatable("nyx.servers.online", online), Draw.REGULAR),
-                    hx + 14 + Draw.width(head, 0.66f), y - 12, 0.66f, -1, Draw.alpha(0x70FFFFFF, a));
-        }
-        float x = hx;
+        float x = width / 2f - (total + ch) / 2;
         for (int i = 0; i < n; i++) {
-            ServerData d = favs.get(i);
-            ServerData st = Favorites.status(d);
-            float in = Draw.ease(t - i * 0.08f), pop = Draw.back(t - i * 0.08f);
-            if (in <= 0) {
-                x += cw + gap;
-                continue;
+            ServerData d = favs.get(i), st = Favorites.status(d);
+            float in = Draw.ease(t - i * 0.07f), ca = a * in, w = ws[i];
+            if (in > 0) {
+                boolean over = live && in(mouseX, mouseY, x, y, x + w, y + ch);
+                String key = "fav" + d.ip;
+                float h = hov(key, over), y0 = y - 1.5f * spring(key, 0).update(over ? 1 : 0, dt, 260, 14) + (1 - Draw.back(t - i * 0.07f)) * 10, cy = y0 + ch / 2;
+                Draw.frost(g, x, y0, x + w, y0 + ch, ch / 2, ca, Draw.PILL);
+                if (h > 0.01f) Draw.rect(g, x, y0, x + w, y0 + ch, ch / 2, Draw.alpha(0x18FFFFFF, ca * h));
+                serverIcon(g, d, x + 6, cy - 7, 14, ca * (1 - h));
+                if (h > 0.01f) Ui.icon(g, "icon_play", x + 13.5f, cy, 9, Draw.alpha(0xFFFFFFFF, ca * h));
+                Component name = Ui.clip(d.name, Draw.SEMIBOLD, 0.74f, 96);
+                Draw.string(g, name, x + 26, cy - 3.4f, 0.74f, -1, Draw.alpha(Ui.T1, ca));
+                float dx = x + 26 + Draw.width(name, 0.74f) + 7;
+                int col = switch (st.state()) {
+                    case SUCCESSFUL -> Ui.GREEN;
+                    case PINGING, INITIAL -> 0xFFA3A3A3;
+                    case INCOMPATIBLE -> Ui.YELLOW;
+                    default -> Ui.RED;
+                };
+                float pulse = st.state() == ServerData.State.PINGING ? 0.4f + 0.6f * (0.5f + 0.5f * (float) Math.sin(time * 6)) : 1;
+                Draw.rect(g, dx, cy - 1.75f, dx + 3.5f, cy + 1.75f, 1.75f, Draw.alpha(col, ca * pulse));
+                Draw.string(g, Draw.text(onlineLabel(st), Draw.REGULAR), dx + 7, cy - 3, 0.66f, -1, Draw.alpha(Ui.T2, ca));
+                if (h > 0.02f) tooltip(g, Component.literal(serverInfo(st)), x + w / 2, y0 - 5, h * a);
+                if (live) hits.add(new Hit(x, y, x + w, y + ch, () -> Favorites.connect(this, d)));
             }
-            float ca = a * in;
-            boolean over = live && in(mouseX, mouseY, x, y, x + cw, y + ch);
-            String key = "fav" + d.ip;
-            float h = hov(key, over);
-            float lift = -1.5f * spring(key, 0).update(over ? 1 : 0, dt, 260, 14) + (1 - pop) * 10;
-            float y0 = y + lift, y1 = y0 + ch;
-            if (h > 0.01f) Draw.shadow(g, x, y0, x + cw, y1, 12, 6, Draw.alpha(0x50000000, ca * h));
-            Draw.frost(g, x, y0, x + cw, y1, 12, ca);
-            if (h > 0.01f) Draw.rect(g, x, y0, x + cw, y1, 12, Draw.alpha(0x10FFFFFF, ca * h));
-            float is = 24, ix = x + 6, iy = y0 + 6;
-            serverIcon(g, d, ix, iy, is, ca);
-            if (h > 0.01f) {
-                Draw.rect(g, ix, iy, ix + is, iy + is, 5, Draw.alpha(0x90000000, ca * h));
-                float ps = 9 + h * 1.5f;
-                Draw.image(g, Draw.tex("icon_play"), ix + is / 2 - ps / 2 + 0.5f, iy + is / 2 - ps / 2, ps, ps, 128, 128, Draw.alpha(0xFFFFFFFF, ca * h));
-            }
-            float tx = ix + is + 7;
-            Draw.string(g, clip(d.name, Draw.SEMIBOLD, 0.82f, x + cw - tx - 20), tx, y0 + 8, 0.82f, -1, Draw.alpha(0xFFFFFFFF, ca));
-            String status;
-            int col;
-            switch (st.state()) {
-                case SUCCESSFUL -> {
-                    status = st.players != null ? Component.translatable("nyx.servers.players", st.players.online(), st.players.max()).getString() : st.ping + " ms";
-                    col = 0xFF4ADE80;
-                }
-                case PINGING, INITIAL -> {
-                    status = Component.translatable("nyx.servers.pinging").getString();
-                    col = 0xFFA3A3A3;
-                }
-                case INCOMPATIBLE -> {
-                    status = st.version != null ? st.version.getString() : "?";
-                    col = 0xFFFACC15;
-                }
-                default -> {
-                    status = Component.translatable("nyx.servers.offline").getString();
-                    col = 0xFFF87171;
-                }
-            }
-            float pulse = st.state() == ServerData.State.PINGING ? 0.4f + 0.6f * (0.5f + 0.5f * (float) Math.sin(time * 6)) : 1;
-            Draw.rect(g, tx, y0 + 21.5f, tx + 4, y0 + 25.5f, 2, Draw.alpha(col, ca * pulse));
-            Draw.string(g, clip(status, Draw.REGULAR, 0.66f, x + cw - tx - 10), tx + 7, y0 + 21, 0.66f, -1, Draw.alpha(0x99FFFFFF, ca));
-            if (st.state() == ServerData.State.SUCCESSFUL) pingBars(g, x + cw - 16, y0 + 8, st.ping, ca);
-            if (live) hits.add(new Hit(x, y, x + cw, y + ch, () -> Favorites.connect(this, d)));
-            x += cw + gap;
+            x += w + gap;
         }
-        // kafelek „wszystkie serwery” / „+N”
-        float in = Draw.ease(t - n * 0.08f), pop = Draw.back(t - n * 0.08f);
-        if (in > 0) {
-            boolean over = live && in(mouseX, mouseY, x, y, x + all, y + ch);
-            float h = hov("favall", over);
-            float sc = bounce("favall", over);
-            float y0 = y + (1 - pop) * 12, r = all / 2 * sc, cxx = x + all / 2, cyy = y0 + ch / 2;
-            Draw.frost(g, cxx - r, cyy - r, cxx + r, cyy + r, 12 * sc, a * in);
-            if (h > 0.01f) Draw.rect(g, cxx - r, cyy - r, cxx + r, cyy + r, 12 * sc, Draw.alpha(0x16FFFFFF, a * in * h));
-            int more = favs.size() - n;
-            if (more > 0) {
-                Draw.string(g, Draw.text("+" + more, Draw.BOLD), cxx, cyy - 4, 0.95f, 0, Draw.alpha(0xFFFFFFFF, a * in));
-            } else {
-                Draw.image(g, Draw.tex("icon_list"), cxx - 5.5f, cyy - 5.5f, 11, 11, 128, 128, Draw.alpha(0xE0FFFFFF, a * in));
-            }
-            if (h > 0.01f) {
-                Component label = Draw.text(Component.translatable("nyx.servers.all"), Draw.SEMIBOLD);
-                float lw = Draw.width(label, 0.75f) + 14, ly = y0 + ch + 6 - (1 - h) * 3;
-                Draw.frost(g, cxx - lw / 2, ly, cxx + lw / 2, ly + 14, 7, h, 0xC0141418);
-                Draw.string(g, label, cxx, ly + 3.8f, 0.75f, 0, Draw.alpha(0xFFFFFFFF, h));
-            }
-            if (live) hits.add(new Hit(x, y, x + all, y + ch, () -> {
-                press("favall");
-                openServers();
-            }));
-        }
+        // kółko „wszystkie serwery” / „+N”
+        float in = Draw.ease(t - n * 0.07f);
+        if (in <= 0) return;
+        boolean over = live && in(mouseX, mouseY, x, y, x + ch, y + ch);
+        float h = hov("favall", over), r = ch / 2 * bounce("favall", over), cx = x + ch / 2, cy = y + ch / 2 + (1 - Draw.back(t - n * 0.07f)) * 10;
+        Draw.frost(g, cx - r, cy - r, cx + r, cy + r, r, a * in, Draw.PILL);
+        if (h > 0.01f) Draw.rect(g, cx - r, cy - r, cx + r, cy + r, r, Draw.alpha(0x18FFFFFF, a * in * h));
+        int more = favs.size() - n;
+        if (more > 0) Draw.string(g, Draw.text("+" + more, Draw.SEMIBOLD), cx, cy - 3.3f, 0.7f, 0, Draw.alpha(Ui.T1, a * in));
+        else Ui.icon(g, "icon_list", cx, cy, 9, Draw.alpha(0xE0FFFFFF, a * in));
+        if (h > 0.02f) tooltip(g, Component.translatable("nyx.servers.all"), cx, y - 5, h * a);
+        if (live) hits.add(new Hit(x, y, x + ch, y + ch, () -> {
+            press("favall");
+            openServers();
+        }));
+    }
+
+    private static String onlineLabel(ServerData st) {
+        return st.state() == ServerData.State.SUCCESSFUL && st.players != null ? String.valueOf(st.players.online()) : "";
+    }
+
+    private static String serverInfo(ServerData st) {
+        return switch (st.state()) {
+            case SUCCESSFUL -> (st.players != null ? Component.translatable("nyx.servers.players", st.players.online(), st.players.max()).getString() + "  ·  " : "") + st.ping + " ms";
+            case PINGING, INITIAL -> Component.translatable("nyx.servers.pinging").getString();
+            case INCOMPATIBLE -> st.version != null ? st.version.getString() : "?";
+            default -> Component.translatable("nyx.servers.offline").getString();
+        };
     }
 
     private void serverIcon(GuiGraphics g, ServerData d, float x, float y, float s, float a) {
         Identifier icon = Favorites.icon(d);
         if (icon != null) {
-            Draw.image(g, icon, x, y, s, s, 64, 64, Draw.alpha(0xFFFFFFFF, a));
+            Draw.image(g, icon, x, y, s, s, 64, 64, Draw.alpha(0xFFFFFFFF, a), s * 0.28f);
         } else {
             Draw.rect(g, x, y, x + s, y + s, s * 0.28f, Draw.alpha(0x30FFFFFF, a));
             Draw.image(g, Draw.tex("icon_server"), x + s * 0.22f, y + s * 0.22f, s * 0.56f, s * 0.56f, 128, 128, Draw.alpha(0xDDFFFFFF, a));
@@ -672,7 +684,7 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         float pw = Math.min(380, width * 0.72f), ph = Math.min(height * 0.8f, 300);
         float x0 = width / 2f - pw / 2, y0 = height / 2f - ph / 2 + (1 - e) * 16, x1 = x0 + pw, y1 = y0 + ph;
         srvRect = new float[]{x0, y0, x1, y1};
-        Draw.frost(g, x0, y0, x1, y1, 16, a);
+        Draw.frost(g, x0, y0, x1, y1, 20, a);
         List<ServerData> all = new ArrayList<>(Favorites.favorites());
         int favCount = all.size();
         for (ServerData d : Favorites.all()) if (!Favorites.isFav(d)) all.add(d);
@@ -689,7 +701,7 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         headerButton(g, "plus", bx - 66, y0 + 18, a, mouseX, mouseY, live, this::openDialog);
         Draw.rect(g, x0 + 12, y0 + 38, x1 - 12, y0 + 38.5f, 0, Draw.alpha(0x14FFFFFF, a));
 
-        float ly0 = y0 + 42, ly1 = y1 - 8, rh = 32, step = 35, sect = 14;
+        float ly0 = y0 + 42, ly1 = y1 - 8, rh = 34, step = 38, sect = 16;
         int sections = (favCount > 0 ? 1 : 0) + (all.size() > favCount ? 1 : 0);
         scrollMax = Math.max(0, all.size() * step + sections * sect - (ly1 - ly0));
         scrollTarget = Math.max(0, Math.min(scrollMax, scrollTarget));
@@ -705,8 +717,8 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
             float ry = ly0 + 2 + i * step + secBefore * sect - scroll;
             if (i == 0 || i == favCount) {
                 String sk = i < favCount ? "nyx.servers.title" : "nyx.servers.others";
-                Draw.string(g, Draw.text(Component.translatable(sk).getString().toUpperCase(locale()), Draw.SEMIBOLD), x0 + 12, ry - sect + 3, 0.62f, -1,
-                        Draw.alpha(i < favCount ? 0xFFFACC15 : 0x88FFFFFF, a));
+                Draw.string(g, Draw.text(Component.translatable(sk), Draw.SEMIBOLD), x0 + 14, ry - sect + 3, 0.7f, -1,
+                        Draw.alpha(Ui.T2, a));
             }
             if (ry + rh < ly0 || ry > ly1) continue;
             ServerData d = all.get(i);
@@ -717,30 +729,31 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
             boolean over = live && inside && in(mouseX, mouseY, rx0, ry, rx1, ry + rh);
             String key = "row" + i;
             float h = hov(key, over);
-            Draw.rect(g, rx0, ry, rx1, ry + rh, 10, Draw.alpha(0x10FFFFFF + ((int) (h * 0x14) << 24), ra));
-            serverIcon(g, d, rx0 + 6, ry + 5, 22, ra);
+            Draw.card(g, rx0, ry, rx1, ry + rh, 11, ra);
+            if (h > 0.01f) Draw.rect(g, rx0, ry, rx1, ry + rh, 11, Draw.alpha(0x14FFFFFF, ra * h));
+            serverIcon(g, d, rx0 + 6, ry + 6, 22, ra);
             if (h > 0.01f) {
-                Draw.rect(g, rx0 + 6, ry + 5, rx0 + 28, ry + 27, 5, Draw.alpha(0x90000000, ra * h));
-                Draw.image(g, Draw.tex("icon_play"), rx0 + 13, ry + 11.5f, 9, 9, 128, 128, Draw.alpha(0xFFFFFFFF, ra * h));
+                Draw.rect(g, rx0 + 6, ry + 6, rx0 + 28, ry + 28, 6, Draw.alpha(0x90000000, ra * h));
+                Draw.image(g, Draw.tex("icon_play"), rx0 + 13, ry + 12.5f, 9, 9, 128, 128, Draw.alpha(0xFFFFFFFF, ra * h));
             }
             float tx = rx0 + 35;
             boolean fav = Favorites.isFav(d);
             float right = rx1 - 30;
             String players = (st.state() == ServerData.State.SUCCESSFUL || st.state() == ServerData.State.INCOMPATIBLE) && st.players != null ? st.players.online() + "/" + st.players.max() : "";
             float pwid = players.isEmpty() ? 0 : Draw.width(Draw.text(players, Draw.SEMIBOLD), 0.72f) + 22;
-            Draw.string(g, clip(d.name, Draw.SEMIBOLD, 0.88f, right - pwid - tx), tx, ry + 6, 0.88f, -1, Draw.alpha(0xFFFFFFFF, ra));
+            Draw.string(g, Ui.clip(d.name, Draw.SEMIBOLD, 0.88f, right - pwid - tx), tx, ry + 7, 0.88f, -1, Draw.alpha(0xFFFFFFFF, ra));
             String motd = switch (st.state()) {
                 case SUCCESSFUL -> st.motd != null ? st.motd.getString().replace('\n', ' ') : "";
                 case PINGING, INITIAL -> Component.translatable("nyx.servers.pinging").getString();
                 case INCOMPATIBLE -> st.version != null ? st.version.getString() : "?";
                 default -> Component.translatable("nyx.servers.offline").getString();
             };
-            Draw.string(g, clip(motd.isBlank() ? d.ip : motd, Draw.REGULAR, 0.7f, right - tx - 4), tx, ry + 18, 0.7f, -1,
+            Draw.string(g, Ui.clip(motd.isBlank() ? d.ip : motd, Draw.REGULAR, 0.7f, right - tx - 4), tx, ry + 19, 0.7f, -1,
                     Draw.alpha(st.state() == ServerData.State.UNREACHABLE ? 0xC0F87171 : st.state() == ServerData.State.INCOMPATIBLE ? 0xC0FACC15 : 0x88FFFFFF, ra));
             if (!players.isEmpty()) {
-                Draw.string(g, Draw.text(players, Draw.SEMIBOLD), right - 14, ry + 6, 0.72f, 1, Draw.alpha(0xB0FFFFFF, ra));
-                pingBars(g, right - 10, ry + 6, st.ping, ra);
-                Draw.string(g, Draw.text(st.ping + " ms", Draw.REGULAR), right + 1, ry + 18, 0.62f, 1, Draw.alpha(0x70FFFFFF, ra));
+                Draw.string(g, Draw.text(players, Draw.SEMIBOLD), right - 14, ry + 7, 0.72f, 1, Draw.alpha(0xB0FFFFFF, ra));
+                pingBars(g, right - 10, ry + 7, st.ping, ra);
+                Draw.string(g, Draw.text(st.ping + " ms", Draw.REGULAR), right + 1, ry + 19, 0.62f, 1, Draw.alpha(0x70FFFFFF, ra));
             }
             // gwiazdka – ulubiony
             String sk = "star" + d.ip;
@@ -811,13 +824,14 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         float a = dlg, e = Draw.back(dlg);
         g.fill(0, 0, width, height, Draw.alpha(0x50000000, a));
         float w = 220, h = 128, x0 = width / 2f - w / 2, y0 = height / 2f - h / 2 + (1 - e) * 12;
-        Draw.frost(g, x0, y0, x0 + w, y0 + h, 18, a, 0xC00C0C10);
+        Draw.frost(g, x0, y0, x0 + w, y0 + h, 18, a, 0xD00A0A0D);
         Draw.string(g, Draw.text(Component.translatable("nyx.servers.add"), Draw.BOLD), x0 + 14, y0 + 13, 1.1f, -1, Draw.alpha(0xFFFFFFFF, a));
         float fy = y0 + 33;
         for (EditBox b : new EditBox[]{nameBox, ipBox}) {
             boolean focus = b.isFocused();
-            Draw.rect(g, x0 + 12, fy, x0 + w - 12, fy + 22, 8, Draw.alpha(focus ? 0x26FFFFFF : 0x14FFFFFF, a));
-            if (focus) Draw.rect(g, x0 + 18, fy + 20.6f, x0 + w - 18, fy + 21.4f, 0.4f, Draw.alpha(Theme.current().accent(), a));
+            Draw.rect(g, x0 + 12, fy, x0 + w - 12, fy + 22, 9, Draw.alpha(0x38000000, a));
+            int edge = Draw.alpha(focus ? Ui.accent() : 0x1CFFFFFF, a);
+            Draw.stroke(g, x0 + 12, fy, x0 + w - 12, fy + 22, 9, edge, edge);
             b.setX(Math.round(x0 + 20));
             b.setY(Math.round(fy + 7));
             b.setWidth(Math.round(w - 40));
@@ -832,7 +846,7 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
                               int mouseX, int mouseY, Runnable action) {
         boolean over = in(mouseX, mouseY, x, y, x + w, y + 20);
         float h = hov("dlg" + primary, over);
-        int base = primary ? 0xE0FFFFFF : Draw.withAlpha(0xFFFFFF, 0x18 + (int) (0x18 * h));
+        int base = primary ? Ui.accent() : Draw.withAlpha(0xFFFFFF, 0x18 + (int) (0x18 * h));
         Draw.rect(g, x, y, x + w, y + 20, 10, Draw.alpha(base, a * (primary ? 0.85f + 0.15f * h : 1)));
         Draw.string(g, Draw.text(label, Draw.SEMIBOLD), x + w / 2, y + 6, 0.85f, 0, Draw.alpha(primary ? 0xFF0A0A0C : 0xFFFFFFFF, a));
         hits.add(new Hit(x, y, x + w, y + 20, action));
@@ -844,26 +858,28 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
         List<Theme> all = Theme.all();
         int count = all.size() + 1;
         int cols = Math.min(count, 5), rows = (count + cols - 1) / cols;
-        float e = Draw.ease(pick);
-        float top = height * 0.6f + (1 - e) * 16, avail = height - 10 - top;
-        float rowH = Math.min(avail / rows, 90);
-        float ch = rowH - 20, cw = Math.min(ch * 16 / 9, (width * 0.8f - (cols - 1) * 8) / cols);
-        ch = cw * 9 / 16;
-        float total = cols * cw + (cols - 1) * 8;
-        float px0 = width / 2f - total / 2 - 10, px1 = width / 2f + total / 2 + 10, py1 = top + 10 + rows * (ch + 18) + 2;
+        float e = Draw.ease(pick), pad = 14, step = 8, label = 20;
+        float base = height - DOCK_Y - DOCK_H - 10;
+        float cw = Math.min(104, (width * 0.86f - 2 * pad - (cols - 1) * step) / cols);
+        // niski ekran: mniejsze miniatury, żeby panel zmieścił się pod wyspą
+        cw = Math.min(cw, ((base - 40 - 2 * pad) / rows - label) * 16 / 9);
+        float ch = cw * 9 / 16, total = cols * cw + (cols - 1) * step;
+        float ph = 2 * pad + rows * (ch + label) - 4, top = base - ph + (1 - e) * 18;
+        float px0 = width / 2f - total / 2 - pad, px1 = width / 2f + total / 2 + pad, py1 = top + ph;
         pickRect = new float[]{px0, top, px1, py1};
-        Draw.frost(g, px0, top, px1, py1, 16, pick);
+        Draw.frost(g, px0, top, px1, py1, 20, pick);
         for (int i = 0; i < count; i++) {
-            float x0 = width / 2f - total / 2 + (i % cols) * (cw + 8);
-            float y0 = top + 10 + (i / cols) * (ch + 18);
+            float x0 = width / 2f - total / 2 + (i % cols) * (cw + step);
+            float y0 = top + pad + (i / cols) * (ch + label);
             float pc = Draw.back(pick * 1.8f - i * 0.05f);
             y0 += (1 - pc) * 8;
             boolean over = in(mouseX, mouseY, x0, y0, x0 + cw, y0 + ch);
             float h = hov("th" + i, over);
             if (i == all.size()) {
-                Draw.rect(g, x0, y0, x0 + cw, y0 + ch, 7, Draw.alpha(0x14FFFFFF + ((int) (h * 0x14) << 24), pick));
+                Draw.card(g, x0, y0, x0 + cw, y0 + ch, 8, pick);
+                if (h > 0.01f) Draw.rect(g, x0, y0, x0 + cw, y0 + ch, 8, Draw.alpha(0x14FFFFFF, pick * h));
                 Draw.image(g, Draw.tex("icon_plus"), x0 + cw / 2 - 6, y0 + ch / 2 - 6, 12, 12, 128, 128, Draw.alpha(0xDDFFFFFF, pick));
-                Draw.string(g, Draw.text(Component.translatable("nyx.theme.add"), Draw.SEMIBOLD), x0 + cw / 2, y0 + ch + 5, 0.7f, 0,
+                Draw.string(g, Draw.text(Component.translatable("nyx.theme.add"), Draw.SEMIBOLD), x0 + cw / 2, y0 + ch + 6, 0.68f, 0,
                         Draw.alpha(0xA0FFFFFF, pick));
                 if (picker) hits.add(new Hit(x0, y0, x0 + cw, y0 + ch, () -> Util.getPlatform().openPath(Wallpapers.DIR)));
                 continue;
@@ -871,15 +887,18 @@ public class NyxMenu extends dev.nyx.client.compat.NyxScreen {
             Theme t = all.get(i);
             boolean sel = t.id().equals(Theme.current().id());
             float grow = h * 2;
-            if (sel) Draw.rect(g, x0 - 2 - grow, y0 - 2 - grow, x0 + cw + 2 + grow, y0 + ch + 2 + grow, 9, Draw.alpha(0xFFFFFFFF, pick));
+            if (sel) {
+                int c = Draw.alpha(Ui.accent(), pick);
+                Draw.stroke(g, x0 - 2.5f - grow, y0 - 2.5f - grow, x0 + cw + 2.5f + grow, y0 + ch + 2.5f + grow, 10.5f, c, c, 1.2f);
+            }
             int tint = Draw.alpha(sel || over ? 0xFFFFFFFF : 0xFFA0A0A0, pick);
             if (t.id().startsWith("wall:")) {
-                Draw.image(g, t.blur(), x0 - grow, y0 - grow, cw + grow * 2, ch + grow * 2, t.blurW(), t.blurH(), tint);
+                Draw.image(g, t.blur(), x0 - grow, y0 - grow, cw + grow * 2, ch + grow * 2, t.blurW(), t.blurH(), tint, 8);
             } else {
                 Draw.image(g, Draw.tex("bg_" + t.id() + "_thumb"), x0 - grow, y0 - grow, cw + grow * 2, ch + grow * 2, 320,
-                        Math.round(320f * t.bgH() / t.bgW()), tint);
+                        Math.round(320f * t.bgH() / t.bgW()), tint, 8);
             }
-            Draw.string(g, clip(t.name().getString(), Draw.SEMIBOLD, 0.7f, cw), x0 + cw / 2, y0 + ch + 5, 0.7f, 0,
+            Draw.string(g, Ui.clip(t.name().getString(), Draw.SEMIBOLD, 0.7f, cw), x0 + cw / 2, y0 + ch + 6, 0.68f, 0,
                     Draw.alpha(sel ? 0xFFFFFFFF : 0x99FFFFFF, pick));
             if (picker) hits.add(new Hit(x0, y0, x0 + cw, y0 + ch, () -> {
                 if (!t.id().equals(Theme.current().id())) {

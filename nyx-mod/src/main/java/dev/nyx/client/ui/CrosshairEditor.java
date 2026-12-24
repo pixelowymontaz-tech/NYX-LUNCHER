@@ -60,9 +60,10 @@ public class CrosshairEditor extends dev.nyx.client.compat.NyxScreen {
         boolean over = mx >= x0 && mx < x1 && my >= y0 && my < y1;
         float h = hv(key, over, dt);
         int accent = Theme.current().accent() | 0xFF000000;
-        Draw.rect(g, x0, y0, x1, y1, (y1 - y0) / 2, Draw.alpha(active ? accent : 0x1EFFFFFF + ((int) (h * 0x16) << 24), a));
+        Draw.rect(g, x0, y0, x1, y1, (y1 - y0) / 2, Draw.alpha(active ? accent : Draw.lerpColor(Ui.FILL_HI, 0x36FFFFFF, h), a));
+        if (!active) Draw.stroke(g, x0, y0, x1, y1, (y1 - y0) / 2, Draw.alpha(0x2CFFFFFF, a), Draw.alpha(0x0EFFFFFF, a));
         Draw.string(g, Draw.text(Component.translatable("nyx.chEditor." + key), Draw.SEMIBOLD), (x0 + x1) / 2, (y0 + y1) / 2 - 3.5f, 0.72f, 0,
-                Draw.alpha(active ? 0xFF0B0B0F : 0xFFFFFFFF, a));
+                Draw.alpha(active ? Ui.on(accent) : Ui.T1, a));
         rects.add(new float[]{x0, y0, x1, y1});
         actions.add(run);
     }
@@ -84,7 +85,7 @@ public class CrosshairEditor extends dev.nyx.client.compat.NyxScreen {
         gx = (float) Math.floor(width * 0.06f + (width * 0.5f - size) / 2);
         gy = (float) Math.floor((height - size) / 2);
         Draw.string(g, Draw.text(Component.translatable("nyx.chEditor"), Draw.BOLD), gx, gy - 18, 1f, -1, Draw.alpha(0xFFFFFFFF, a));
-        Draw.rect(g, gx - 6, gy - 6, gx + size + 6, gy + size + 6, 10, Draw.alpha(0x14FFFFFF, a));
+        Draw.card(g, gx - 7, gy - 7, gx + size + 7, gy + size + 7, 13, a);
         for (int y = 0; y < G; y++) {
             for (int x = 0; x < G; x++) {
                 float x0 = gx + x * cell, y0 = gy + y * cell;

@@ -13,6 +13,10 @@ pub fn set_language(code: &str) {
     LANG.store(if code == "en" { 1 } else { 0 }, Ordering::Relaxed);
 }
 
+pub fn english() -> bool {
+    LANG.load(Ordering::Relaxed) == 1
+}
+
 static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| include!("i18n_en.in").into_iter().collect());
 
 pub fn t(pl: &str) -> &str {

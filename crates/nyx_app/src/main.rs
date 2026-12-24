@@ -6,6 +6,7 @@ mod installer;
 #[cfg(windows)]
 mod login_window;
 mod modicons;
+mod news;
 mod skin;
 mod theme;
 mod views;

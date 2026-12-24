@@ -13,7 +13,7 @@ impl NyxApp {
     pub fn onboarding_view(&mut self, ui: &mut egui::Ui) {
         let full = ui.max_rect();
         let time = ui.input(|i| i.time);
-        let parallax = self.parallax(ui, full);
+        let parallax = self.parallax(ui.ctx(), full);
         theme::backdrop(ui.painter(), full, time, self.settings.starfield, parallax);
         crate::theme::animate(ui.ctx());
 
@@ -44,7 +44,7 @@ impl NyxApp {
         let name = account.as_ref().map(|a| a.name.clone()).unwrap_or_else(|| t("Ty").to_string());
         let galley = ui.fonts(|f| f.layout_no_wrap(name, theme::semibold(14.0), Color32::WHITE));
         let tag = Rect::from_center_size(pos2(model_rect.center().x, model_rect.top()), galley.size() + vec2(18.0, 8.0));
-        ui.painter().rect_filled(tag, theme::r(6), theme::alpha(Color32::BLACK, 0.45));
+        ui.painter().rect_filled(tag, theme::r(20), theme::alpha(Color32::BLACK, 0.45));
         ui.painter().galley(tag.center() - galley.size() / 2.0, galley, Color32::WHITE);
 
         // ── logo w rogu ──
@@ -63,9 +63,9 @@ impl NyxApp {
         // ── karta ──
         ui.allocate_new_ui(UiBuilder::new().max_rect(card_rect), |ui| {
             egui::Frame::new()
-                .fill(theme::alpha(theme::surface(), 0.9))
+                .fill(theme::alpha(theme::surface(), if theme::pixel() { 0.95 } else { 0.66 }))
                 .stroke(egui::Stroke::new(1.0_f32, theme::border()))
-                .corner_radius(theme::r(24))
+                .corner_radius(theme::r(28))
                 .inner_margin(egui::Margin::same(30))
                 .shadow(egui::Shadow { offset: [0, 18], blur: 50, spread: 0, color: theme::alpha(Color32::BLACK, 0.35) })
                 .show(ui, |ui| {
@@ -355,7 +355,7 @@ impl NyxApp {
             ui.painter().rect_filled(check, theme::r(6), if on { theme::accent() } else { theme::card_hi() });
             theme::stroke_rect(ui.painter(), check, 6, egui::Stroke::new(1.0_f32, theme::border()));
             if on {
-                ui.painter().text(check.center(), Align2::CENTER_CENTER, "✔", egui::FontId::proportional(13.0), Color32::WHITE);
+                ui.painter().text(check.center(), Align2::CENTER_CENTER, "✔", egui::FontId::proportional(13.0), theme::on(theme::accent()));
             }
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 toggle = Some(id.to_string());
