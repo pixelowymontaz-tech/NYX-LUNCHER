@@ -80,6 +80,7 @@ public final class Modules {
             new Module("hitboxes", "icon_hitbox", "player", () -> c().hitboxes, v -> c().hitboxes = v),
             //#endif
             new Module("hitcolor", "icon_hit", "player", () -> c().hitColor, v -> c().hitColor = v),
+            new Module("hitsounds", "icon_sound", "player", () -> c().hitSounds, v -> c().hitSounds = v),
             //#if MC >= 12111
             new Module("hitparticles", "icon_sparkle", "world", () -> c().hitParticles, v -> c().hitParticles = v),
             //#endif

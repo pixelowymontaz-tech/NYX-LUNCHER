@@ -93,6 +93,10 @@ public final class MenuConfig {
     public boolean hitColor = false;
     public int hitColorRgb = 0xFFC084FC;
     public float hitAlpha = 0.6f;
+    /** Dźwięki trafień: numer dźwięku z {@link Asmr}, tryb 0 wybrany, 1 losowy z grupy, 2 losowy ze wszystkich. */
+    public boolean hitSounds = false, hsVary = true;
+    public int hsSound = 0, hsMode = 0;
+    public float hsVolume = 0.7f, hsPitch = 0.5f;
     /** Cząsteczki trafień. */
     public boolean hitParticles = false, hpAlwaysCrit = true, hpSharpness = true;
     public float hpMultiplier = 0.3f;

@@ -1,3 +1,8 @@
+## 1.0.31 Hit sounds
+- 50 ASMR sounds when you hit: keyboards (honey too), honey, cutting, slime, water, crunch, tapping, pop and bells
+- Play one you picked, a random one from its group or a random one from all of them
+- Volume, pitch and preview in the Nyx panel (Mods → Player), works on 1.21.11 and 1.21.4
+
 ## 1.0.30 A brand new look
 - The launcher, Nyx panel and main menu are rebuilt from scratch: dark glass, rounded cards and smooth animations
 - New main menu: one bar at the bottom and a small island with the time and music that expands on hover

@@ -112,9 +112,10 @@ public final class Visuals {
         overlay.upload();
     }
 
-    // ── cząsteczki trafień ──
+    // ── trafienia: dźwięki i cząsteczki ──
 
     public static void onAttack(Entity target) {
+        HitSounds.onAttack(target);
         //#if MC >= 12111
         if (c().hitParticles) HitFx.spawn(target);
         KillFx.onAttack(target);

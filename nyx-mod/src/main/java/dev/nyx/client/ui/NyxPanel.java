@@ -881,6 +881,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 if (c.outlineFill) yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "outlineFillAlpha", c.outlineFillAlpha, v -> c.outlineFillAlpha = v);
                 yield yy;
             }
+            case "hitsounds" -> hitSoundSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "hitcolor" -> {
                 float yy = swatches(g, x0, y, x1, a, mx, my, top, bottom, "hitColorRgb", c.hitColorRgb, v -> c.hitColorRgb = v);
                 yield slider(g, x0, yy, x1, a, mx, my, top, bottom, "hitAlpha", c.hitAlpha, v -> c.hitAlpha = v);
@@ -1405,6 +1406,27 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         return y;
     }
     //#endif
+
+    /** 50 dźwięków w grupach; kliknięcie wybiera i od razu odtwarza. */
+    private float hitSoundSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "hsMode", keys("hsMode", HitSounds.MODES), c.hsMode, v -> c.hsMode = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "hsVolume", c.hsVolume, v -> c.hsVolume = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "hsPitch", c.hsPitch, v -> c.hsPitch = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "hsVary", c.hsVary, v -> c.hsVary = v);
+        y = button(g, x0, y, a, mx, my, top, bottom, "nyx.panel.hsPreview", HitSounds::previewMode);
+        y = section(g, x0, y + 4, a, "hsSounds");
+        int cols = x1 - x0 > 330 ? 5 : 3;
+        for (int i = 0; i < Asmr.GROUPS.length; i++) {
+            Asmr.Group group = Asmr.GROUPS[i];
+            int first = HitSounds.first(i);
+            y = chips(g, x0, y, x1, a, mx, my, top, bottom, "hsGroup." + group.id(), keys("hsSound", group.sounds()), c.hsSound - first, cols, null, v -> {
+                c.hsSound = first + v;
+                HitSounds.preview(first + v);
+            });
+        }
+        return y;
+    }
 
     /** Rząd serc (pełne, pół, puste, złote) w obecnym wyglądzie. */
     private float heartPreview(GuiGraphics g, float x0, float y, float x1, float a) {

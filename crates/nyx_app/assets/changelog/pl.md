@@ -1,3 +1,8 @@
+## 1.0.31 Dźwięki trafień
+- 50 dźwięków ASMR przy uderzeniu: klawiatury (też miodowa), miód, krojenie, slime, woda, chrupanie, stukanie, pop i dzwonki
+- Może grać jeden wybrany, losowy z grupy albo losowy ze wszystkich
+- Głośność, wysokość i podsłuch w panelu Nyx (Mody → Gracz), działa na 1.21.11 i 1.21.4
+
 ## 1.0.30 Całkiem nowy wygląd
 - Launcher, panel Nyx i menu główne zrobione od nowa: ciemne szkło, zaokrąglone karty i płynne animacje
 - Nowe menu główne: jeden pasek na dole i mała wyspa z godziną i muzyką, która rozwija się po najechaniu
