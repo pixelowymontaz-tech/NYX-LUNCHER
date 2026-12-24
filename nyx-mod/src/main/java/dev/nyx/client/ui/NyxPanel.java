@@ -44,7 +44,12 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private long last = System.nanoTime();
     private boolean closing;
     private float offX, offY;
-    private boolean draggingWin;
+    private boolean draggingWin, draggingStage;
+    /** Przebieralnia: kategoria, rzecz pod kursorem (przymierzana) i ostatnio wybrana, obrót postaci. */
+    private String gearCat = "all";
+    private Gear.Piece gearTry, gearFocus;
+    private float gearYaw, gearPitch;
+    private static boolean gearOther;
     private String dragSlider;
     private float sliderX0, sliderX1;
     private Consumer<Float> sliderSet;
@@ -245,7 +250,8 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             moduleHeader(g, m, cx0, by, px - 8, ca * Draw.ease(modAnim), mx, my);
         } else {
             Draw.string(g, Draw.text(Component.translatable("nyx.panel.tab." + id), Draw.BOLD), cx0, y0 + 12, 1.3f, -1, Draw.alpha(Ui.T1, ca));
-            Draw.string(g, Ui.clip(Component.translatable("nyx.panel.sub." + id).getString(), Draw.REGULAR, 0.68f, px - 10 - cx0), cx0, y0 + 27, 0.68f, -1,
+            float sub = id.equals("cosmetics") ? gearSwitch(g, cx0, px - 10, by, ca, mx, my) : px - 10;
+            Draw.string(g, Ui.clip(Component.translatable("nyx.panel.sub." + id).getString(), Draw.REGULAR, 0.68f, sub - cx0), cx0, y0 + 27, 0.68f, -1,
                     Draw.alpha(Ui.T3, ca));
         }
 
@@ -261,7 +267,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         float end = switch (id) {
             case "hud" -> hudTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
             case "mods" -> visualsTab(g, cx0, y, cx1, ca, mx, my, top, bottom, null);
-            case "cosmetics" -> visualsTab(g, cx0, y, cx1, ca, mx, my, top, bottom, "cosmetics");
+            case "cosmetics" -> module == null && !gearOther ? dressing(g, cx0, y, cx1, ca, mx, my, top, bottom) : visualsTab(g, cx0, y, cx1, ca, mx, my, top, bottom, "cosmetics");
             case "look" -> lookTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
             case "perf" -> perfTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
             case "music" -> musicTab(g, gx0, y, gx1, ca, mx, my, top, bottom);
@@ -566,6 +572,229 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         Draw.string(g, name, x0 + 2, y + 2, 0.76f, -1, Draw.alpha(Ui.T1, a));
         Draw.string(g, Draw.text(on + " / " + list.size(), Draw.REGULAR), x0 + 8 + Draw.width(name, 0.76f), y + 2.5f, 0.7f, -1, Draw.alpha(Ui.T3, a));
         return y + 16;
+    }
+
+    // ── przebieralnia: 50 kosmetyków 3D ──
+
+    /** Przełącznik w nagłówku: rzeczy 3D albo noże, skrzydła i peleryny. Zwraca, dokąd sięga podtytuł. */
+    private float gearSwitch(GuiGraphics g, float x0, float x1, float cy, float a, int mx, int my) {
+        float w = Math.min(196, x1 - x0 - 84), h = 20, sx = x1 - w, seg = (w - 4) / 2;
+        Draw.rect(g, sx, cy - h / 2, x1, cy + h / 2, h / 2, Draw.alpha(0x30000000, a));
+        Draw.stroke(g, sx, cy - h / 2, x1, cy + h / 2, h / 2, Draw.alpha(0x0AFFFFFF, a), Draw.alpha(0x18FFFFFF, a));
+        float px = sx + 2 + seg * spring("gearSw", gearOther ? 1 : 0).update(gearOther ? 1 : 0, dt, 340, 25);
+        Draw.rect(g, px, cy - h / 2 + 2, px + seg, cy + h / 2 - 2, h / 2 - 2, Draw.alpha(0x2CFFFFFF, a));
+        Draw.stroke(g, px, cy - h / 2 + 2, px + seg, cy + h / 2 - 2, h / 2 - 2, Draw.alpha(0x2EFFFFFF, a), Draw.alpha(0x0CFFFFFF, a));
+        for (int i = 0; i < 2; i++) {
+            float bx = sx + 2 + i * seg;
+            boolean sel = gearOther == (i == 1), over = in(mx, my, bx, cy - h / 2, bx + seg, cy + h / 2);
+            Draw.string(g, Ui.clip(Component.translatable(i == 0 ? "nyx.gear.items" : "nyx.gear.other").getString(), Draw.SEMIBOLD, 0.66f, seg - 8), bx + seg / 2, cy - 3, 0.66f, 0,
+                    Draw.alpha(sel ? Ui.T1 : Draw.lerpColor(Ui.T2, 0xE0FFFFFF, hov("gearSw" + i, over)), a));
+            boolean other = i == 1;
+            hits.add(new Hit(bx, cy - h / 2, bx + seg, cy + h / 2, () -> {
+                if (gearOther == other) return;
+                gearOther = other;
+                modAnim = 0.2f;
+                scroll = scrollTarget = 0;
+            }));
+        }
+        return sx - 8;
+    }
+
+    private float dressing(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        GearStudio.frame();
+        float sw = Math.max(126, Math.min(204, (x1 - x0) * 0.36f)), gx0 = x0 + sw + 10;
+        stage(g, x0, top + 5, x0 + sw, bottom - 7, a, mx, my);
+
+        // kategorie: pigułki nad siatką, nie przewijają się
+        float cx = gx0, cy = top + 5, ph = 18;
+        for (int i = -1; i < Gear.CATS.length; i++) {
+            String id = i < 0 ? "all" : Gear.CATS[i];
+            Component t = Draw.text(Component.translatable("nyx.gear.cat." + id), Draw.SEMIBOLD);
+            float w = Draw.width(t, 0.66f) + 15;
+            if (cx + w > x1 && cx > gx0) {
+                cx = gx0;
+                cy += ph + 4;
+            }
+            boolean on = id.equals(gearCat), over = in(mx, my, cx, cy, cx + w, cy + ph);
+            float hv = hov("gcat" + id, over), k = Math.max(0, Math.min(1, spring("gcatk" + id, on ? 1 : 0).update(on ? 1 : 0, dt, 300, 26)));
+            Draw.rect(g, cx, cy, cx + w, cy + ph, ph / 2, Draw.alpha(Draw.lerpColor(Draw.lerpColor(Ui.FILL, Ui.FILL_HI, hv), accent(), k), a));
+            Draw.string(g, t, cx + w / 2, cy + ph / 2 - 3, 0.66f, 0, Draw.alpha(Draw.lerpColor(Draw.lerpColor(Ui.T2, Ui.T1, hv), Ui.on(accent()), k), a));
+            hits.add(new Hit(cx, cy, cx + w, cy + ph, () -> {
+                if (id.equals(gearCat)) return;
+                gearCat = id;
+                modAnim = 0.25f;
+                scroll = scrollTarget = 0;
+            }));
+            cx += w + 4;
+        }
+        float gt = cy + ph + 5, head = gt - top;
+        y += head - 5;
+
+        g.enableScissor(Math.round(gx0 - 3), Math.round(gt), Math.round(x1 + 4), Math.round(bottom));
+        y += 3;
+        gearTry = null;
+        float gap = 6, W = x1 - gx0;
+        int cols = Math.max(2, (int) ((W + gap) / (W > 300 ? 84 : 72))), idx = 0;
+        for (String c : Gear.CATS) {
+            if (!gearCat.equals("all") && !gearCat.equals(c)) continue;
+            List<Gear.Piece> list = new ArrayList<>();
+            for (Gear.Piece p : Gear.ALL) if (p.cat().equals(c)) list.add(p);
+            if (gearCat.equals("all")) {
+                Component name = Draw.text(Component.translatable("nyx.gear.cat." + c), Draw.SEMIBOLD);
+                Draw.string(g, name, gx0 + 2, y + 1, 0.74f, -1, Draw.alpha(Ui.T1, a));
+                Draw.string(g, Draw.text(String.valueOf(list.size()), Draw.REGULAR), gx0 + 7 + Draw.width(name, 0.74f), y + 1.5f, 0.68f, -1, Draw.alpha(Ui.T3, a));
+                y += 14;
+            }
+            float cw = (W - gap * (cols - 1)) / cols, ch = cw + 13;
+            for (int i = 0; i < list.size(); i++) {
+                float px0 = gx0 + (i % cols) * (cw + gap), py0 = y + (i / cols) * (ch + gap);
+                if (py0 + ch < gt - 6 || py0 > bottom + 6) continue;
+                gearCard(g, list.get(i), px0, py0, px0 + cw, py0 + ch, a, mx, my, gt, bottom, Math.min(idx + i, 10));
+            }
+            idx += list.size();
+            y += ((list.size() + cols - 1) / cols) * (ch + gap) + 6;
+        }
+        MenuConfig c = MenuConfig.get();
+        y = section(g, gx0 + P, y, a, "gear");
+        y = toggle(g, gx0 + P, y, x1 - P, a, mx, my, gt, bottom, "gear", c.gear, v -> {
+            c.gear = v;
+            GearWorld.changed();
+        });
+        y = toggle(g, gx0 + P, y, x1 - P, a, mx, my, gt, bottom, "gearHand", c.gearHand, v -> c.gearHand = v);
+        y = toggle(g, gx0 + P, y, x1 - P, a, mx, my, gt, bottom, "gearOthers", c.gearOthers, v -> c.gearOthers = v);
+        closeGroup(y);
+        g.disableScissor();
+        return y;
+    }
+
+    private void gearCard(GuiGraphics g, Gear.Piece p, float x0, float y0, float x1, float y1, float a, int mx, int my, float top, float bottom, int idx) {
+        boolean on = GearWorld.wearing(p), over = in(mx, my, x0, y0, x1, y1) && my >= top && my < bottom;
+        if (over) gearTry = p;
+        String key = "g_" + p.id();
+        float hv = hov(key, over), pa = a * cardBack(g, key, on, x0, y0, x1, y1, 12, idx, hv, a);
+        float sh = cardShift(key, idx)[0], w = x1 - x0;
+        y0 += sh;
+        y1 += sh;
+        float z = 1 + 0.07f * hv, s = (w - 8) * z, cx = (x0 + x1) / 2, cy = y0 + 3 + (w - 8) / 2;
+        var img = GearStudio.thumb(p, GearWorld.variant(p.id()), Math.round((w - 8) * (float) Minecraft.getInstance().getWindow().getGuiScale()), over, dt);
+        if (img != null) {
+            float in = Draw.ease(Math.min(1, spring("gin" + p.id(), 0).update(1, dt, 120, 20)));
+            Draw.image(g, img, cx - s / 2, cy - s / 2, s, s, GearStudio.thumbSize(), GearStudio.thumbSize(), Draw.alpha(0xFFFFFFFF, pa * in));
+        } else {
+            // kółko, dopóki miniatura się liczy
+            Draw.stroke(g, cx - 5, cy - 5, cx + 5, cy + 5, 5, Draw.alpha(0x40FFFFFF, pa), Draw.alpha(0x10FFFFFF, pa));
+        }
+        Draw.string(g, Ui.clip(Component.translatable("nyx.gear." + p.id()).getString(), Draw.SEMIBOLD, 0.60f, w - 8), cx, y1 - 12, 0.60f, 0,
+                Draw.alpha(on ? Ui.T1 : Draw.lerpColor(Ui.T2, Ui.T1, hv), pa));
+        if (on) {
+            float r = 5, bx = x1 - 9, by = y0 + 9;
+            Draw.rect(g, bx - r, by - r, bx + r, by + r, r, Draw.alpha(accent(), pa));
+            Ui.icon(g, "icon_star_fill", bx, by, 6, Draw.alpha(Ui.on(accent()), pa));
+        }
+        if (over) hits.add(new Hit(x0, y0, x1, y1, () -> {
+            GearWorld.toggle(p);
+            gearFocus = p;
+        }));
+    }
+
+    private static final Gear.Slot[] SLOTS = Gear.Slot.values();
+
+    /** Lewa strona: postać w założonych rzeczach (i tej pod kursorem), miejsca, nazwa i kolory. */
+    private void stage(GuiGraphics g, float x0, float y0, float x1, float y1, float a, int mx, int my) {
+        MenuConfig c = MenuConfig.get();
+        float cx = (x0 + x1) / 2, W = x1 - x0, H = y1 - y0;
+        Draw.rect(g, x0, y0, x1, y1, 15, Draw.alpha(0x0EFFFFFF, a));
+        Draw.shadow(g, cx - 12, y0 + H * 0.36f, cx + 12, y0 + H * 0.52f, 12, W * 0.36f, Draw.alpha(Draw.withAlpha(accent(), 0x34), a));
+        Draw.stroke(g, x0, y0, x1, y1, 15, Draw.alpha(0x22FFFFFF, a), Draw.alpha(0x0AFFFFFF, a));
+
+        List<GearScene.Worn> worn = new ArrayList<>();
+        for (Gear.Slot s : SLOTS) {
+            Gear.Piece p = gearTry != null && gearTry.slot() == s ? gearTry : c.gearWorn == null ? null : Gear.get(c.gearWorn.get(s.name()));
+            if (p != null) worn.add(new GearScene.Worn(p, GearWorld.variant(p.id())));
+        }
+        // kadr: cała postać albo zbliżenie na wybraną kategorię
+        float[] cam = switch (gearCat) {
+            case "hats", "crowns" -> new float[]{27, 29.5f, 0.42f, 0.10f};
+            case "face" -> new float[]{17, 27.4f, 0.36f, 0.05f};
+            case "neck" -> new float[]{24, 21.5f, 0.25f, 0.06f};
+            case "hands" -> new float[]{29, 15.5f, -0.50f, 0.10f};
+            case "feet" -> new float[]{21, 6.5f, -0.55f, 0.26f};
+            default -> new float[]{46, 21.2f, 0.42f, 0.08f};
+        };
+        // dół kadru zajmuje pasek z nazwą i kolorami
+        float avail = (H - 42) / H, mid = avail / 2 + 0.01f;
+        float span = Math.max(cam[0] / avail, 21 * H / W * (cam[0] > 40 ? 1.12f : cam[0] / 34));
+        span = spring("gspan", span).update(span, dt, 130, 21);
+        float ccy = spring("gcy", cam[1]).update(cam[1], dt, 130, 21), yaw = spring("gyaw", cam[2]).update(cam[2], dt, 90, 17);
+        if (!draggingStage) gearPitch = Draw.approach(gearPitch, 0, 1.2f, dt);
+        yaw += gearYaw + 0.30f * (float) Math.sin(time * 0.55f);
+        float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        // cień na podłodze
+        if (gearCat.equals("all") || gearCat.equals("feet")) {
+            float unit = H / span, fy = y0 + H * mid + ccy * unit, r = 9.5f * unit;
+            if (fy < y1 - 6) Draw.shadow(g, cx - r * 0.7f, fy - 1.5f, cx + r * 0.7f, fy + 1.5f, 1.5f, r * 0.35f, Draw.alpha(0x70000000, a));
+        }
+        var img = GearStudio.stage(GearStudio.skin(skin.get()), worn, yaw, cam[3] + gearPitch, span, ccy, mid, Math.round(W * gs), Math.round(H * gs), time);
+        if (img != null) Draw.image(g, img, x0, y0, W, H, GearStudio.stageW(), GearStudio.stageH(), Draw.alpha(0xFFFFFFFF, a), 15);
+        hits.add(new Hit(x0, y0, x1, y1, () -> draggingStage = true));
+
+        // miejsca na rzeczy: kliknięcie zdejmuje
+        float t = Math.min(23, (H - 64) / 5 - 4);
+        for (int i = 0; i < SLOTS.length; i++) {
+            float tx = x0 + 7, ty = y0 + 8 + i * (t + 4);
+            Gear.Piece p = c.gearWorn == null ? null : Gear.get(c.gearWorn.get(SLOTS[i].name()));
+            boolean over = in(mx, my, tx, ty, tx + t, ty + t);
+            float hv = hov("gslot" + i, over && p != null);
+            Draw.rect(g, tx, ty, tx + t, ty + t, 7, Draw.alpha(p != null ? 0xA0101015 : 0x40101015, a));
+            Draw.stroke(g, tx, ty, tx + t, ty + t, 7, Draw.alpha(p != null ? Draw.lerpColor(0x30FFFFFF, Ui.RED, hv) : 0x14FFFFFF, a), Draw.alpha(0x0CFFFFFF, a));
+            if (p == null) continue;
+            var th = GearStudio.thumb(p, GearWorld.variant(p.id()), Math.max(64, GearStudio.thumbSize()), false, 0);
+            if (th != null) Draw.image(g, th, tx + 1.5f, ty + 1.5f, t - 3, t - 3, GearStudio.thumbSize(), GearStudio.thumbSize(), Draw.alpha(0xFFFFFFFF, a * (1 - 0.6f * hv)));
+            if (hv > 0.02f) Ui.icon(g, "icon_close", tx + t / 2, ty + t / 2, 8, Draw.alpha(0xFFFFFFFF, a * hv));
+            hits.add(new Hit(tx, ty, tx + t, ty + t, () -> {
+                GearWorld.toggle(p);
+                if (gearFocus == p) gearFocus = null;
+            }));
+        }
+        if (!worn.isEmpty() && c.gearWorn != null && !c.gearWorn.isEmpty()) {
+            roundButton(g, "gearClear", "icon_refresh", x1 - 16, y0 + 17, 9, a, mx, my, () -> {
+                c.gearWorn.clear();
+                gearFocus = null;
+                GearWorld.changed();
+            });
+        }
+
+        // nazwa i kolory rzeczy, na której stoi wybór
+        Gear.Piece f = gearTry != null ? gearTry : gearFocus;
+        if (gearTry == null && !gearCat.equals("all") && (f == null || !f.cat().equals(gearCat))) {
+            // w kategorii: to, co z niej masz na sobie
+            for (GearScene.Worn w : worn) if (w.piece().cat().equals(gearCat)) f = w.piece();
+        }
+        if (f == null) for (Gear.Slot s : SLOTS) if (f == null && c.gearWorn != null) f = Gear.get(c.gearWorn.get(s.name()));
+        float by = y1 - 36;
+        if (f == null) {
+            Draw.string(g, Ui.clip(Component.translatable("nyx.gear.hint").getString(), Draw.REGULAR, 0.64f, W - 16), cx, y1 - 17, 0.64f, 0, Draw.alpha(Ui.T3, a));
+            return;
+        }
+        Draw.rect(g, x0 + 6, by - 3, x1 - 6, y1 - 6, 11, Draw.alpha(0xC40A0A0E, a));
+        Draw.stroke(g, x0 + 6, by - 3, x1 - 6, y1 - 6, 11, Draw.alpha(0x1CFFFFFF, a), Draw.alpha(0x0AFFFFFF, a));
+        Draw.string(g, Ui.clip(Component.translatable("nyx.gear." + f.id()).getString(), Draw.SEMIBOLD, 0.76f, W - 24), cx, by + 2, 0.76f, 0, Draw.alpha(Ui.T1, a));
+        int n = Gear.COLORS.length, sel = GearWorld.variant(f.id());
+        float r = Math.min(5, (W - 28) / n / 2 - 1), step = (W - 28 - 2 * r) / (n - 1), sy = by + 20;
+        for (int i = 0; i < n; i++) {
+            float sx = x0 + 14 + r + i * step;
+            boolean over = in(mx, my, sx - step / 2, sy - 7, sx + step / 2, sy + 7);
+            float hv = hov("gcol" + i, over), rr = r + hv * 0.8f - (i == sel ? 1.4f : 0);
+            if (i == sel) Draw.stroke(g, sx - r - 0.8f, sy - r - 0.8f, sx + r + 0.8f, sy + r + 0.8f, r + 0.8f, Draw.alpha(0xFFFFFFFF, a), Draw.alpha(0xFFFFFFFF, a), 1);
+            Draw.rect(g, sx - rr, sy - rr, sx + rr, sy + rr, rr, Draw.alpha(Gear.color(f, i), a));
+            Draw.stroke(g, sx - rr, sy - rr, sx + rr, sy + rr, rr, Draw.alpha(0x40FFFFFF, a), Draw.alpha(0x18FFFFFF, a));
+            Gear.Piece p = f;
+            int v = i;
+            if (over) hits.add(new Hit(sx - step / 2, sy - 7, sx + step / 2, sy + 7, () -> {
+                GearWorld.color(p, v);
+                gearFocus = p;
+            }));
+        }
     }
 
     /** Kosmetyki: duże karty modeli 3D z podglądem, pod nimi peleryny i animacje. */
@@ -1858,6 +2087,11 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             updateSlider(e.x());
             return true;
         }
+        if (draggingStage) {
+            gearYaw += (float) dx * 0.018f;
+            gearPitch = Math.max(-0.45f, Math.min(0.75f, gearPitch + (float) dy * 0.010f));
+            return true;
+        }
         if (draggingWin) {
             offX += (float) dx;
             offY += (float) dy;
@@ -1871,7 +2105,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         if (dragSlider != null) MenuConfig.save();
         if (dragSlider != null && dragSlider.startsWith("perf.")) Perf.apply();
         dragSlider = null;
-        draggingWin = false;
+        draggingWin = draggingStage = false;
         return super.mouseReleased(e);
     }
 

@@ -24,7 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Kosmetyki widoczne dla innych graczy z Nyxem: publikujemy swoje (peleryna, skrzydła) na serwerze kosmetyków Nyx
+ * Kosmetyki widoczne dla innych graczy z Nyxem: publikujemy swoje (peleryna, skrzydła, rzeczy 3D) na serwerze kosmetyków Nyx
  * i pobieramy kosmetyki graczy z listy taba. Tożsamość potwierdza klucz gracza z certyfikatem Mojanga (ten od podpisu czatu).
  */
 public final class Cosmetics {
@@ -32,10 +32,10 @@ public final class Cosmetics {
     public static final String API = "https://nyx-cosmetics.nyx-cosmetics.workers.dev";
 
     /** Kosmetyki innego gracza. */
-    public record Remote(String cape, boolean wings, int wgModel, int wgColor, int wgColor2, float wgSize, boolean wgGlow) {
+    public record Remote(String cape, boolean wings, int wgModel, int wgColor, int wgColor2, float wgSize, boolean wgGlow, List<GearWorld.Worn> gear) {
     }
 
-    private static final Remote NONE = new Remote("", false, 0, 0, 0, 0, false);
+    private static final Remote NONE = new Remote("", false, 0, 0, 0, 0, false, List.of());
     /** Jak długo trzymamy pobrane kosmetyki gracza, zanim zapytamy znowu. */
     private static final long REFRESH_MS = 10 * 60 * 1000;
     private static final Map<UUID, Remote> REMOTE = new ConcurrentHashMap<>();
@@ -110,6 +110,7 @@ public final class Cosmetics {
         o.addProperty("wgColor2", c.wgColor2);
         o.addProperty("wgSize", c.wgSize);
         o.addProperty("wgGlow", c.wgGlow);
+        o.addProperty("gear", GearWorld.encode());
         return o;
     }
 
@@ -195,7 +196,7 @@ public final class Cosmetics {
 
     private static Remote parse(JsonObject o) {
         return new Remote(str(o, "cape"), bool(o, "wings"), (int) num(o, "wgModel"), (int) num(o, "wgColor"), (int) num(o, "wgColor2"),
-                (float) num(o, "wgSize"), bool(o, "wgGlow"));
+                (float) num(o, "wgSize"), bool(o, "wgGlow"), GearWorld.decode(str(o, "gear")));
     }
 
     private static String str(JsonObject o, String k) {

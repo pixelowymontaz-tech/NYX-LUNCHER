@@ -1,5 +1,5 @@
 // Nyx – serwer kosmetyków (Cloudflare Worker + D1).
-// Gracze z Nyxem publikują swoje kosmetyki (peleryna, skrzydła) i pobierają kosmetyki innych.
+// Gracze z Nyxem publikują swoje kosmetyki (peleryna, skrzydła, rzeczy 3D) i pobierają kosmetyki innych.
 // Tożsamość: klucz gracza z certyfikatu Mojanga (ten sam co do podpisu czatu). Sprawdzamy podpis Mojanga
 // na kluczu, a potem podpis gracza na wiadomości – bez pytania serwerów Mojanga, więc nikt nie zmieni cudzych kosmetyków.
 
@@ -22,6 +22,11 @@ function num(v, lo, hi, def) {
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
 }
 
+/** Kosmetyki 3D: „id:kolor” po przecinku, najwyżej 5 (głowa, twarz, szyja, ręce, stopy). */
+function gear(v) {
+  return String(v || "").slice(0, 200).split(",").filter((s) => /^[a-z0-9]{1,16}:(\d|10)$/.test(s)).slice(0, 5).join(",");
+}
+
 /** Tylko znane pola, przycięte do dozwolonych zakresów. */
 function clean(d) {
   d = d && typeof d === "object" ? d : {};
@@ -33,6 +38,7 @@ function clean(d) {
     wgColor2: int(d.wgColor2, -2147483648, 2147483647, -14494738),
     wgSize: num(d.wgSize, 0, 1, 0.5),
     wgGlow: d.wgGlow === true,
+    gear: gear(d.gear),
   };
 }
 

@@ -1,3 +1,9 @@
+## 1.0.32 Dressing room and 50 3D cosmetics
+- 50 wearable 3D items: hats, crowns, glasses, a chain and scarf, a watch and gloves, shoes
+- New dressing room in the Cosmetics tab: a rotatable character with your skin and 3D thumbnails, hover to try on
+- Every item has 11 colors, wear one each on your head, face, neck, hands and feet
+- Other Nyx players see what you wear (you can turn it off), works on 1.21.11 and 1.21.4
+
 ## 1.0.31 Hit sounds
 - 50 ASMR sounds when you hit: keyboards (honey too), honey, cutting, slime, water, crunch, tapping, pop and bells
 - Play one you picked, a random one from its group or a random one from all of them

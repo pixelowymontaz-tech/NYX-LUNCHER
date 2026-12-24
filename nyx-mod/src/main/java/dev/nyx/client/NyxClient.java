@@ -25,6 +25,19 @@ public class NyxClient implements ClientModInitializer {
             }
         });
         //#endif
+        // kosmetyki 3D (czapki, okulary, buty…): osobna warstwa gracza
+        net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
+            //#if MC >= 12111
+            if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> avatar) {
+                @SuppressWarnings("unchecked")
+                var parent = (net.minecraft.client.renderer.entity.RenderLayerParent<net.minecraft.client.renderer.entity.state.AvatarRenderState,
+                        net.minecraft.client.model.player.PlayerModel>) (Object) avatar;
+                helper.register(new dev.nyx.client.ui.GearLayer(parent));
+            }
+            //#else
+            //$$ if (renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer p) helper.register(new dev.nyx.client.ui.GearLayer(p));
+            //#endif
+        });
         ClientTickEvents.END_CLIENT_TICK.register(NyxHud::tick);
         ClientTickEvents.END_CLIENT_TICK.register(dev.nyx.client.ui.Perf::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dev.nyx.client.ui.Lyrics.update());

@@ -20,6 +20,7 @@
     "HeartMixin",
     "FramerateMixin",
     "CapeMixin",
+    "GearHandMixin",
     "ContainerScreenAccessor",
     "LockItemsMixin",
     "LockDropMixin",

@@ -1,3 +1,9 @@
+## 1.0.32 Przebieralnia i 50 kosmetyków 3D
+- 50 rzeczy 3D do noszenia: czapki, korony, okulary, łańcuch i szalik, zegarek i rękawice, buty
+- Nowa przebieralnia w zakładce Kosmetyki: obracana postać z twoją skórką i miniatury 3D, najedź, żeby przymierzyć
+- Każda rzecz ma 11 kolorów, nosisz naraz po jednej na głowie, twarzy, szyi, rękach i stopach
+- Inni gracze z Nyxem widzą, co masz na sobie (można to wyłączyć), działa na 1.21.11 i 1.21.4
+
 ## 1.0.31 Dźwięki trafień
 - 50 dźwięków ASMR przy uderzeniu: klawiatury (też miodowa), miód, krojenie, slime, woda, chrupanie, stukanie, pop i dzwonki
 - Może grać jeden wybrany, losowy z grupy albo losowy ze wszystkich

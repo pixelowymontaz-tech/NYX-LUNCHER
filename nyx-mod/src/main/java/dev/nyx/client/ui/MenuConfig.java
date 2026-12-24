@@ -173,6 +173,10 @@ public final class MenuConfig {
     public int knModel = 0, knSkin = 1, knKey = 0, knColor = 0xFFC084FC, knColor2 = 0xFF22D3EE;
     public float knGloss = 0.6f, knVolume = 0.7f, knSpin = 0.5f, knX = 0.5f, knY = 0.5f, knZ = 0.5f, knRoll = 0f, knScale = 0.5f;
     /** Skrzydła. */
+    /** Kosmetyki 3D: co jest założone (miejsce → id) i wybrane kolory (id → wariant). */
+    public boolean gear = true, gearHand = true, gearOthers = true;
+    public java.util.Map<String, String> gearWorn = new java.util.LinkedHashMap<>();
+    public java.util.Map<String, Integer> gearColor = new java.util.LinkedHashMap<>();
     public boolean wings = false, wgGlow = false;
     public int wgModel = 0, wgColor = 0xFF7C3AED, wgColor2 = 0xFF22D3EE;
     public float wgSize = 0.5f, wgFlap = 0.4f;

@@ -31,6 +31,7 @@
     "RenderPipelinesAccessor",
     "FramerateMixin",
     "CapeMixin",
+    "GearHandMixin",
     "ContainerScreenAccessor",
     "LockItemsMixin",
     "LockDropMixin",

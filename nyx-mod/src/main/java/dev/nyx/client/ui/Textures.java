@@ -56,6 +56,11 @@ public final class Textures {
         Minecraft.getInstance().getTextureManager().register(id, new LinearTexture(id.toString(), img));
     }
 
+    /** Tekstura do częstego podmieniania pikseli, z wygładzaniem. */
+    static DynamicTexture linear(String name, NativeImage img) {
+        return new LinearTexture(name, img);
+    }
+
     private static final class LinearTexture extends DynamicTexture {
         LinearTexture(String name, NativeImage img) {
             //#if MC >= 12111
