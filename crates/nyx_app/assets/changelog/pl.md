@@ -1,3 +1,9 @@
+## 1.0.34 Ładniejsze kosmetyki 3D
+- 49 kosmetyków zrobionych od nowa: 2 razy drobniejsze piksele, malowane cienie i więcej detali
+- Pochylone i wygięte części zamiast schodków: kapelusz maga, czapka Mikołaja, rogi, daszki i skrzydła
+- Błękitny płomień zostaje taki, jaki był
+- Z daleka kosmetyki rysują się prościej, a w przebieralni wysokie czapki mieszczą się w kadrze
+
 ## 1.0.33 Kosmetyki w stylu Minecrafta
 - 49 kosmetyków 3D zrobionych od nowa z klocków i pikseli, bez zaokrągleń
 - Błękitny płomień zostaje taki, jaki był

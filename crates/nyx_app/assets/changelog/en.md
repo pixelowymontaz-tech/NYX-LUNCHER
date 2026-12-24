@@ -1,3 +1,9 @@
+## 1.0.34 Better looking 3D cosmetics
+- 49 cosmetics remade: pixels twice as fine, painted shading and more details
+- Tilted and curved parts instead of steps: wizard hat, Santa hat, horns, visors and wings
+- Blue flame stays just the way it was
+- Cosmetics are drawn more simply from afar, and tall hats now fit in the dressing room view
+
 ## 1.0.33 Minecraft-style cosmetics
 - 49 3D cosmetics rebuilt from blocks and pixels, no more rounded shapes
 - Blue flame stays just the way it was

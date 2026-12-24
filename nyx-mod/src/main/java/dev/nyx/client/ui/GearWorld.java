@@ -63,7 +63,7 @@ public final class GearWorld {
         }
     }
 
-    private static final double NEAR = 14 * 14, MAX = 72 * 72;
+    private static final double NEAR = 9 * 9, NEAR_FLAME = 14 * 14, SMALL = 40 * 40, MAX = 72 * 72;
     private static final long START = System.nanoTime();
     private static List<Worn> mine = List.of();
     private static String mineKey = "";
@@ -192,14 +192,17 @@ public final class GearWorld {
         if (worn.isEmpty()) return;
         Identifier tex = atlas();
         if (tex == null) return;
-        boolean near = st.distanceToCameraSq < NEAR;
+        double dist = st.distanceToCameraSq;
         //#if MC >= 12111
         boolean slim = st.skin.model() == PlayerModelType.SLIM;
         //#else
         //$$ boolean slim = st.skin.model() == PlayerSkin.Model.SLIM;
         //#endif
         for (Worn w : worn) {
-            Shape3D s = near ? w.near : w.far;
+            boolean flame = w.piece.id().equals("flamehands");
+            // drobiazgi mają z daleka po piksel na ekranie: zostają czapki i ogień
+            if (dist > SMALL && !flame && w.piece.slot() != Gear.Slot.HEAD) continue;
+            Shape3D s = dist < (flame ? NEAR_FLAME : NEAR) ? w.near : w.far;
             if (s == null) continue;
             switch (w.piece.slot()) {
                 case HEAD, FACE -> {

@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Model z klocków jak skórka Minecrafta: komórki na siatce (zwykle 1 albo pół piksela postaci), ostre krawędzie i pikselowa faktura.
  * Współrzędne podaje się w pikselach postaci, rogami (od–do). Sąsiednie ściany w tym samym kolorze łączą się w jeden prostokąt,
- * więc model jest bardzo lekki.
+ * więc model jest bardzo lekki. Kolory dostają malowane cieniowanie: jaśniejsze krawędzie u góry, cień we wnękach i przy ziemi.
  */
 final class Voxel {
     interface Paint {
@@ -121,6 +121,24 @@ final class Voxel {
         return this;
     }
 
+    /** Warstwa kapelusza: kwadrat o połowie boku {@code h} ze ściętymi rogami. */
+    Voxel layer(float h, float y0, float y1, int n, int c) {
+        return layer(h, y0, y1, n, (x, y, z) -> c);
+    }
+
+    Voxel layer(float h, float y0, float y1, int n, Paint p) {
+        int a = i(h);
+        return box(-h, y0, -h, h, y1, h, (x, y, z) -> (a - 1 - (x < 0 ? -1 - x : x)) + (a - 1 - (z < 0 ? -1 - z : z)) < n ? 0 : p.at(x, y, z));
+    }
+
+    /** Kula z klocków. */
+    Voxel ball(float cx, float cy, float cz, float r, Paint p) {
+        return box(cx - r - cell, cy - r - cell, cz - r - cell, cx + r + cell, cy + r + cell, cz + r + cell, (x, y, z) -> {
+            float dx = (x + 0.5f) * cell - cx, dy = (y + 0.5f) * cell - cy, dz = (z + 0.5f) * cell - cz;
+            return dx * dx + dy * dy + dz * dz <= r * r ? p.at(x, y, z) : 0;
+        });
+    }
+
     /** Przemaluj istniejące komórki w pudełku (faktura i materiał zostają). */
     Voxel paint(float x0, float y0, float z0, float x1, float y1, float z1, Paint p) {
         for (int x = i(x0); x < i(x1); x++) for (int y = i(y0); y < i(y1); y++) for (int z = i(z0); z < i(z1); z++) {
@@ -211,7 +229,7 @@ final class Voxel {
                                 p[axis] = d + dir;
                                 Long n = cells.get(key(p[0], p[1], p[2]));
                                 p[axis] = d;
-                                if (n == null || (n >> 32 & 3) == 2 && m != 2) mask[v * nu + u] = c;
+                                if (n == null || (n >> 32 & 3) == 2 && m != 2) mask[v * nu + u] = m == 0 && s.shaded() ? c & ~0xFFFFFFFFL | tint((int) (long) c, (int) (c >> 34 & 15), s.world() ? level(p, axis, dir, lo[1], hi[1]) / 2 * 2 : level(p, axis, dir, lo[1], hi[1])) & 0xFFFFFFFFL : c;
                             }
                         }
                         merge(s, mask, nu, nv, lo, axis, ua, va, d, dir);
@@ -219,6 +237,45 @@ final class Voxel {
                 }
             }
         }
+    }
+
+    private boolean solid(int x, int y, int z) {
+        Long v = cells.get(key(x, y, z));
+        return v != null && (v >> 32 & 3) == 0;
+    }
+
+    /** Jasność ściany komórki w krokach: światło na górnych krawędziach, cień pod wystającymi częściami i nisko. */
+    private int level(int[] p, int axis, int dir, int lo, int hi) {
+        int l = axis == 1 && dir < 0 ? -2 : 0;
+        for (int e = 0; e < 3; e++) {
+            if (e == axis) continue;
+            for (int k = -1; k <= 1; k += 2) {
+                int[] q = p.clone();
+                q[e] += k;
+                boolean side = solid(q[0], q[1], q[2]);
+                q[axis] += dir;
+                if (solid(q[0], q[1], q[2])) l -= axis != 1 && e == 1 && k > 0 ? 2 : 1;
+                else if (!side && !(axis == 1 && dir < 0)) l += axis != 1 && e == 1 ? k > 0 ? 2 : -1 : 1;
+            }
+        }
+        if (axis != 1 && hi - lo >= 5) {
+            float t = (p[1] - lo + 0.5f) / (hi - lo);
+            l += t < 0.22f ? -1 : t > 0.72f ? 1 : 0;
+        }
+        return Math.max(-4, Math.min(4, l));
+    }
+
+    /** Odcień jak malowany ręcznie: cień wpada w chłodny, światło w ciepły; metal ma większy kontrast. */
+    private static int tint(int c, int tile, int l) {
+        if (l == 0) return c;
+        float k = l * (tile == Gear.METAL ? 0.105f : tile == Gear.FUR ? 0.045f : 0.068f);
+        int o = c & 0xFF000000;
+        for (int i = 0; i < 3; i++) {
+            int x = c >> (16 - 8 * i) & 255;
+            float y = l < 0 ? x * (1 + k * (i == 2 ? 0.80f : 1.12f)) : x + ((i == 2 ? 225 : 255) - x) * k * 0.55f + x * k * 0.45f;
+            o |= Math.max(0, Math.min(255, Math.round(y))) << (16 - 8 * i);
+        }
+        return o;
     }
 
     private void merge(Shape3D s, long[] mask, int nu, int nv, int[] lo, int axis, int ua, int va, int d, int dir) {

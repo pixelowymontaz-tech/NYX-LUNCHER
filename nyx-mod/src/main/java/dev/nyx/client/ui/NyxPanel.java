@@ -714,7 +714,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         }
         // kadr: cała postać albo zbliżenie na wybraną kategorię
         float[] cam = switch (gearCat) {
-            case "hats", "crowns" -> new float[]{27, 29.5f, 0.42f, 0.10f};
+            case "hats", "crowns" -> new float[]{34, 32.5f, 0.42f, 0.10f};
             case "face" -> new float[]{17, 27.4f, 0.36f, 0.05f};
             case "neck" -> new float[]{24, 21.5f, 0.25f, 0.06f};
             case "hands" -> new float[]{29, 15.5f, -0.50f, 0.10f};

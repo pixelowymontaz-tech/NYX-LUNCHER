@@ -73,6 +73,34 @@ public final class Shape3D {
         this.detail = detail;
     }
 
+    /** Z daleka klocki bez cieniowania: mniej ścian. */
+    boolean shaded() {
+        return detail >= 0.4f;
+    }
+
+    /** Model do gry (nie podgląd w panelu): cieniowanie w grubszych krokach. */
+    boolean world() {
+        return detail < 1;
+    }
+
+    /** Usuń ściany w całości schowane w ciele: |x|, |z| ≤ {@code h}, y w przedziale. Założonej rzeczy nigdy tam nie widać. */
+    void trim(float h, float y0, float y1) {
+        int n = STRIDE * 4;
+        for (Part p : parts) {
+            if (p.anim != Anim.NONE) continue;
+            int to = 0;
+            for (int q = 0; q < p.verts / 4; q++) {
+                boolean in = true;
+                for (int i = 0; i < 4 && in; i++) {
+                    int o = q * n + i * STRIDE;
+                    in = Math.abs(p.d[o]) <= h && Math.abs(p.d[o + 2]) <= h && p.d[o + 1] >= y0 && p.d[o + 1] <= y1;
+                }
+                if (!in) System.arraycopy(p.d, q * n, p.d, to++ * n, n);
+            }
+            p.verts = to * 4;
+        }
+    }
+
     private int seg(int n) {
         return detail >= 1 || n < 10 ? n : n >= 16 && n % 8 == 0 ? Math.max(16, Math.round(n * detail / 8) * 8) : Math.max(6, Math.round(n * detail));
     }
