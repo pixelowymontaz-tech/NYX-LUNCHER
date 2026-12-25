@@ -1,3 +1,10 @@
+## 1.0.37 Player card and module search
+- New Player card module: point your crosshair at a player to see their head, name, gear, hearts and health bar
+- Three card layouts (card, wide, mini) and over 20 settings: colours, size, range, durability, ping
+- Move the card in the HUD editor or place it by the crosshair
+- Module search: open Mods and just start typing
+- HUD editor: the bottom bar now fits at large GUI scales too
+
 ## 1.0.36 Atmosphere and better lyrics
 - Rain falls everywhere: Make it rain now works in every biome and in arenas with an invisible ceiling, puddles too
 - New Atmosphere module: distant haze, ground mist, sun rays and 5 moods

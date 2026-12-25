@@ -1,3 +1,10 @@
+## 1.0.37 Karta gracza i wyszukiwarka modułów
+- Nowy moduł „Karta gracza”: najedź celownikiem na gracza i zobacz jego głowę, nick, set, serca i pasek życia
+- Trzy układy karty (karta, szeroka, mini) i ponad 20 ustawień: kolory, rozmiar, zasięg, wytrzymałość, ping
+- Kartę możesz przesunąć w edytorze HUD albo ustawić przy celowniku
+- Wyszukiwarka modułów: otwórz Mody i po prostu zacznij pisać, działa też bez polskich znaków
+- Edytor HUD: dolny pasek mieści się teraz także przy dużej skali interfejsu
+
 ## 1.0.36 Atmosfera i lepsze lyricsy
 - Deszcz pada wszędzie: „Niech pada” działa teraz w każdym biomie i na arenach z niewidzialnym sufitem, kałuże też
 - Nowy moduł „Atmosfera”: mgła w oddali i przy ziemi, promienie słońca i 5 nastrojów

@@ -187,6 +187,16 @@ public final class Hearts {
         return true;
     }
 
+    /** Serce danego rodzaju (jak w {@link #KINDS}) w dowolnym rozmiarze, np. na karcie gracza. */
+    static void icon(GuiGraphics g, int kind, float x, float y, float size, float a) {
+        ensure();
+        G2.push(g);
+        G2.translate(g, x, y);
+        G2.scale(g, size / S, size / S);
+        G2.blit(g, ATLAS, 0, 0, kind * S, 0, S, S, S, S, S * KINDS.length, S, Draw.alpha(0xFFFFFFFF, a));
+        G2.pop(g);
+    }
+
     // ── serca nad głową ──
 
     public static void register() {
@@ -212,6 +222,10 @@ public final class Hearts {
      * a wynik z tabeli serwera jest prawdziwy – liczy się, gdy różni się od danych encji.
      * Gdy oba się zgadzają, zostaje dokładniejsza wartość encji (z ułamkiem).
      */
+    static float health(Minecraft mc, LivingEntity le) {
+        return health(mc, le, hpObjective(mc.level.getScoreboard()));
+    }
+
     private static float health(Minecraft mc, LivingEntity le, Objective obj) {
         float hp = le.getHealth();
         if (!Float.isFinite(hp)) hp = 0;
@@ -225,7 +239,7 @@ public final class Hearts {
         return hp;
     }
 
-    private static String fmt(float hearts) {
+    static String fmt(float hearts) {
         float r = Math.round(hearts * 2) / 2f;
         return r == (int) r ? Integer.toString((int) r) : (int) r + ".5";
     }

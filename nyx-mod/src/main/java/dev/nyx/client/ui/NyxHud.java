@@ -47,7 +47,7 @@ public final class NyxHud {
     }
 
     /** Elementy HUD, które da się przesuwać. */
-    public static final java.util.List<String> ELEMENTS = java.util.List.of("island", "stats", "armor", "inventory");
+    public static final java.util.List<String> ELEMENTS = java.util.List.of("island", "stats", "armor", "inventory", "target");
     public static final java.util.Map<String, Box> boxes = new java.util.HashMap<>();
     private static final float M = 5;
 
@@ -57,6 +57,8 @@ public final class NyxHud {
             case "island" -> new float[]{0.5f, 0f, 1f};
             case "armor" -> new float[]{1f, 0.5f, 1f};
             case "inventory" -> new float[]{1f, 1f, 1f};
+            // obok celownika: nie zasłania ani jego, ani paska życia
+            case "target" -> new float[]{0.82f, 0.5f, 1f};
             default -> new float[]{0f, 0f, 1f};
         };
     }
@@ -74,6 +76,7 @@ public final class NyxHud {
             case "stats" -> c.stats;
             case "armor" -> c.armorHud;
             case "inventory" -> c.invHud;
+            case "target" -> c.target;
             default -> false;
         };
     }
@@ -86,6 +89,7 @@ public final class NyxHud {
             case "stats" -> c.stats = !c.stats;
             case "armor" -> c.armorHud = !c.armorHud;
             case "inventory" -> c.invHud = !c.invHud;
+            case "target" -> c.target = !c.target;
             default -> {
             }
         }
@@ -93,7 +97,7 @@ public final class NyxHud {
     }
 
     /** Lewy górny róg elementu o rozmiarze w×h (przed skalą) na ekranie sw×sh. */
-    private static float[] place(String id, float w, float h, float sw, float sh) {
+    static float[] place(String id, float w, float h, float sw, float sh) {
         float[] p = pos(id);
         float s = p[2], W = w * s, H = h * s;
         float x = M + p[0] * Math.max(0, sw - 2 * M - W), y = M + p[1] * Math.max(0, sh - 2 * M - H);
@@ -111,6 +115,7 @@ public final class NyxHud {
     }
 
     public static void tick(Minecraft mc) {
+        TargetCard.tick(mc);
         if (mc.player == null || mc.level == null) {
             wasInWorld = false;
             lastDim = null;
@@ -171,6 +176,8 @@ public final class NyxHud {
             else boxes.remove("armor");
             if (cfg.invHud) renderInventory(g, mc);
             else boxes.remove("inventory");
+            if (cfg.target) TargetCard.render(g, mc);
+            else boxes.remove("target");
         } catch (RuntimeException e) {
             if (!reported) {
                 reported = true;
@@ -390,14 +397,14 @@ public final class NyxHud {
         G2.pop(g);
     }
 
-    private static String durability(net.minecraft.world.item.ItemStack st, int mode) {
+    static String durability(net.minecraft.world.item.ItemStack st, int mode) {
         if (mode == 2) return st.getCount() > 1 ? "" : "";
         if (!st.isDamageableItem()) return st.getCount() > 1 ? String.valueOf(st.getCount()) : "";
         int max = st.getMaxDamage(), left = max - st.getDamageValue();
         return mode == 0 ? Math.round(left * 100f / max) + "%" : String.valueOf(left);
     }
 
-    private static int durabilityColor(net.minecraft.world.item.ItemStack st) {
+    static int durabilityColor(net.minecraft.world.item.ItemStack st) {
         if (!st.isDamageableItem()) return 0xFFFFFFFF;
         float f = 1 - st.getDamageValue() / (float) st.getMaxDamage();
         return f > 0.6f ? Ui.T1 : f > 0.3f ? Ui.YELLOW : Ui.RED;

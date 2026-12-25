@@ -89,6 +89,7 @@ public final class Modules {
             //#endif
             new Module("lowfire", "icon_fire", "player", () -> c().lowFire, v -> c().lowFire = v),
             new Module("nametags", "icon_tag", "player", () -> c().nametags, v -> c().nametags = v),
+            new Module("target", "icon_card", "player", () -> c().target, v -> c().target = v),
             new Module("healthtags", "icon_heart", "player", () -> c().healthTags, v -> c().healthTags = v),
             new Module("hand", "icon_sword", "player", () -> c().vm, v -> c().vm = v),
             new Module("hearts", "icon_heart_edit", "ui", () -> c().customHearts, v -> c().customHearts = v),
@@ -105,6 +106,42 @@ public final class Modules {
 
     public static Module get(String id) {
         return ALL.stream().filter(m -> m.id().equals(id)).findFirst().orElse(null);
+    }
+
+    /** Bez wielkości liter i polskich znaków: „mokry swiat” znajdzie „Mokry świat”. */
+    private static String plain(String s) {
+        return java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT).replace('ł', 'l'), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+    }
+
+    private static String lastQuery = "", lastLang = "";
+    private static List<Module> lastFound = List.of();
+
+    /**
+     * Moduły pasujące do szukanego tekstu (każde słowo musi gdzieś pasować): najpierw po nazwie, potem po opisie i słowach kluczowych.
+     */
+    public static List<Module> find(String query) {
+        String lang = Minecraft.getInstance().options.languageCode;
+        if (query.equals(lastQuery) && java.util.Objects.equals(lang, lastLang)) return lastFound;
+        String q = plain(query.strip());
+        Map<String, String> tags = new HashMap<>();
+        for (String t : Component.translatable("nyx.search.tags").getString().split(";")) {
+            int i = t.indexOf('=');
+            if (i > 0) tags.put(t.substring(0, i).strip(), t.substring(i + 1));
+        }
+        record Found(Module m, int rank, String name) {
+        }
+        List<Found> out = new java.util.ArrayList<>();
+        for (Module m : ALL) {
+            String name = plain(m.name().getString());
+            String all = name + " " + m.id() + " " + plain(Component.translatable("nyx.module." + m.id() + ".desc").getString() + " " + tags.getOrDefault(m.id(), ""));
+            boolean ok = true;
+            for (String w : q.split("\\s+")) ok &= all.contains(w);
+            if (ok) out.add(new Found(m, name.startsWith(q) ? 0 : (" " + name).contains(" " + q) ? 1 : name.contains(q) ? 2 : (" " + all).contains(" " + q) ? 3 : 4, name));
+        }
+        out.sort(java.util.Comparator.comparingInt(Found::rank).thenComparing(Found::name));
+        lastQuery = query;
+        lastLang = lang;
+        return lastFound = out.stream().map(Found::m).toList();
     }
 
     public static void toggle(Module m) {

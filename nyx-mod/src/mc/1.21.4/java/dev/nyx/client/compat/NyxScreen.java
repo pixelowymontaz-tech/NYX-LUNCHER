@@ -9,6 +9,16 @@ public abstract class NyxScreen extends Screen {
         super(title);
     }
 
+    /** Wpisany znak (jednakowo w obu wersjach gry); true = obsłużony. */
+    protected boolean typed(int codepoint) {
+        return false;
+    }
+
+    @Override
+    public boolean charTyped(char ch, int modifiers) {
+        return net.minecraft.util.StringUtil.isAllowedChatCharacter(ch) && typed(ch) || super.charTyped(ch, modifiers);
+    }
+
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         return mouseClicked(new MouseButtonEvent(x, y, button), false);

@@ -61,7 +61,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     private boolean firstRow;
     private final Map<String, Float> groupH = new HashMap<>();
     /** Otwarty moduł (null = siatka), animacja przejścia, kategoria i moduł czekający na klawisz. */
-    private String module, listening, cat = "all";
+    private String module, listening, cat = "all", search = "";
     private float modAnim = 1;
     private int modDir = 1;
     /** Dodatek (peleryny, animacje) nie jest gotowy – pod statusem nie ma ustawień. */
@@ -527,27 +527,41 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         if (forced != null) return cosmeticsGrid(g, x0, y, x1, a, mx, my, top, bottom);
         // kategorie: segmenty z przesuwaną pigułką
         int n = CATS.length, sel = Math.max(0, java.util.Arrays.asList(CATS).indexOf(cat));
-        float sh = 22, W = Math.min(x1 - x0, 300), segW = (W - 4) / n;
+        float find = Math.max(96, Math.min(150, x1 - x0 - 308)), sh = 22, W = Math.min(x1 - x0 - find - 8, 300), segW = (W - 4) / n;
+        searchBox(g, x1 - find, y, x1, y + sh, a, mx, my, top, bottom);
+        boolean searching = !search.isBlank();
         Draw.rect(g, x0, y, x0 + W, y + sh, sh / 2, Draw.alpha(0x30000000, a));
         Draw.stroke(g, x0, y, x0 + W, y + sh, sh / 2, Draw.alpha(0x0AFFFFFF, a), Draw.alpha(0x18FFFFFF, a));
         float px = x0 + 2 + segW * spring("cat", sel).update(sel, dt, 340, 25);
-        Draw.rect(g, px, y + 2, px + segW, y + sh - 2, sh / 2 - 2, Draw.alpha(0x2CFFFFFF, a));
-        Draw.stroke(g, px, y + 2, px + segW, y + sh - 2, sh / 2 - 2, Draw.alpha(0x2EFFFFFF, a), Draw.alpha(0x0CFFFFFF, a));
+        // przy szukaniu kategorie przygasają – wyniki są ze wszystkich
+        float pick = spring("catPick", searching ? 0 : 1).update(searching ? 0 : 1, dt, 300, 30);
+        Draw.rect(g, px, y + 2, px + segW, y + sh - 2, sh / 2 - 2, Draw.alpha(0x2CFFFFFF, a * pick));
+        Draw.stroke(g, px, y + 2, px + segW, y + sh - 2, sh / 2 - 2, Draw.alpha(0x2EFFFFFF, a * pick), Draw.alpha(0x0CFFFFFF, a * pick));
         for (int i = 0; i < n; i++) {
             float sx = x0 + 2 + i * segW;
             boolean over = in(mx, my, sx, y, sx + segW, y + sh) && my >= top && my < bottom;
-            float h = hov("cat" + i, over && i != sel);
+            float h = hov("cat" + i, over && (i != sel || searching));
             Draw.string(g, Ui.clip(Component.translatable("nyx.module.cat." + CATS[i]).getString(), Draw.SEMIBOLD, 0.7f, segW - 6), sx + segW / 2, y + sh / 2 - 3.2f,
-                    0.7f, 0, Draw.alpha(i == sel ? Ui.T1 : Draw.lerpColor(Ui.T2, 0xE0FFFFFF, h), a));
+                    0.7f, 0, Draw.alpha(i == sel && !searching ? Ui.T1 : Draw.lerpColor(Ui.T2, 0xE0FFFFFF, h), a));
             final String c = CATS[i];
-            if (over && i != sel) hits.add(new Hit(sx, y, sx + segW, y + sh, () -> {
+            if (over && (i != sel || searching)) hits.add(new Hit(sx, y, sx + segW, y + sh, () -> {
                 cat = c;
+                search = "";
                 modAnim = 0.35f;
                 modDir = 1;
                 scroll = scrollTarget = 0;
             }));
         }
         y += sh + 10;
+
+        if (searching) {
+            List<Modules.Module> found = Modules.find(search);
+            if (!found.isEmpty()) return cards(g, found, x0, y, x1, a, mx, my, top, bottom) + 6;
+            Ui.icon(g, "icon_search", (x0 + x1) / 2, y + 40, 20, Draw.alpha(Ui.T3, a));
+            Draw.string(g, Ui.clip(Component.translatable("nyx.panel.search.none", search.strip()).getString(), Draw.SEMIBOLD, 0.82f, x1 - x0), (x0 + x1) / 2, y + 60, 0.82f, 0,
+                    Draw.alpha(Ui.T2, a));
+            return y + 90;
+        }
 
         // „Wszystkie”: grupy według kategorii; w każdej alfabetycznie
         int idx = 0;
@@ -562,6 +576,42 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             idx += list.size();
         }
         return y;
+    }
+
+    /** Czy pisanie trafia do wyszukiwarki: siatka modułów, bez otwartych ustawień i czekania na klawisz. */
+    private boolean canSearch() {
+        return TABS[tab][0].equals("mods") && module == null && listening == null && !closing;
+    }
+
+    private void setSearch(String s) {
+        search = s;
+        scroll = scrollTarget = 0;
+    }
+
+    /** Pole szukania: pisać można od razu, bez klikania. */
+    private void searchBox(GuiGraphics g, float x0, float y0, float x1, float y1, float a, int mx, int my, float top, float bottom) {
+        float r = (y1 - y0) / 2, cy = (y0 + y1) / 2, sz = 0.7f;
+        boolean filled = !search.isEmpty(), over = in(mx, my, x0, y0, x1, y1) && my >= top && my < bottom;
+        float h = hov("find", over || filled);
+        Draw.rect(g, x0, y0, x1, y1, r, Draw.alpha(0x30000000, a));
+        Draw.stroke(g, x0, y0, x1, y1, r, Draw.alpha(Draw.lerpColor(0x0AFFFFFF, 0x40FFFFFF, h), a), Draw.alpha(Draw.lerpColor(0x18FFFFFF, 0x40FFFFFF, h), a));
+        Ui.icon(g, "icon_search", x0 + 12, cy, 9, Draw.alpha(Draw.lerpColor(Ui.T3, Ui.T1, h), a));
+        float tx = x0 + 21, max = x1 - (filled ? 20 : 8) - tx;
+        // długi tekst: widać końcówkę
+        String s = search;
+        while (s.length() > 1 && Draw.width(Draw.text(s, Draw.SEMIBOLD), sz) > max - 3) s = s.substring(1);
+        if (filled) Draw.string(g, Draw.text(s, Draw.SEMIBOLD), tx, cy - 3.2f, sz, -1, Draw.alpha(Ui.T1, a));
+        else Draw.string(g, Ui.clip(Component.translatable("nyx.panel.search").getString(), Draw.REGULAR, sz, max - 3), tx + 3, cy - 3.2f, sz, -1, Draw.alpha(Ui.T3, a));
+        if (time % 1.1f < 0.6f) {
+            float cx = tx + (filled ? Draw.width(Draw.text(s, Draw.SEMIBOLD), sz) + 0.5f : 0);
+            Draw.rect(g, cx, cy - 4.5f, cx + 1, cy + 4.5f, 0.5f, Draw.alpha(accent(), a));
+        }
+        if (over) hits.add(new Hit(x0, y0, x1, y1, () -> { }));
+        if (filled) {
+            boolean x = over && mx >= x1 - 20;
+            Ui.icon(g, "icon_close", x1 - 11, cy, 7, Draw.alpha(x ? Ui.T1 : Ui.T2, a));
+            if (x) hits.add(new Hit(x1 - 20, y0, x1, y1, () -> setSearch("")));
+        }
     }
 
     /** Nagłówek grupy modów: nazwa kategorii, ile włączonych, linia. */
@@ -1161,6 +1211,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "ntShadow", c.ntShadow, v -> c.ntShadow = v);
                 yield toggle(g, x0, yy, x1, a, mx, my, top, bottom, "ntSelf", c.ntSelf, v -> c.ntSelf = v);
             }
+            case "target" -> targetSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "healthtags" -> {
                 float yy = slider(g, x0, y, x1, a, mx, my, top, bottom, "htScale", c.htScale, v -> c.htScale = v);
                 yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "htHeight", c.htHeight, v -> c.htHeight = v);
@@ -1686,6 +1737,50 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
 
     /** Rząd serc (pełne, pół, puste, złote) w obecnym wyglądzie. */
+    /** Karta gracza: żywy podgląd i wszystkie opcje. */
+    private float targetSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        firstRow = false;
+        y += 12 + TargetCard.preview(g, x0, y + 10, x1 - x0, a) + 10;
+        y = section(g, x0, y, a, "tgLook");
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "tgLayout", new String[]{"tgLayout.card", "tgLayout.wide", "tgLayout.mini"}, c.tgLayout, v -> c.tgLayout = v);
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "tgPlace", new String[]{"tgPlace.editor", "tgPlace.cross"}, c.tgPlace, v -> c.tgPlace = v);
+        float size = NyxHud.pos("target")[2];
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "tgSize", (size - 0.5f) / 1.5f, Math.round(size * 100) + "%", v -> {
+            float[] p = NyxHud.pos("target").clone();
+            p[2] = Math.round((0.5f + v * 1.5f) * 20) / 20f;
+            c.hudPos.put("target", p);
+        });
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "tgOpacity", c.tgOpacity, v -> c.tgOpacity = v);
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "tgColor", new String[]{"tgColor.health", "tgColor.accent", "tgColor.own"}, c.tgColor, v -> c.tgColor = v);
+        if (c.tgColor == 2) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "tgOwn", c.tgOwn, v -> c.tgOwn = v);
+        y = section(g, x0, y + 4, a, "tgInfo");
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgFace", c.tgFace, v -> c.tgFace = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgName", c.tgName, v -> c.tgName = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgPing", c.tgPing, v -> c.tgPing = v);
+        y = section(g, x0, y + 4, a, "tgLife");
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgHearts", c.tgHearts, v -> c.tgHearts = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgBar", c.tgBar, v -> c.tgBar = v);
+        if (c.tgBar) y = slider(g, x0, y, x1, a, mx, my, top, bottom, "tgBarH", c.tgBarH, v -> c.tgBarH = v);
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "tgNumber", new String[]{"tgNumber.off", "tgNumber.hearts", "tgNumber.hp", "tgNumber.percent"}, c.tgNumber,
+                v -> c.tgNumber = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgAbsorb", c.tgAbsorb, v -> c.tgAbsorb = v);
+        y = section(g, x0, y + 4, a, "tgSet");
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgArmor", c.tgArmor, v -> c.tgArmor = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgHands", c.tgHands, v -> c.tgHands = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgEmpty", c.tgEmpty, v -> c.tgEmpty = v);
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "tgDurability",
+                new String[]{"armorDurability.percent", "armorDurability.number", "armorDurability.bar", "tgNumber.off"}, c.tgDurability, v -> c.tgDurability = v);
+        y = section(g, x0, y + 4, a, "tgAction");
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "tgRange", c.tgRange,
+                Component.translatable("nyx.panel.tgRange.value", TargetCard.range(c)).getString(), v -> c.tgRange = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "tgHold", c.tgHold, Math.round(c.tgHold * 50) / 10f + " s", v -> c.tgHold = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgAnim", c.tgAnim, v -> c.tgAnim = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgHit", c.tgHit, v -> c.tgHit = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgLow", c.tgLow, v -> c.tgLow = v);
+        return toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgMobs", c.tgMobs, v -> c.tgMobs = v);
+    }
+
     private float heartPreview(GuiGraphics g, float x0, float y, float x1, float a) {
         MenuConfig c = MenuConfig.get();
         int[] f = Hearts.full(c), e = Hearts.empty(c), h = Hearts.half(f, e), gold = Hearts.gold(f);
@@ -2143,6 +2238,13 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
 
     @Override
+    protected boolean typed(int codepoint) {
+        if (!canSearch() || search.length() >= 24 || (search.isEmpty() && codepoint == ' ')) return false;
+        setSearch(search + Character.toString(codepoint));
+        return true;
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent e) {
         if ("lockKey".equals(listening)) {
             if (e.key() != GLFW.GLFW_KEY_ESCAPE && e.key() != GLFW.GLFW_KEY_RIGHT_SHIFT) {
@@ -2159,6 +2261,22 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             }
             listening = null;
             return true;
+        }
+        if (canSearch() && !search.isEmpty()) {
+            if (e.key() == GLFW.GLFW_KEY_ESCAPE) {
+                setSearch("");
+                return true;
+            }
+            if (e.key() == GLFW.GLFW_KEY_BACKSPACE) {
+                // Ctrl kasuje całość
+                setSearch((e.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 ? "" : search.substring(0, search.offsetByCodePoints(search.length(), -1)));
+                return true;
+            }
+            if (e.key() == GLFW.GLFW_KEY_ENTER || e.key() == GLFW.GLFW_KEY_KP_ENTER) {
+                List<Modules.Module> found = Modules.find(search);
+                if (!found.isEmpty()) openModule(found.get(0).id());
+                return true;
+            }
         }
         if (e.key() == GLFW.GLFW_KEY_ESCAPE && module != null) {
             openModule(null);

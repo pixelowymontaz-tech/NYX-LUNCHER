@@ -111,6 +111,13 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             ws[i] = Draw.width(Draw.text(itemLabel(items.get(i)), Draw.SEMIBOLD), 0.75f) + (items.get(i)[0].equals("el") ? 30 : 20);
             total += ws[i] + gap;
         }
+        // wąski ekran (duża skala GUI): cały pasek proporcjonalnie mniejszy, żeby nic nie ucięło
+        float fit = Math.min(1, (width - 20) / total);
+        if (fit < 1) {
+            total *= fit;
+            gap *= fit;
+            for (int i = 0; i < ws.length; i++) ws[i] *= fit;
+        }
         float bx = width / 2f - total / 2 - 6, by = height - 34 + (1 - a) * 20;
         Draw.frost(g, bx, by, bx + total + 12, by + bh + 12, 16, a);
         float x = bx + 6;
@@ -123,13 +130,13 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             int bg = primary ? accent : Ui.FILL;
             Draw.rect(g, x0, y0, x1, y1, bh / 2, Draw.alpha(bg, a));
             if (h > 0.01f) Draw.rect(g, x0, y0, x1, y1, bh / 2, Draw.alpha(primary ? 0x22000000 : 0x14FFFFFF, a * h));
-            float tx = x0 + 10;
+            float tx = x0 + 10 * fit;
             if (it[0].equals("el")) {
                 boolean on = NyxHud.visible(it[1]);
-                Draw.rect(g, x0 + 8, y0 + bh / 2 - 3.5f, x0 + 15, y0 + bh / 2 + 3.5f, 3.5f, Draw.alpha(on ? Ui.GREEN : 0x44FFFFFF, a));
-                tx = x0 + 20;
+                Draw.rect(g, x0 + 8 * fit, y0 + bh / 2 - 3.5f * fit, x0 + 15 * fit, y0 + bh / 2 + 3.5f * fit, 3.5f * fit, Draw.alpha(on ? Ui.GREEN : 0x44FFFFFF, a));
+                tx = x0 + 20 * fit;
             }
-            Draw.string(g, Draw.text(itemLabel(it), Draw.SEMIBOLD), tx, y0 + bh / 2 - 3.3f, 0.75f, -1,
+            Draw.string(g, Draw.text(itemLabel(it), Draw.SEMIBOLD), tx, y0 + bh / 2 - 3.3f * fit, 0.75f * fit, -1,
                     Draw.alpha(primary ? Ui.on(accent) : Ui.T1, a));
             clickRects.add(new float[]{x0, y0, x1, y1});
             clicks.add(() -> click(it));
@@ -218,6 +225,8 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
         p[0] = Math.max(0, Math.min(1, fx));
         p[1] = Math.max(0, Math.min(1, fy));
         MenuConfig.get().hudPos.put(drag, p);
+        // przesunięta ręcznie karta gracza trzyma się tego miejsca
+        if (drag.equals("target")) MenuConfig.get().tgPlace = 0;
         return true;
     }
 

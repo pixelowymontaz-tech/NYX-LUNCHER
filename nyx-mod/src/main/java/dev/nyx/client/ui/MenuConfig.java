@@ -143,6 +143,11 @@ public final class MenuConfig {
     /** HUD: zbroja i ekwipunek. */
     public boolean armorHud = false, armorHands = true, invHud = false, invBg = true;
     public int armorLayout = 0, armorDurability = 0;
+    /** Karta gracza po najechaniu: układ (karta/szeroka/mini), miejsce (z edytora/przy celowniku), liczba życia, kolor paska. */
+    public boolean target = false, tgFace = true, tgName = true, tgHearts = true, tgBar = true, tgAbsorb = true, tgPing = false,
+            tgArmor = true, tgHands = true, tgEmpty = false, tgMobs = false, tgAnim = true, tgHit = true, tgLow = true;
+    public int tgLayout = 0, tgPlace = 0, tgNumber = 1, tgColor = 0, tgOwn = 0xFFC084FC, tgDurability = 0;
+    public float tgOpacity = 0.7f, tgBarH = 0.45f, tgRange = 0.4f, tgHold = 0.2f;
     /** Ręka: prędkość machania (0.5 = vanilla). */
     public float vmSwingSpeed = 0.5f;
     /** Własny celownik (suwaki 0..1). */
