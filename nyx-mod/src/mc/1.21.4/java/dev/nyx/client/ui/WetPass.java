@@ -56,7 +56,7 @@ public final class WetPass {
             p.safeGetUniform("ViewProj").set(vp);
             p.safeGetUniform("InvViewProj").set(inv);
             p.safeGetUniform("Cam").set((float) (x - bx), (float) y, (float) (z - bz), (System.nanoTime() - START) / 1e9f);
-            p.safeGetUniform("Block").set((float) (bx & 4095), (float) (bz & 4095), wet, c.wetMode == 1 ? 1f : 0f);
+            p.safeGetUniform("Block").set((float) (bx & 4095), (float) (bz & 4095), wet, Wet.everywhere() ? 1f : 0f);
             p.safeGetUniform("Params").set(c.wetReflect, c.wetPuddles, c.wetRipples, Wet.drops());
             p.safeGetUniform("Extra").set((float) Wet.steps(), 0f, 0f, 0f);
             p.bindSampler("Scene", scene);

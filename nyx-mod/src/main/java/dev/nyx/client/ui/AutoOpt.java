@@ -75,6 +75,7 @@ public final class AutoOpt {
         if (t == 0) {
             c.motionBlur = false;
             c.wet = false;
+            c.atmo = false;
             c.auraOthers = false;
         }
         o.entityDistanceScaling().set(t == 0 ? 0.75 : 1.0);
@@ -120,6 +121,7 @@ public final class AutoOpt {
         c.motionBlur = false;
         c.wet = false;
         c.glass = false;
+        c.atmo = false;
         c.guiBlur = false;
         c.petals = false;
         c.glitch = false;

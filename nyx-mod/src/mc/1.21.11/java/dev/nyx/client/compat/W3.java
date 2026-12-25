@@ -38,6 +38,11 @@ public final class W3 {
             ctx.commandQueue().submitCustomGeometry(ctx.matrices(), RenderTypes.entityCutoutNoCull(tex), draw::accept);
         }
 
+        /** Świecące, półprzezroczyste kwadraty (cząstki w powietrzu). */
+        public void glow(Identifier tex, BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
+            ctx.commandQueue().submitCustomGeometry(ctx.matrices(), RenderTypes.eyes(tex), draw::accept);
+        }
+
         public void text(PoseStack ps, Font font, float x, float y, FormattedCharSequence seq, boolean shadow, int color) {
             ctx.commandQueue().submitText(ps, x, y, seq, shadow, Font.DisplayMode.NORMAL, LightTexture.FULL_BRIGHT, color, 0, 0);
         }

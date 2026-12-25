@@ -61,6 +61,8 @@ public final class MenuConfig {
     public int lyEnter = 1, lyExit = 1;
     /** Korekta synchronizacji w ms (+ = tekst wcześniej). */
     public int lyOffset = 0;
+    /** Kolory wzięte z okładki piosenki, podgląd następnego wersu. */
+    public boolean lyCover = true, lyNext = true;
 
     // ── Item w ręce ──
     public boolean vm = true, vmToolsOnly = true, vmNoEquip = false;
@@ -166,6 +168,14 @@ public final class MenuConfig {
     public int wetMode = 1, wetQuality = 1;
     public float wetReflect = 0.9f, wetPuddles = 0.55f, wetRipples = 0.6f;
     public boolean glass = false, glassHand = true;
+
+    // ── Atmosfera ──
+    public boolean atmo = false;
+    /** Nastrój: 0 z nieba, 1 złoty, 2 mroźny, 3 różowy, 4 mroczny. */
+    public int atmoMood = 0;
+    public float atmoHaze = 0.4f, atmoGround = 0.45f, atmoRays = 0.6f, atmoMotes = 0.5f;
+    /** Drobinki: 0 same dobrane (dzień – pyłki, noc – świetliki), 1 pyłki, 2 świetliki, 3 śnieg, 4 iskry, 5 płatki. */
+    public int atmoType = 0;
 
     // ── Rozmyte tło GUI ──
     /** Moduł „Rozmyte tło GUI” = Blur+ włączony; ustawienia ekranów zapamiętane przez Nyx. */

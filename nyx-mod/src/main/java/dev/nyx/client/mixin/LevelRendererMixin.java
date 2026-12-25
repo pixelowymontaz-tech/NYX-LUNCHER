@@ -2,6 +2,7 @@ package dev.nyx.client.mixin;
 
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
+import dev.nyx.client.ui.AtmoPass;
 import dev.nyx.client.ui.MotionBlur;
 import dev.nyx.client.ui.WetPass;
 import net.minecraft.client.Camera;
@@ -22,5 +23,6 @@ public abstract class LevelRendererMixin {
                              Matrix4f culling, GpuBufferSlice fog, Vector4f fogColor, boolean sky, CallbackInfo ci) {
         MotionBlur.capture(view, projection, camera.position());
         WetPass.begin(view, projection, camera.position(), fogColor);
+        AtmoPass.begin(view, projection, camera.position(), fogColor);
     }
 }

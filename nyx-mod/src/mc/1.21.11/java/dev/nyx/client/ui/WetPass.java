@@ -99,7 +99,7 @@ public final class WetPass {
         vp.get(0, DATA);
         inv.get(64, DATA);
         put(128, (float) (cam.x - bx), (float) cam.y, (float) (cam.z - bz), (System.nanoTime() - START) / 1e9f);
-        put(144, bx & 4095, bz & 4095, wet, c.wetMode == 1 ? 1 : 0);
+        put(144, bx & 4095, bz & 4095, wet, Wet.everywhere() ? 1 : 0);
         put(160, c.wetReflect, c.wetPuddles, c.wetRipples, Wet.drops());
         put(176, Wet.steps(), 0, 0, 0);
         RenderSystem.getDevice().createCommandEncoder().writeToBuffer(uniforms.slice(), DATA);

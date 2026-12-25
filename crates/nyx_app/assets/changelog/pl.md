@@ -1,3 +1,10 @@
+## 1.0.36 Atmosfera i lepsze lyricsy
+- Deszcz pada wszędzie: „Niech pada” działa teraz w każdym biomie i na arenach z niewidzialnym sufitem, kałuże też
+- Nowy moduł „Atmosfera”: mgła w oddali i przy ziemi, promienie słońca i 5 nastrojów
+- Drobinki w powietrzu: pyłki, świetliki, śnieg, iskry albo płatki
+- Lyrics 3D: słowa wypełniają się litera po literze, widać następny wers, a w przerwie trzy kropki odliczają do wokalu
+- Lyrics 3D: kolory tekstu z okładki piosenki (można wyłączyć)
+
 ## 1.0.35 Mokry świat i szklana postać
 - Nowy moduł „Mokry świat”: mokra ziemia i kałuże, w których odbija się świat, twoja postać i własne niebo
 - Pod dachem jest sucho, na wodzie robią się kręgi po kroplach, a deszcz to cienkie smugi

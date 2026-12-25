@@ -2,15 +2,18 @@ package dev.nyx.client.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.nyx.client.compat.C;
+import dev.nyx.client.compat.W3;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -42,6 +45,8 @@ public final class Wet {
     private static DynamicTexture heights, env;
     /** Który chunk leży w danej komórce mapy (Long.MIN_VALUE = pusto). */
     private static final long[] chunks = new long[256];
+    /** Wysokość gruntu (pierwszy wolny blok nad nim) w tych samych komórkach co mapa. */
+    private static final int[] tops = new int[N * N];
     private static Object level;
     private static int cursor, nearCursor;
     private static long lastScan;
@@ -83,7 +88,8 @@ public final class Wet {
         return MenuConfig.get().wet && !shaderPack();
     }
 
-    private static boolean makeRain() {
+    /** „Niech pada”: deszcz tylko u gracza, wszędzie (też na pustyni, w pustce i na arenach). */
+    public static boolean makeRain() {
         MenuConfig c = MenuConfig.get();
         return c.wet && c.wetRain;
     }
@@ -91,6 +97,45 @@ public final class Wet {
     /** Poziom deszczu dla samej pogody (krople, plusk): „niech pada” działa tylko tutaj. */
     public static float rain(float level) {
         return weatherPass && makeRain() ? 1 : level;
+    }
+
+    /** Czy ziemia może być mokra także w biomach, w których gra nie zna deszczu. */
+    public static boolean everywhere() {
+        return MenuConfig.get().wetMode == 1 || makeRain();
+    }
+
+    /** Pierwszy wolny blok nad gruntem; niewidzialny sufit z barier (areny) to nie dach. */
+    public static int top(Level world, int x, int z, int vanilla) {
+        if (chunks[slot(x >> 4, z >> 4)] == key(x >> 4, z >> 4) && level == world) {
+            int t = tops[(x & 255) | (z & 255) << 8];
+            if (t != Integer.MIN_VALUE) return t;
+        }
+        ChunkAccess ch = world.getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
+        return ch == null ? vanilla : ground(ch, x, z, vanilla - 1) + 1;
+    }
+
+    /** Czy nad tym punktem jest dach albo inny blok. */
+    static boolean covered(double x, double y, double z) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        if (chunks[slot(bx >> 4, bz >> 4)] != key(bx >> 4, bz >> 4)) return true;
+        int t = tops[(bx & 255) | (bz & 255) << 8];
+        return t == Integer.MIN_VALUE || y < t;
+    }
+
+    /** Najwyższy prawdziwy blok kolumny: spod barier schodzimy do pierwszego widocznego. */
+    private static int ground(ChunkAccess ch, int x, int z, int y) {
+        int min = ch.getMinY();
+        if (y < min || !ch.getBlockState(POS.set(x, y, z)).is(Blocks.BARRIER)) return y;
+        while (y >= min) {
+            if (ch.getSection(ch.getSectionIndex(y)).hasOnlyAir()) {
+                y = (y >> 4 << 4) - 1;
+                continue;
+            }
+            BlockState st = ch.getBlockState(POS.set(x, y, z));
+            if (!st.is(Blocks.BARRIER) && (st.blocksMotion() || !st.getFluidState().isEmpty())) return y;
+            y--;
+        }
+        return min - 1;
     }
 
     /** Cienkie smugi zamiast deszczu Minecrafta. */
@@ -130,6 +175,12 @@ public final class Wet {
 
     public static DynamicTexture env() {
         return env;
+    }
+
+    /** Mapa gruntu dla samego deszczu (działa też, gdy efekt kałuż jest wyłączony przez shadery). */
+    public static void rainScan() {
+        Minecraft mc = Minecraft.getInstance();
+        if (makeRain() && mc.level != null) scan(W3.pos(mc.gameRenderer.getMainCamera()));
     }
 
     /** Dosuń mapę wysokości do kamery. Najwyżej kilkanaście chunków na klatkę, zwykle żaden albo jeden. */
@@ -184,7 +235,7 @@ public final class Wet {
 
     private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
 
-    /** Wysokości i rodzaj gruntu z jednego chunka: 0 – suchy (liście, śnieg, lawa), 1 – mokry, 2 – biom bez deszczu. */
+    /** Wysokości i rodzaj gruntu z jednego chunka: 0 – suchy (liście, śnieg, lawa), 1 – mokry, 2 – biom bez deszczu (pustynia, śnieżny, pustka). */
     private static void read(Minecraft mc, int cx, int cz) {
         NativeImage img = heights.getPixels();
         if (img == null) return;
@@ -194,12 +245,14 @@ public final class Wet {
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int px = 0xFF000000;
-                if (ch != null) {
-                    int bx = (cx << 4) + x, bz = (cz << 4) + z, h = ch.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                if (ch == null) tops[((cx << 4) + x & 255) | ((cz << 4) + z & 255) << 8] = Integer.MIN_VALUE;
+                else {
+                    int bx = (cx << 4) + x, bz = (cz << 4) + z, h = ground(ch, bx, bz, ch.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
+                    tops[(bx & 255) | (bz & 255) << 8] = h + 1;
                     POS.set(bx, h, bz);
                     BlockState st = ch.getBlockState(POS);
                     Biome.Precipitation p = ch.getNoiseBiome(bx >> 2, h >> 2, bz >> 2).value().getPrecipitationAt(POS, sea);
-                    kind = p == Biome.Precipitation.RAIN ? 1 : p == Biome.Precipitation.NONE ? 2 : 0;
+                    kind = p == Biome.Precipitation.RAIN ? 1 : 2;
                     if (!st.getFluidState().isEmpty() && !st.blocksMotion() || st.is(BlockTags.LEAVES) || st.is(Blocks.SNOW) || st.is(Blocks.SNOW_BLOCK)
                             || st.is(Blocks.POWDER_SNOW)) kind = 0;
                     int v = Math.max(0, Math.min(65535, h + 1 + 2048));

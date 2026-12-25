@@ -37,6 +37,8 @@ public final class NowPlaying {
     private static volatile long stamp;
     private static volatile Identifier art;
     private static String artKey = "";
+    /** Dwa żywe kolory z okładki (RGB), 0 = brak okładki. */
+    public static volatile int coverA, coverB;
     private static int artCounter;
     private static Path cmdFile;
     private static Process process;
@@ -102,6 +104,7 @@ public final class NowPlaying {
                         if (!key.equals(artKey)) {
                             artKey = key;
                             art = null;
+                            coverA = coverB = 0;
                             fetchArt(key, artist, title);
                         }
                     }
@@ -135,6 +138,7 @@ public final class NowPlaying {
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
                 g.drawImage(src, 0, 0, 256, 256, null);
                 g.dispose();
+                cover(img);
                 var nat = Textures.toNative(img);
                 Identifier id = Identifier.fromNamespaceAndPath("nyx", "art/" + (artCounter++));
                 Minecraft.getInstance().execute(() -> {
@@ -153,6 +157,49 @@ public final class NowPlaying {
         }, "Nyx album art");
         t.setDaemon(true);
         t.start();
+    }
+
+    /** Najżywszy kolor okładki i drugi, wyraźnie inny; rozjaśnione, żeby tekst był czytelny w świecie. */
+    static void cover(BufferedImage img) {
+        final int n = 24;
+        double[] w = new double[n], r = new double[n], g = new double[n], b = new double[n];
+        float[] hsb = new float[3];
+        for (int y = 0; y < img.getHeight(); y += 4) {
+            for (int x = 0; x < img.getWidth(); x += 4) {
+                int p = img.getRGB(x, y), pr = p >> 16 & 255, pg = p >> 8 & 255, pb = p & 255;
+                java.awt.Color.RGBtoHSB(pr, pg, pb, hsb);
+                if (hsb[1] < 0.18f || hsb[2] < 0.16f) continue;
+                double k = hsb[1] * hsb[1] * hsb[2];
+                int i = Math.min(n - 1, (int) (hsb[0] * n));
+                w[i] += k;
+                r[i] += pr * k;
+                g[i] += pg * k;
+                b[i] += pb * k;
+            }
+        }
+        int a = 0, c = -1;
+        for (int i = 1; i < n; i++) if (w[i] > w[a]) a = i;
+        if (w[a] < 8) {
+            // czarno-biała okładka
+            coverA = 0xFFFFFF;
+            coverB = 0xB8BEC9;
+            return;
+        }
+        for (int i = 0; i < n; i++) {
+            int d = Math.abs(i - a);
+            if (Math.min(d, n - d) >= 3 && w[i] > w[a] * 0.08 && (c < 0 || w[i] > w[c])) c = i;
+        }
+        int ca = bright(r[a] / w[a], g[a] / w[a], b[a] / w[a]);
+        coverB = c >= 0 ? bright(r[c] / w[c], g[c] / w[c], b[c] / w[c]) : Draw.lerpColor(ca, 0xFFFFFF, 0.55f) & 0xFFFFFF;
+        coverA = ca;
+    }
+
+    private static int bright(double r, double g, double b) {
+        float[] h = java.awt.Color.RGBtoHSB((int) r, (int) g, (int) b, null);
+        int c = java.awt.Color.HSBtoRGB(h[0], Math.min(0.62f, h[1]), 1) & 0xFFFFFF;
+        // ciemne barwy (granat, fiolet) dodatkowo w stronę bieli
+        double l = (0.299 * (c >> 16 & 255) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255)) / 255;
+        return l < 0.62 ? Draw.lerpColor(c, 0xFFFFFF, (float) (0.62 - l) * 1.2f) & 0xFFFFFF : c;
     }
 
     public static Identifier art() {

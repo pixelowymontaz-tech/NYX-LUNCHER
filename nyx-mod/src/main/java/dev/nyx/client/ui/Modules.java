@@ -41,6 +41,7 @@ public final class Modules {
             new Module("blur", "icon_blur", "world", () -> c().motionBlur, v -> c().motionBlur = v),
             //#endif
             new Module("wet", "icon_droplet", "world", () -> c().wet, v -> c().wet = v),
+            new Module("atmo", "icon_mist", "world", () -> c().atmo, v -> c().atmo = v),
             new Module("time", "icon_clock", "world", () -> c().timeChanger, v -> c().timeChanger = v),
             //#if MC >= 12111
             new Module("outline", "icon_cube", "world", () -> c().outline, v -> c().outline = v),

@@ -51,6 +51,8 @@ public class NyxClient implements ClientModInitializer {
         dev.nyx.client.ui.Aura.register();
         //#endif
         dev.nyx.client.ui.Hearts.register();
+        dev.nyx.client.ui.Atmo.register();
+        dev.nyx.client.ui.AtmoPass.register();
         //#if MC >= 12111
         dev.nyx.client.ui.HitFx.register();
         dev.nyx.client.ui.Trails.register();

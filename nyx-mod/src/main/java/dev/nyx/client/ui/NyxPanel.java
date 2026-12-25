@@ -1196,6 +1196,17 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 yield choice(g, x0, yy, x1, a, mx, my, top, bottom, "wetQuality", new String[]{"mbQuality.low", "mbQuality.mid", "mbQuality.high"},
                         c.wetQuality, v -> c.wetQuality = v);
             }
+            case "atmo" -> {
+                float yy = choice(g, x0, y, x1, a, mx, my, top, bottom, "atmoMood",
+                        new String[]{"atmoMood.auto", "atmoMood.gold", "atmoMood.cold", "atmoMood.pink", "atmoMood.dark"}, c.atmoMood, v -> c.atmoMood = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "atmoHaze", c.atmoHaze, v -> c.atmoHaze = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "atmoGround", c.atmoGround, v -> c.atmoGround = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "atmoRays", c.atmoRays, v -> c.atmoRays = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "atmoMotes", c.atmoMotes, v -> c.atmoMotes = v);
+                yield choice(g, x0, yy, x1, a, mx, my, top, bottom, "atmoType",
+                        new String[]{"atmoType.auto", "atmoType.dust", "atmoType.fireflies", "atmoType.snow", "atmoType.sparks", "atmoType.petals"}, c.atmoType,
+                        v -> c.atmoType = v);
+            }
             case "glass" -> {
                 float yy = infoRow(g, x0, y, x1, a, "nyx.module.glass.info");
                 yield toggle(g, x0, yy, x1, a, mx, my, top, bottom, "glassHand", c.glassHand, v -> c.glassHand = v);
@@ -1228,9 +1239,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "lyFont",
                 new String[]{"lyFont.bold", "lyFont.semi", "lyFont.regular", "lyFont.mc", "lyFont.uniform"}, c.lyFont, v -> c.lyFont = v);
         y = section(g, x0, y + 4, a, "lyColors");
-        y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "lyColor", c.lyColor, v -> c.lyColor = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "lyCover", c.lyCover, v -> c.lyCover = v);
+        if (!c.lyCover) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "lyColor", c.lyColor, v -> c.lyColor = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "lyGradient", c.lyGradient, v -> c.lyGradient = v);
-        if (c.lyGradient) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "lyColor2", c.lyColor2, v -> c.lyColor2 = v);
+        if (c.lyGradient && !c.lyCover) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "lyColor2", c.lyColor2, v -> c.lyColor2 = v);
         y = section(g, x0, y + 4, a, "lyEffects");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "lyGlow", c.lyGlow, v -> c.lyGlow = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "lyComets", c.lyComets, v -> c.lyComets = v);
@@ -1241,6 +1253,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 v -> c.lyEnter = v);
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "lyExit", new String[]{"fx.fade", "fx.up", "fx.shrink", "fx.glitch"}, c.lyExit,
                 v -> c.lyExit = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "lyNext", c.lyNext, v -> c.lyNext = v);
         y = section(g, x0, y + 4, a, "lyPlace");
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "lySize", c.lySize, Math.round((0.5f + c.lySize * 1.5f) * 100) + "%", v -> c.lySize = v);
         // na niebie odległość nie ma znaczenia (tekst jest jak niebo), a wysokość to kąt nad horyzontem
@@ -1902,8 +1915,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             float xx = (x0 + x1) / 2 - total * sc / 2;
             int chars = 0, len = Math.max(1, ln.text().length());
             for (int i = 0; i < w.length; i++) {
-                float t = c.lyGradient ? (chars + w[i].length() / 2f) / len : 0;
-                int rgb = c.lyGradient ? Draw.lerpColor(c.lyColor | 0xFF000000, c.lyColor2 | 0xFF000000, t) : c.lyColor | 0xFF000000;
+                int rgb = Lyrics3D.color((chars + w[i].length() / 2f) / len);
                 boolean sung = c.lyMode != 1 || clk >= ln.wordT()[i];
                 Draw.string(g, Draw.text(w[i], f), xx, y + 27, size * sc, -1, Draw.alpha(rgb, a * (sung ? 1 : 0.32f)));
                 xx += (Draw.width(Draw.text(w[i], f), size) + space) * sc;

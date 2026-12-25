@@ -1,3 +1,10 @@
+## 1.0.36 Atmosphere and better lyrics
+- Rain falls everywhere: Make it rain now works in every biome and in arenas with an invisible ceiling, puddles too
+- New Atmosphere module: distant haze, ground mist, sun rays and 5 moods
+- Particles in the air: pollen, fireflies, snow, sparks or petals
+- Lyrics 3D: words fill in letter by letter, the next line is shown, and three dots count down during instrumental breaks
+- Lyrics 3D: text colours taken from the album cover (can be turned off)
+
 ## 1.0.35 Wet world and glass look
 - New Wet world module: wet ground and puddles that mirror the world, your character and your custom sky
 - It stays dry under roofs, raindrops leave rings on the water and rain falls in thin streaks

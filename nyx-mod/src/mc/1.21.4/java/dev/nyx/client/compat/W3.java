@@ -41,6 +41,12 @@ public final class W3 {
             draw.accept(matrices.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(tex)));
         }
 
+        /** Świecące, półprzezroczyste kwadraty (cząstki w powietrzu). */
+        public void glow(ResourceLocation tex, BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
+            if (buffers == null) return;
+            draw.accept(matrices.last(), buffers.getBuffer(RenderType.entityTranslucentEmissive(tex)));
+        }
+
         public void text(PoseStack ps, Font font, float x, float y, FormattedCharSequence seq, boolean shadow, int color) {
             if (buffers == null) return;
             font.drawInBatch(seq, x, y, color, shadow, ps.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
