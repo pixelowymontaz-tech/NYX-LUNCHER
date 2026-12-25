@@ -86,6 +86,39 @@ pub fn supported(mc: &str) -> bool {
     SUPPORTED.contains(&mc)
 }
 
+/// Znacznik „bez moda Nyx” w folderze instancji.
+const OFF_MARKER: &str = ".nyx-off";
+
+/// Czy to plik moda Nyx (włączony albo wyłączony).
+pub fn is_nyx_file(file_name: &str) -> bool {
+    file_name.trim_end_matches(".disabled") == NYX_FILE
+}
+
+/// Czy użytkownik usunął moda Nyx z tej instancji.
+pub fn removed(inst: &Instance) -> bool {
+    inst.dir.join(OFF_MARKER).exists()
+}
+
+/// Usuń moda Nyx z tej instancji na stałe: launcher nie dołoży go przy starcie. Ustawienia moda zostają.
+pub fn remove(inst: &Instance) -> Result<()> {
+    fs::write(inst.dir.join(OFF_MARKER), "")?;
+    for file in [NYX_FILE.to_string(), format!("{NYX_FILE}.disabled")] {
+        let path = inst.mods_dir().join(file);
+        if path.exists() {
+            fs::remove_file(path)?;
+        }
+    }
+    Ok(())
+}
+
+/// Przywróć moda Nyx w tej instancji – plik wraca przy najbliższym starcie gry.
+pub fn restore(inst: &Instance) -> Result<()> {
+    if removed(inst) {
+        fs::remove_file(inst.dir.join(OFF_MARKER))?;
+    }
+    Ok(())
+}
+
 /// Przygotuj instancję przed startem gry.
 pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u8; 3], sink: &Sink) -> Result<()> {
     if inst.loader.modrinth_name().is_none() {
@@ -188,11 +221,15 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
     remove_far_chunks(inst, &mods, sink);
 
     // dodatki sterowane z panelu Nyx (peleryny, inspekcja): wyłączone w grze = odłączone przy starcie
-    sync_addons(inst, &mods, sink);
+    let off = removed(inst);
+    if !off {
+        sync_addons(inst, &mods, sink);
+    }
 
     // mod Nyx
-    let nyx = nyx_jar(&inst.mc_version).filter(|_| settings.nyx_mod);
+    let nyx = nyx_jar(&inst.mc_version).filter(|_| settings.nyx_mod && !off);
     if let Some(nyx) = nyx {
+        let _ = fs::remove_file(mods.join(format!("{NYX_FILE}.disabled")));
         // najpierw rozmiar (bez czytania 17 MB), dopiero przy zgodnym rozmiarze porównanie zawartości
         let same = fs::metadata(&jar).map(|m| m.len() == nyx.len() as u64).unwrap_or(false) && fs::read(&jar).map(|b| b == nyx).unwrap_or(false);
         if !same {
@@ -272,5 +309,38 @@ fn sync_addons(inst: &Instance, mods: &std::path::Path, sink: &Sink) {
             let _ = fs::rename(entry.path(), mods.join(&name[..name.len() - ".disabled".len()]));
             sink(Event::Log(format!("[Nyx] Włączono {name}")));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remove_and_restore() {
+        let dir = std::env::temp_dir().join(format!("nyx-off-test-{}", std::process::id()));
+        fs::create_dir_all(dir.join("mods")).unwrap();
+        let inst = Instance {
+            name: "t".into(),
+            mc_version: "1.21.11".into(),
+            loader: crate::instance::Loader::Fabric { version: "0".into() },
+            created: 0,
+            last_played: None,
+            play_time_secs: 0,
+            id: "t".into(),
+            dir: dir.clone(),
+        };
+        let (jar, other) = (dir.join("mods").join(NYX_FILE), dir.join("mods").join("sodium.jar"));
+        fs::write(&jar, "x").unwrap();
+        fs::write(&other, "x").unwrap();
+        assert!(!removed(&inst));
+        remove(&inst).unwrap();
+        assert!(removed(&inst) && !jar.exists() && other.exists());
+        remove(&inst).unwrap();
+        restore(&inst).unwrap();
+        restore(&inst).unwrap();
+        assert!(!removed(&inst));
+        assert!(is_nyx_file("nyx-1.0.0.jar.disabled") && !is_nyx_file("sodium.jar"));
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -241,8 +241,8 @@ public final class TargetCard {
 
         Component name = c.tgName ? Ui.clip(v.name, Draw.SEMIBOLD, 0.9f, 92) : null;
         String num = number(c, v);
-        Component number = num.isEmpty() ? null : Draw.text(num, Draw.SEMIBOLD);
-        Component ping = c.tgPing && v.ping >= 0 && !v.mob ? Draw.text(v.ping + " ms", Draw.SEMIBOLD) : null;
+        Component number = num.isEmpty() ? null : Draw.label(num, Draw.SEMIBOLD);
+        Component ping = c.tgPing && v.ping >= 0 && !v.mob ? Draw.label(v.ping + " ms", Draw.SEMIBOLD) : null;
         float nameW = name == null ? 0 : Draw.width(name, 0.9f), icon = c.tgNumber == 1 ? 9 : 0;
         float numW = number == null ? 0 : Draw.width(number, 0.8f) + icon, pingW = ping == null ? 0 : Draw.width(ping, 0.64f);
         float headW = nameW + (numW > 0 ? (nameW > 0 ? 12 : 0) + numW : 0) + (pingW > 0 ? 6 + pingW : 0);
@@ -335,7 +335,7 @@ public final class TargetCard {
                     if (c.tgDurability == 2 || st.getCount() > 1) g.renderItemDecorations(Minecraft.getInstance().font, st, -8, -8);
                     G2.pop(g);
                     if (labels && st.isDamageableItem()) {
-                        Draw.string(g, Draw.text(NyxHud.durability(st, c.tgDurability), Draw.SEMIBOLD), ix + SLOT / 2, iy + SLOT + 2, 0.58f, 0,
+                        Draw.string(g, Draw.label(NyxHud.durability(st, c.tgDurability), Draw.SEMIBOLD), ix + SLOT / 2, iy + SLOT + 2, 0.58f, 0,
                                 Draw.alpha(NyxHud.durabilityColor(st), a));
                     }
                 }

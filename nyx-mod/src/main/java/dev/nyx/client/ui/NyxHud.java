@@ -148,6 +148,19 @@ public final class NyxHud {
 
     static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
 
+    private static String clock = "";
+    private static long clockAt;
+
+    /** Godzina „HH:mm” – formatowana raz na sekundę, nie co klatkę. */
+    private static String clock() {
+        long s = System.currentTimeMillis() / 1000;
+        if (s != clockAt) {
+            clockAt = s;
+            clock = LocalTime.now().format(HHMM);
+        }
+        return clock;
+    }
+
     private static String worldName(Minecraft mc) {
         if (mc.getSingleplayerServer() != null) {
             return mc.getSingleplayerServer().getWorldData().getLevelName();
@@ -218,13 +231,13 @@ public final class NyxHud {
         boolean expanded = System.currentTimeMillis() < expandUntil;
 
         float sz = 0.78f, padX = 13, gap = 10;
-        Component tTime = Draw.text(LocalTime.now().format(HHMM), Draw.SEMIBOLD);
+        Component tTime = Draw.label(clock(), Draw.SEMIBOLD);
         Component tName = music ? Ui.clip(NowPlaying.title, Draw.SEMIBOLD, sz, 120) : Ui.clip(worldName(mc), Draw.SEMIBOLD, sz, 140);
         String fps = String.valueOf(mc.getFps());
-        Component tFps = Draw.text(fps + " FPS", Draw.SEMIBOLD);
+        Component tFps = Draw.label(fps + " FPS", Draw.SEMIBOLD);
         float timeW = Draw.width(tTime, sz), nameW = Draw.width(tName, sz);
         // miejsce na FPS zależy od liczby cyfr, nie od samych cyfr – wyspa nie drga przy każdej zmianie
-        float fpsW = Draw.width(Draw.text("0".repeat(fps.length()) + " FPS", Draw.SEMIBOLD), sz);
+        float fpsW = Draw.width(Draw.label("0".repeat(fps.length()) + " FPS", Draw.SEMIBOLD), sz);
 
         float lead = showHead || showTrack ? 28 : 6, tw, th;
         Component big = null, small = null;
@@ -327,7 +340,7 @@ public final class NyxHud {
         // jedna tafla: etykiety po lewej, wartości wyrównane do prawej
         float sz = 0.74f, rowH = 12.5f, need = 58;
         for (String[] r : rows) {
-            need = Math.max(need, Draw.width(Draw.text(r[0], Draw.SEMIBOLD), sz) + (r[1].isEmpty() ? 0 : 14 + Draw.width(Draw.text(r[1], Draw.SEMIBOLD), sz)) + 18);
+            need = Math.max(need, Draw.width(Draw.label(r[0], Draw.SEMIBOLD), sz) + (r[1].isEmpty() ? 0 : 14 + Draw.width(Draw.label(r[1], Draw.SEMIBOLD), sz)) + 18);
         }
         // rośnie od razu, zwęża się dopiero przy wyraźnej różnicy – bez drgania przy zmianie cyfr
         if (need > statsW || need < statsW - 10) statsW = need;
@@ -339,8 +352,8 @@ public final class NyxHud {
         plate(g, w, h, 9);
         float y = 7.5f;
         for (String[] r : rows) {
-            Draw.string(g, Draw.text(r[0], Draw.SEMIBOLD), 9, y, sz, -1, Ui.T2);
-            if (!r[1].isEmpty()) Draw.string(g, Draw.text(r[1], Draw.SEMIBOLD), w - 9, y, sz, 1, Ui.T1);
+            Draw.string(g, Draw.label(r[0], Draw.SEMIBOLD), 9, y, sz, -1, Ui.T2);
+            if (!r[1].isEmpty()) Draw.string(g, Draw.label(r[1], Draw.SEMIBOLD), w - 9, y, sz, 1, Ui.T1);
             y += rowH;
         }
         G2.pop(g);
@@ -374,7 +387,7 @@ public final class NyxHud {
         float textW = 0;
         for (int i = 0; i < items.size(); i++) {
             labels[i] = durability(items.get(i), cfg.armorDurability);
-            if (!labels[i].isEmpty()) textW = Math.max(textW, Draw.width(Draw.text(labels[i], Draw.SEMIBOLD), 0.7f));
+            if (!labels[i].isEmpty()) textW = Math.max(textW, Draw.width(Draw.label(labels[i], Draw.SEMIBOLD), 0.7f));
         }
         float cellW = 18 + (textW > 0 ? textW + 4 : 0), cellH = 18;
         float w = vertical ? cellW + 6 : items.size() * cellW + 6, h = vertical ? items.size() * cellH + 6 : cellH + 6;
@@ -391,7 +404,7 @@ public final class NyxHud {
             if (cfg.armorDurability == 2) g.renderItemDecorations(mc.font, st, Math.round(ix + 1), Math.round(y + 1));
             if (!labels[i].isEmpty()) {
                 float tx = vertical && right ? x : ix + 19;
-                Draw.string(g, Draw.text(labels[i], Draw.SEMIBOLD), tx, y + 5.5f, 0.7f, -1, durabilityColor(st));
+                Draw.string(g, Draw.label(labels[i], Draw.SEMIBOLD), tx, y + 5.5f, 0.7f, -1, durabilityColor(st));
             }
         }
         G2.pop(g);

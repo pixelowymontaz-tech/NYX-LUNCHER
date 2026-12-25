@@ -37,6 +37,38 @@ public final class Draw {
         return c.copy().withStyle(st -> st.withFont(f));
     }
 
+    // ── napisy HUD: ten sam tekst co klatkę = ten sam obiekt i raz zmierzona szerokość ──
+    private static final java.util.Map<FontDescription, java.util.Map<String, Component>> LABELS = new java.util.HashMap<>();
+    private static final it.unimi.dsi.fastutil.objects.Reference2FloatOpenHashMap<Component> WIDTHS = new it.unimi.dsi.fastutil.objects.Reference2FloatOpenHashMap<>();
+    private static long labelsAt;
+
+    static {
+        WIDTHS.defaultReturnValue(-1);
+    }
+
+    /** Zapamiętany napis dla HUD-u (tylko wątek renderowania; nie zmieniać zwróconego obiektu). */
+    static Component label(String s, FontDescription f) {
+        long now = System.currentTimeMillis();
+        // co kilka sekund od nowa: liczniki nie zapełniają pamięci, a zmiana czcionki sama się odświeża
+        if (now - labelsAt > 5000 || WIDTHS.size() > 500) {
+            labelsAt = now;
+            LABELS.clear();
+            WIDTHS.clear();
+        }
+        java.util.Map<String, Component> m = LABELS.computeIfAbsent(f, k -> new java.util.HashMap<>());
+        Component c = m.get(s);
+        if (c == null) {
+            m.put(s, c = text(s, f));
+            WIDTHS.put(c, (float) Minecraft.getInstance().font.width(c));
+        }
+        return c;
+    }
+
+    private static float measure(Component c) {
+        float w = WIDTHS.getFloat(c);
+        return w >= 0 ? w : Minecraft.getInstance().font.width(c);
+    }
+
     public static int alpha(int argb, float a) {
         int base = (argb >>> 24) & 0xFF;
         int na = Math.max(0, Math.min(255, Math.round(base * a)));
@@ -380,7 +412,7 @@ public final class Draw {
     /** Tekst przeskalowany, wyrównany: align -1 lewo, 0 środek, 1 prawo. */
     public static void string(GuiGraphics g, Component c, float x, float y, float size, int align, int color) {
         var font = Minecraft.getInstance().font;
-        float w = font.width(c) * size;
+        float w = measure(c) * size;
         float dx = align == 0 ? -w / 2 : align > 0 ? -w : 0;
         G2.push(g);
         G2.translate(g, x + dx, y);
@@ -390,6 +422,6 @@ public final class Draw {
     }
 
     public static float width(Component c, float size) {
-        return Minecraft.getInstance().font.width(c) * size;
+        return measure(c) * size;
     }
 }

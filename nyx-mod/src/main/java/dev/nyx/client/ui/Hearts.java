@@ -209,6 +209,21 @@ public final class Hearts {
 
     /** Cel z wynikiem życia: pod nickiem (serca albo nazwa jak „❤”/„HP”) albo w tabie z sercami. */
     private static Objective hpObjective(Scoreboard sb) {
+        long now = System.currentTimeMillis();
+        if (sb != hpBoard || now - hpAt > 250) {
+            hpBoard = sb;
+            hpAt = now;
+            hpFound = findObjective(sb);
+        }
+        return hpFound;
+    }
+
+    /** Ostatnio znaleziony cel – szukany 4 razy na sekundę, nie co klatkę. */
+    private static Scoreboard hpBoard;
+    private static Objective hpFound;
+    private static long hpAt;
+
+    private static Objective findObjective(Scoreboard sb) {
         Objective below = sb.getDisplayObjective(DisplaySlot.BELOW_NAME);
         if (below != null && (below.getRenderType() == ObjectiveCriteria.RenderType.HEARTS
                 || HP_NAME.matcher(below.getDisplayName().getString()).find())) return below;
@@ -242,6 +257,29 @@ public final class Hearts {
     static String fmt(float hearts) {
         float r = Math.round(hearts * 2) / 2f;
         return r == (int) r ? Integer.toString((int) r) : (int) r + ".5";
+    }
+
+    private record Label(FormattedCharSequence seq, float w) {
+    }
+
+    private static final java.util.Map<Long, Label> LABELS = new java.util.HashMap<>();
+    private static long labelsAt;
+
+    /** Napis z liczbą serc – te same liczby powtarzają się u wielu graczy, więc trzymamy gotowe. */
+    private static Label label(Font font, float hp, float abs, int col) {
+        long now = System.currentTimeMillis();
+        if (now - labelsAt > 5000) {
+            labelsAt = now;
+            LABELS.clear();
+        }
+        long key = (long) Math.round(hp) << 32 ^ (long) (abs >= 0.5f ? Math.round(abs) : 0) << 2 ^ (col == 0x55FF55 ? 0 : col == 0xFFDD33 ? 1 : 2);
+        Label l = LABELS.get(key);
+        if (l != null) return l;
+        net.minecraft.network.chat.MutableComponent t = Component.literal(fmt(hp / 2f) + " \u2764").withStyle(st -> st.withColor(col));
+        if (abs >= 0.5f) t.append(Component.literal(" +" + fmt(abs / 2f)).withStyle(st -> st.withColor(0xFFCC33)));
+        FormattedCharSequence seq = t.getVisualOrderText();
+        LABELS.put(key, l = new Label(seq, font.width(seq)));
+        return l;
     }
 
     private static final float[][] BUF = {new float[64 * 4], new float[64 * 4]};
@@ -309,10 +347,8 @@ public final class Hearts {
             if (labels != null) {
                 float frac = Math.min(1, hpRaw / maxHp);
                 int col = frac > 0.6f ? 0x55FF55 : frac > 0.3f ? 0xFFDD33 : 0xFF4444;
-                Component t = Component.literal(fmt(hpRaw / 2f) + " \u2764").withStyle(st -> st.withColor(col));
-                if (absRaw >= 0.5f) t = t.copy().append(Component.literal(" +" + fmt(absRaw / 2f)).withStyle(st -> st.withColor(0xFFCC33)));
                 float ty = rows * step + size * 0.35f;
-                labels.add(new Object[]{ex + U.x() * ty, ey + U.y() * ty, ez + U.z() * ty, t});
+                labels.add(new Object[]{ex + U.x() * ty, ey + U.y() * ty, ez + U.z() * ty, label(mc.font, hpRaw, absRaw, col)});
             }
         }
         if (n == 0) return;
@@ -335,12 +371,12 @@ public final class Hearts {
         Font font = mc.font;
         float s = size / 9f;
         for (Object[] l : labels) {
-            FormattedCharSequence seq = ((Component) l[3]).getVisualOrderText();
+            Label text = (Label) l[3];
             ps.pushPose();
             ps.translate((double) l[0], (double) l[1], (double) l[2]);
             ps.mulPose(cam.rotation());
             ps.scale(s, -s, s);
-            ctx.text(ps, font, -font.width(seq) / 2f, 0, seq, true, 0xFFFFFFFF);
+            ctx.text(ps, font, -text.w() / 2f, 0, text.seq(), true, 0xFFFFFFFF);
             ps.popPose();
         }
     }

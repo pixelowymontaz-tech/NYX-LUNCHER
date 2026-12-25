@@ -1,3 +1,9 @@
+## 1.0.38 Więcej FPS i usuwanie moda Nyx
+- Moda Nyx możesz usunąć z wybranej instancji: Wersje → instancja → Zarządzaj, tam też go przywrócisz
+- Mokry świat: kałuże i odbicia są lżejsze dla karty graficznej, a wyglądają tak samo
+- Aura, smugi i cząsteczki mniej obciążają procesor, gdy wokół jest dużo graczy
+- HUD, karta gracza, serca nad głowami i drobinki w powietrzu są lżejsze
+
 ## 1.0.37 Karta gracza i wyszukiwarka modułów
 - Nowy moduł „Karta gracza”: najedź celownikiem na gracza i zobacz jego głowę, nick, set, serca i pasek życia
 - Trzy układy karty (karta, szeroka, mini) i ponad 20 ustawień: kolory, rozmiar, zasięg, wytrzymałość, ping

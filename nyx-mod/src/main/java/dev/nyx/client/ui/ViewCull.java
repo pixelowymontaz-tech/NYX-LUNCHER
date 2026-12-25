@@ -1,5 +1,6 @@
 package dev.nyx.client.ui;
 
+import dev.nyx.client.compat.W3;
 import net.minecraft.client.Minecraft;
 import org.joml.Vector3fc;
 
@@ -16,7 +17,7 @@ public final class ViewCull {
 
     /** Raz na klatkę, przed pętlą po bytach. */
     public static void begin(Minecraft mc) {
-        Vector3fc f = mc.gameRenderer.getMainCamera().forwardVector();
+        Vector3fc f = W3.forward(mc.gameRenderer.getMainCamera());
         fx = f.x();
         fy = f.y();
         fz = f.z();

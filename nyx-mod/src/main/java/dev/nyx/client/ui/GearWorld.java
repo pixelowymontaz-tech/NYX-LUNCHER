@@ -343,9 +343,13 @@ public final class GearWorld {
         boolean shiny = mat == Shape3D.Mat.METAL || mat == Shape3D.Mat.GEM, satin = mat == Shape3D.Mat.SATIN || mat == Shape3D.Mat.GLASS;
         Matrix4f m = pose.pose();
         Matrix3f nm = pose.normal();
+        float lx = Float.NaN, ly = 0, lz = 0;
         for (int i = 0, o = 0; i < p.verts; i++, o += Shape3D.STRIDE) {
             int c = Float.floatToRawIntBits(a[o + 8]);
-            nm.transform(a[o + 5], a[o + 6], a[o + 7], N).normalize();
+            // ściany klocków są płaskie: cztery rogi mają tę samą normalną
+            if (a[o + 5] != lx || a[o + 6] != ly || a[o + 7] != lz) {
+                nm.transform(lx = a[o + 5], ly = a[o + 6], lz = a[o + 7], N).normalize();
+            }
             if (shiny || satin) {
                 m.transformPosition(a[o], a[o + 1], a[o + 2], P);
                 c = shine(c, shiny, mat == Shape3D.Mat.GEM);

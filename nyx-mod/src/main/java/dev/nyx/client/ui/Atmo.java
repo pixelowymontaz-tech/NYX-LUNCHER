@@ -140,6 +140,25 @@ public final class Atmo {
         return (h & 0xFFFFFF) / 16777216f;
     }
 
+    /** Losowe cechy drobinek (po 5) i tablica sinusa: w pętli co klatkę zostają same odczyty. */
+    private static final int MAX = 700, TAB = 4096;
+    private static final float[] RND = new float[MAX * 5], SIN = new float[TAB + 1];
+
+    static {
+        for (int i = 0; i < RND.length; i++) RND[i] = rnd(i / 5, i % 5 + 1);
+        for (int i = 0; i <= TAB; i++) SIN[i] = (float) Math.sin(2 * Math.PI * i / TAB);
+    }
+
+    private static float sin(double x) {
+        double p = x * (TAB / (2 * Math.PI)), k = Math.floor(p);
+        int i = (int) ((long) k & TAB - 1);
+        return SIN[i] + (SIN[i + 1] - SIN[i]) * (float) (p - k);
+    }
+
+    private static float cos(double x) {
+        return sin(x + Math.PI / 2);
+    }
+
     /** Położenie w pudełku wokół kamery: drobinka, która wyleci z jednej strony, wraca z drugiej. */
     private static double wrap(double p, double size) {
         p = p % size;
@@ -155,63 +174,66 @@ public final class Atmo {
         Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 cp = W3.pos(cam);
         Vector3f left = new Vector3f(W3.left(cam)), up = new Vector3f(W3.up(cam));
-        int n = Math.round(COUNT[type] * c.atmoMotes * (c.atmoMotes + 0.6f));
+        int n = Math.min(MAX, Math.round(COUNT[type] * c.atmoMotes * (c.atmoMotes + 0.6f)));
         double t = seconds();
+        ViewCull.begin(mc);
         f.glow(type == 5 ? PETAL : SPARK, (pose, vc) -> {
             for (int i = 0; i < n; i++) mote(pose, vc, i, type, t, cp, left, up);
         });
     }
 
     private static void mote(PoseStack.Pose pose, VertexConsumer vc, int i, int type, double t, Vec3 cam, Vector3fc left, Vector3fc up) {
-        float r1 = rnd(i, 1), r2 = rnd(i, 2), r3 = rnd(i, 3), r4 = rnd(i, 4), r5 = rnd(i, 5);
+        float r1 = RND[i * 5], r2 = RND[i * 5 + 1], r3 = RND[i * 5 + 2], r4 = RND[i * 5 + 3], r5 = RND[i * 5 + 4];
         double ph = r4 * Math.PI * 2, x = r1 * BX, y = r2 * BY, z = r3 * BX;
         float size, alpha, spin = 0;
         int rgb;
         switch (type) {
             case 2 -> {
-                x += Math.sin(t * 0.31 + ph) * 2.2 + Math.sin(t * 0.83 + ph * 3) * 0.6;
-                y += Math.sin(t * 0.47 + ph * 2) * 1.1;
-                z += Math.cos(t * 0.27 + ph * 1.7) * 2.2 + Math.cos(t * 0.71 + ph) * 0.6;
-                float blink = (float) Math.sin(t * (1.1 + r5) + ph * 5);
+                x += sin(t * 0.31 + ph) * 2.2 + sin(t * 0.83 + ph * 3) * 0.6;
+                y += sin(t * 0.47 + ph * 2) * 1.1;
+                z += cos(t * 0.27 + ph * 1.7) * 2.2 + cos(t * 0.71 + ph) * 0.6;
+                float blink = sin(t * (1.1 + r5) + ph * 5);
                 alpha = smooth(-0.25f, 0.75f, blink);
                 size = 0.10f + 0.05f * r5;
                 rgb = r5 > 0.5f ? 0xE4FF7A : 0xFFE27A;
             }
             case 3 -> {
                 y -= t * (0.9 + r5 * 0.7);
-                x += Math.sin(t * 0.6 + ph) * 0.7 + t * 0.35;
-                z += Math.cos(t * 0.5 + ph * 2) * 0.7;
+                x += sin(t * 0.6 + ph) * 0.7 + t * 0.35;
+                z += cos(t * 0.5 + ph * 2) * 0.7;
                 alpha = 0.85f;
                 size = 0.045f + 0.045f * r5;
                 rgb = 0xF4F8FF;
             }
             case 4 -> {
                 y += t * (0.7 + r5 * 0.9);
-                x += Math.sin(t * 1.3 + ph) * 0.5;
-                z += Math.cos(t * 1.1 + ph * 2) * 0.5;
-                alpha = 0.55f + 0.45f * (float) Math.sin(t * (4 + 3 * r5) + ph);
+                x += sin(t * 1.3 + ph) * 0.5;
+                z += cos(t * 1.1 + ph * 2) * 0.5;
+                alpha = 0.55f + 0.45f * sin(t * (4 + 3 * r5) + ph);
                 size = 0.035f + 0.04f * r5;
                 rgb = r5 > 0.6f ? 0xFFC46B : 0xFF7A2E;
             }
             case 5 -> {
                 y -= t * (0.55 + r5 * 0.4);
-                x += Math.sin(t * 0.7 + ph) * 1.1 + t * 0.5;
-                z += Math.cos(t * 0.6 + ph * 2) * 1.1;
+                x += sin(t * 0.7 + ph) * 1.1 + t * 0.5;
+                z += cos(t * 0.6 + ph * 2) * 1.1;
                 alpha = 0.95f;
                 size = 0.09f + 0.05f * r5;
                 spin = (float) (t * (0.6 + r5) + ph);
                 rgb = r5 > 0.5f ? 0xFFC4DC : 0xFFE3EE;
             }
             default -> {
-                x += t * 0.22 + Math.sin(t * 0.25 + ph) * 0.8;
-                y += Math.sin(t * 0.33 + ph * 2) * 0.6 - t * 0.04;
-                z += Math.cos(t * 0.21 + ph) * 0.8;
-                alpha = 0.30f + 0.35f * (0.5f + 0.5f * (float) Math.sin(t * 0.9 + ph * 4));
+                x += t * 0.22 + sin(t * 0.25 + ph) * 0.8;
+                y += sin(t * 0.33 + ph * 2) * 0.6 - t * 0.04;
+                z += cos(t * 0.21 + ph) * 0.8;
+                alpha = 0.30f + 0.35f * (0.5f + 0.5f * sin(t * 0.9 + ph * 4));
                 size = 0.022f + 0.03f * r5;
                 rgb = Math.round(light[0] * 255) << 16 | Math.round((0.35f + 0.65f * light[1]) * 255) << 8 | Math.round((0.35f + 0.65f * light[2]) * 255);
             }
         }
         double dx = wrap(x - cam.x, BX), dy = wrap(y - cam.y, BY), dz = wrap(z - cam.z, BX);
+        // za plecami i poza ekranem – nic do rysowania
+        if (!ViewCull.visible(dx, dy, dz, 0.3)) return;
         float d = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         float edge = (float) Math.min(1, Math.min(BX / 2 - Math.max(Math.abs(dx), Math.abs(dz)), BY / 2 - Math.abs(dy)) / 2);
         // nic tuż przed oczami; śnieg i płatki świecą słabiej w nocy
@@ -219,8 +241,8 @@ public final class Atmo {
         int a = Math.round(alpha * 255);
         if (a < 4 || Wet.covered(cam.x + dx, cam.y + dy, cam.z + dz)) return;
         int color = a << 24 | rgb;
-        float cs = (float) Math.cos(spin) * size, sn = (float) Math.sin(spin) * size;
-        float sq = type == 5 ? 0.45f + 0.55f * Math.abs((float) Math.cos(t * 1.7 + ph)) : 1;
+        float cs = cos(spin) * size, sn = sin(spin) * size;
+        float sq = type == 5 ? 0.45f + 0.55f * Math.abs(cos(t * 1.7 + ph)) : 1;
         corner(pose, vc, dx, dy, dz, left, up, -cs + sn * sq, -sn - cs * sq, 0, 1, color);
         corner(pose, vc, dx, dy, dz, left, up, cs + sn * sq, sn - cs * sq, 1, 1, color);
         corner(pose, vc, dx, dy, dz, left, up, cs - sn * sq, sn + cs * sq, 1, 0, color);

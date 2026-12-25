@@ -47,7 +47,13 @@ public final class Wet {
     private static final long[] chunks = new long[256];
     /** Wysokość gruntu (pierwszy wolny blok nad nim) w tych samych komórkach co mapa. */
     private static final int[] tops = new int[N * N];
+    /** Blok gruntu w tych samych komórkach: kolumny bez zmian nie liczymy drugi raz (biom i opady są drogie). */
+    private static final BlockState[] states = new BlockState[N * N];
     private static Object level;
+    /** Środek mapy, dla którego wszystkie chunki są już wczytane. */
+    private static int fullX, fullZ;
+    private static boolean full;
+    private static long lastUpload;
     private static int cursor, nearCursor;
     private static long lastScan;
     private static boolean dirty;
@@ -193,9 +199,10 @@ public final class Wet {
         if (level != mc.level) {
             level = mc.level;
             Arrays.fill(chunks, Long.MIN_VALUE);
+            full = false;
         }
         int cx = (int) Math.floor(cam.x) >> 4, cz = (int) Math.floor(cam.z) >> 4;
-        int budget = 24;
+        int budget = full && fullX == cx && fullZ == cz ? 0 : 24;
         // najpierw brakujące chunki, od najbliższych
         for (int r = 0; r <= 8 && budget > 0; r++) {
             for (int dz = -r; dz <= r && budget > 0; dz++) {
@@ -206,6 +213,11 @@ public final class Wet {
                     budget--;
                 }
             }
+        }
+        if (budget > 0) {
+            full = true;
+            fullX = cx;
+            fullZ = cz;
         }
         // potem odświeżanie po kolei (ktoś postawił blok, chunk się doładował); blisko gracza częściej
         long now = System.currentTimeMillis();
@@ -219,8 +231,10 @@ public final class Wet {
             int i = cursor >> 1;
             read(mc, cx - 8 + (i & 15), cz - 8 + (i >> 4));
         }
-        if (dirty) {
+        // w locie nowe chunki dochodzą co klatkę: tekstura idzie na kartę najwyżej 25 razy na sekundę
+        if (dirty && now - lastUpload >= 40) {
             dirty = false;
+            lastUpload = now;
             heights.upload();
         }
     }
@@ -240,6 +254,7 @@ public final class Wet {
         NativeImage img = heights.getPixels();
         if (img == null) return;
         LevelChunk ch = (LevelChunk) mc.level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
+        boolean known = chunks[slot(cx, cz)] == key(cx, cz);
         chunks[slot(cx, cz)] = key(cx, cz);
         int sea = mc.level.getSeaLevel(), kind = 0;
         for (int z = 0; z < 16; z++) {
@@ -248,9 +263,12 @@ public final class Wet {
                 if (ch == null) tops[((cx << 4) + x & 255) | ((cz << 4) + z & 255) << 8] = Integer.MIN_VALUE;
                 else {
                     int bx = (cx << 4) + x, bz = (cz << 4) + z, h = ground(ch, bx, bz, ch.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
-                    tops[(bx & 255) | (bz & 255) << 8] = h + 1;
                     POS.set(bx, h, bz);
                     BlockState st = ch.getBlockState(POS);
+                    int at = (bx & 255) | (bz & 255) << 8;
+                    if (known && tops[at] == h + 1 && states[at] == st) continue;
+                    tops[at] = h + 1;
+                    states[at] = st;
                     Biome.Precipitation p = ch.getNoiseBiome(bx >> 2, h >> 2, bz >> 2).value().getPrecipitationAt(POS, sea);
                     kind = p == Biome.Precipitation.RAIN ? 1 : 2;
                     if (!st.getFluidState().isEmpty() && !st.blocksMotion() || st.is(BlockTags.LEAVES) || st.is(Blocks.SNOW) || st.is(Blocks.SNOW_BLOCK)

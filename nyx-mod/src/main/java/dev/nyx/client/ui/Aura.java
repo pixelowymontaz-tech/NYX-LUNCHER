@@ -97,12 +97,18 @@ public final class Aura {
             ps.scale(size, size, size);
             float tt = t + (self ? 0 : p.getId() * 0.37f);
             float h = p.getBbHeight() / size;
+            // z daleka pierścień ma kilkanaście pikseli: rzadsza siatka wygląda tak samo, a tłum graczy nie zjada FPS
+            double d2 = self ? 0 : pos.distanceToSqr(cp);
+            step = d2 < 12 * 12 ? 1 : d2 < 26 * 26 ? 2 : 4;
             if (c.auraGround) ground(ctx, ps, c, tt);
             draw(ctx, ps, c, tt, h);
             if (c.auraSparks) sparks(ctx, ps, c, tt, h, left, up, size);
             ps.popPose();
         }
     }
+
+    /** Co który segment pierścienia rysować (1 – z bliska, 4 – daleko). */
+    private static int step = 1;
 
     private static int color(MenuConfig c, float t, int which) {
         if (c.auraRainbow) {
@@ -210,12 +216,15 @@ public final class Aura {
         RenderType rt = Fx.additive(BAND);
         int col = Fx.premultiply(withAlpha(color, alpha));
         float hw = w / 2;
+        int st = step;
         ctx.commandQueue().submitCustomGeometry(ps, rt, (pose, vc) -> {
-            for (int i = 0; i < SEG; i++) {
-                float rr0 = rad[i], rr1 = rad[i + 1];
-                float c0 = COS[i], s0 = SIN[i], c1 = COS[i + 1], s1 = SIN[i + 1];
+            int cb = scale(col, lum[0]);
+            for (int i = 0; i < SEG; i += st) {
+                float rr0 = rad[i], rr1 = rad[i + st];
+                float c0 = COS[i], s0 = SIN[i], c1 = COS[i + st], s1 = SIN[i + st];
                 float i0 = rr0 - hw, o0 = rr0 + hw, i1 = rr1 - hw, o1 = rr1 + hw;
-                int ca = scale(col, lum[i]), cb = scale(col, lum[i + 1]);
+                int ca = cb;
+                cb = scale(col, lum[i + st]);
                 // a,d: wewnętrzna krawędź (v=0), b,c: zewnętrzna (v=1)
                 vert(vc, pose, i0 * c0, 0, i0 * s0, 0, 0, ca);
                 vert(vc, pose, o0 * c0, 0, o0 * s0, 0, 1, ca);
@@ -253,7 +262,7 @@ public final class Aura {
 
     /** Iskry unoszące się z pierścienia i gasnące w górze. */
     private static void sparks(WorldRenderContext ctx, PoseStack ps, MenuConfig c, float t, float height, Vector3f left, Vector3f up, float size) {
-        int n = 6 + Math.round(c.auraSparkCount * 40);
+        int n = (6 + Math.round(c.auraSparkCount * 40)) / step;
         ctx.commandQueue().submitCustomGeometry(ps, Fx.additive(SPARK), (pose, vc) -> {
             for (int i = 0; i < n; i++) {
                 float seed = i * 12.9898f;
@@ -274,10 +283,10 @@ public final class Aura {
 
     /** Pionowa, zanikająca ku górze ściana poświaty (cylinder). */
     private static void wall(WorldRenderContext ctx, PoseStack ps, float r, float h, int color, float alpha) {
-        int col = withAlpha(color, alpha);
+        int col = withAlpha(color, alpha), st = step;
         ctx.commandQueue().submitCustomGeometry(ps, Fx.additive(WALL), (pose, vc) -> {
-            for (int i = 0; i < SEG; i++) {
-                float x0 = COS[i] * r, z0 = SIN[i] * r, x1 = COS[i + 1] * r, z1 = SIN[i + 1] * r;
+            for (int i = 0; i < SEG; i += st) {
+                float x0 = COS[i] * r, z0 = SIN[i] * r, x1 = COS[i + st] * r, z1 = SIN[i + st] * r;
                 quad(vc, pose, x0, 0, z0, x0, h, z0, x1, h, z1, x1, 0, z1, 0, 1, col);
             }
         });

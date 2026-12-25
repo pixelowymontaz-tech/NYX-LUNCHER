@@ -70,7 +70,8 @@ public final class Fx {
             try {
                 t = RenderTypeInvoker.nyx$create("nyx_add_" + tex.getPath(), RenderSetup.builder(pipe)
                         .withTexture("Sampler0", tex, () -> RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR))
-                        .sortOnUpload().createRenderSetup());
+                        // bez sortowania: przy dodawaniu świateł kolejność nie zmienia obrazu, a sortowanie co klatkę kosztuje
+                        .createRenderSetup());
             } catch (Throwable e) {
                 System.err.println("[Nyx] Efekty: " + e);
             }

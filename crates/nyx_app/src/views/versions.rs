@@ -457,12 +457,20 @@ impl NyxApp {
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if theme::icon_button(ui, "🗑", false, t("Usuń")).clicked() {
-                                    let _ = instance::delete_mod(inst, m);
+                                    if nyx_core::nyxmod::is_nyx_file(&m.file_name) {
+                                        self.set_nyx_mod(inst, false);
+                                    } else {
+                                        let _ = instance::delete_mod(inst, m);
+                                    }
                                     changed = true;
                                 }
                                 let mut on = m.enabled;
                                 if theme::toggle(ui, &mut on).changed() {
-                                    let _ = instance::toggle_mod(inst, m);
+                                    if nyx_core::nyxmod::is_nyx_file(&m.file_name) {
+                                        self.set_nyx_mod(inst, !m.enabled);
+                                    } else {
+                                        let _ = instance::toggle_mod(inst, m);
+                                    }
                                     changed = true;
                                 }
                             });
@@ -474,6 +482,19 @@ impl NyxApp {
         if changed {
             self.mods_for = None;
         }
+    }
+
+    /// Usuń moda Nyx z tej instancji albo go przywróć (launcher sam dokłada go przy starcie).
+    fn set_nyx_mod(&mut self, inst: &Instance, on: bool) {
+        use nyx_core::nyxmod;
+        let result = if on { nyxmod::restore(inst) } else { nyxmod::remove(inst) };
+        match result {
+            Ok(()) if on => self.notify(t("Mod Nyx wróci przy następnym uruchomieniu gry"), false),
+            Ok(()) => self.notify(t("Usunięto moda Nyx z tej instancji"), false),
+            Err(_) if !on && nyxmod::removed(inst) => self.notify(t("Gra jest włączona – mod Nyx zniknie przy następnym uruchomieniu"), false),
+            Err(e) => self.notify(format!("Mod Nyx: {e:#}"), true),
+        }
+        self.mods_for = None;
     }
 
     fn instance_packs(&mut self, ui: &mut egui::Ui, inst: &Instance) {
@@ -677,6 +698,29 @@ impl NyxApp {
                 let _ = open::that(&inst.dir);
             }
         });
+        if inst.loader.modrinth_name().is_some() && nyx_core::nyxmod::supported(&inst.mc_version) {
+            let off = nyx_core::nyxmod::removed(inst);
+            let desc = if !self.settings.nyx_mod {
+                t("Wyłączony dla wszystkich instancji w Ustawieniach.")
+            } else if off {
+                t("Usunięty z tej instancji. Ustawienia moda są zachowane.")
+            } else {
+                t("Panel, HUD, kosmetyki i menu Nyx w grze. Możesz go usunąć tylko z tej instancji.")
+            };
+            let mut set = None;
+            theme::setting_row(ui, t("Mod Nyx"), desc, |ui| {
+                if off {
+                    if theme::secondary(ui, t("Przywróć")).clicked() {
+                        set = Some(true);
+                    }
+                } else if theme::danger(ui, t("Usuń")).clicked() {
+                    set = Some(false);
+                }
+            });
+            if let Some(on) = set {
+                self.set_nyx_mod(inst, on);
+            }
+        }
         theme::section(ui, t("Strefa zagrożenia"));
         let confirm = self.confirm_delete.as_deref() == Some(inst.id.as_str());
         theme::setting_row(ui, t("Usuń instancję"), t("Usuwa światy, mody i ustawienia tej instancji. Nie da się tego cofnąć."), |ui| {

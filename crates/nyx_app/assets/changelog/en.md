@@ -1,3 +1,9 @@
+## 1.0.38 More FPS and removing the Nyx mod
+- You can remove the Nyx mod from a chosen instance: Versions → instance → Manage, and restore it there too
+- Wet world: puddles and reflections are lighter on the graphics card and look the same
+- Aura, trails and particles use less CPU when there are many players around
+- The HUD, player card, hearts above heads and particles in the air are lighter
+
 ## 1.0.37 Player card and module search
 - New Player card module: point your crosshair at a player to see their head, name, gear, hearts and health bar
 - Three card layouts (card, wide, mini) and over 20 settings: colours, size, range, durability, ping

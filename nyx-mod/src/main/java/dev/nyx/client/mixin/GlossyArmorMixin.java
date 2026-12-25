@@ -36,8 +36,11 @@ public abstract class GlossyArmorMixin {
         if (type != EquipmentClientInfo.LayerType.HUMANOID && type != EquipmentClientInfo.LayerType.HUMANOID_LEGGINGS) return;
         if (equipmentAssets.get(key).getLayers(type).isEmpty()) return;
         if (c.glossOnlyEnchanted && !stack.hasFoil()) return;
+        // daleko połysk to pojedyncze piksele: najpierw znika warstwa wzmacniająca, potem cały
+        double d2 = state instanceof net.minecraft.client.renderer.entity.state.EntityRenderState e ? e.distanceToCameraSq : 0;
+        if (d2 > 44 * 44) return;
         var types = Gloss.types();
-        for (int i = 0; i < types.length; i++) {
+        for (int i = 0; i < (d2 > 22 * 22 ? 1 : types.length); i++) {
             if (types[i] != null) {
                 collector.order(order + 20 + i).submitModel(model, state, pose, types[i], light, OverlayTexture.NO_OVERLAY, -1, null, outline, null);
             }

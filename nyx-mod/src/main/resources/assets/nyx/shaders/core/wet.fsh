@@ -57,10 +57,9 @@ float depthAt(vec2 uv) {
     return textureLod(Depth, uv, 0.0).r;
 }
 
-// odległość wzdłuż osi kamery (w przestrzeni przycięcia)
-float linear(vec2 uv, float depth) {
-    vec4 n = vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
-    return 1.0 / dot(vec4(InvViewProj[0].w, InvViewProj[1].w, InvViewProj[2].w, InvViewProj[3].w), n);
+// odległość wzdłuż osi kamery z samej głębi (w perspektywie nie zależy od miejsca na ekranie)
+float linear(float depth) {
+    return 1.0 / (InvViewProj[2].w * (depth * 2.0 - 1.0) + InvViewProj[3].w);
 }
 
 // nachylenie wody od kręgów po kroplach
@@ -117,16 +116,30 @@ void main() {
 
     // kałuże zbierają się na pełnych, płaskich blokach
     vec2 w = xz + Block.xy;
-    float field = noise(w * 0.17, 1) * 0.62 + noise(w * 0.43, 2) * 0.27 + noise(w * 1.3, 3) * 0.11;
-    float level = mix(0.86, 0.14, Params.y);
-    float puddle = Params.y < 0.005 ? 0.0 : smoothstep(level - 0.015, level + 0.045, field) * (flat_ ? 1.0 : 0.0);
+    float puddle = 0.0;
+    if (flat_ && Params.y > 0.005) {
+        float level = mix(0.86, 0.14, Params.y), edge = level - 0.015;
+        // największy szum często sam rozstrzyga – drobniejszych wtedy nie liczymy
+        float field = noise(w * 0.17, 1) * 0.62;
+        if (field + 0.38 > edge) {
+            field += noise(w * 0.43, 2) * 0.27;
+            if (field + 0.11 > edge) puddle = field > level + 0.045 ? 1.0 : smoothstep(edge, level + 0.045, field + noise(w * 1.3, 3) * 0.11);
+        }
+    }
 
     // mokry kamień odbija nierówno, w kratkę pikseli tekstury; woda jest gładka
-    ivec2 texel = ivec2(floor(w * 16.0));
     float calm = 1.0 / (1.0 + dist * 0.05);
-    vec2 rough = (vec2(hash(texel, 5), hash(texel, 6)) - 0.5) * 0.13 * calm;
-    vec2 waves = (vec2(noise(w * 1.1 + Cam.w * 0.35, 7), noise(w * 1.1 - Cam.w * 0.3, 8)) - 0.5) * 0.022 * calm;
-    vec2 rings = ripples(w, Cam.w) * 0.24 * Params.z * calm;
+    vec2 rough = vec2(0.0), waves = vec2(0.0), rings = vec2(0.0);
+    if (puddle < 1.0) {
+        ivec2 texel = ivec2(floor(w * 16.0));
+        rough = (vec2(hash(texel, 5), hash(texel, 6)) - 0.5) * 0.13 * calm;
+    }
+    if (puddle > 0.0) {
+        waves = (vec2(noise(w * 1.1 + Cam.w * 0.35, 7), noise(w * 1.1 - Cam.w * 0.3, 8)) - 0.5) * 0.022 * calm;
+        // z daleka krąg jest mniejszy niż piksel
+        float see = Params.z * (1.0 - smoothstep(30.0, 42.0, dist));
+        if (see > 0.0) rings = ripples(w, Cam.w) * 0.24 * see * calm;
+    }
     vec2 slope = mix(rough, waves + rings, puddle);
     vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
     vec3 V = P / dist;
@@ -145,29 +158,32 @@ void main() {
     }
 
     // promień po ekranie
-    int steps = int(Extra.x);
+    // słabe odbicie na chropowatym kamieniu nie potrzebuje tylu kroków co lustro wody
+    int steps = max(10, int(Extra.x * mix(clamp(0.25 + mirror * 0.8, 0.25, 0.6), 1.0, puddle) * (1.0 - 0.45 * smoothstep(12.0, 70.0, dist))));
     vec3 origin = P + vec3(0.0, 0.02 + dist * 0.002, 0.0);
     float t = 0.0, stp = 0.12 + dist * 0.01, grow = pow(260.0, 1.0 / float(steps));
     float jitter = 0.6 + 0.8 * fract(52.9829189 * fract(dot(vec2(px), vec2(0.06711056, 0.00583715))));
     float hit = 0.0;
     vec2 huv = vec2(0.0);
     stp *= jitter;
+    // punkt na ekranie rośnie liniowo wzdłuż promienia: zamiast mnożenia macierzy w każdym kroku – jedno dodawanie
+    vec4 from = ViewProj * vec4(origin, 1.0), along = ViewProj * vec4(R, 0.0);
     for (int i = 0; i < steps; i++) {
         float t1 = t + stp;
-        vec4 c = ViewProj * vec4(origin + R * t1, 1.0);
+        vec4 c = from + along * t1;
         if (c.w <= 0.05) break;
         vec2 uv = c.xy / c.w * 0.5 + 0.5;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
         float sd = depthAt(uv);
-        float gap = c.w - linear(uv, sd);
+        float gap = c.w - linear(sd);
         if (sd < 0.99999 && gap > 0.0 && gap < stp * 1.4 + 0.25) {
             // dokładne miejsce trafienia
             float a = t, b = t1;
             for (int k = 0; k < 5; k++) {
                 float m = (a + b) * 0.5;
-                c = ViewProj * vec4(origin + R * m, 1.0);
+                c = from + along * m;
                 uv = c.xy / c.w * 0.5 + 0.5;
-                if (c.w - linear(uv, depthAt(uv)) > 0.0) b = m;
+                if (c.w - linear(depthAt(uv)) > 0.0) b = m;
                 else a = m;
             }
             huv = uv;
@@ -175,14 +191,14 @@ void main() {
             break;
         }
         t = t1;
-        stp *= grow;
+        // przed promieniem pusto (niebo albo coś daleko z tyłu) – większy krok
+        stp *= gap < -5.0 * stp ? grow * grow : grow;
     }
 
     vec3 sky = nyx_env(Env, R);
     // niebo widoczne na ekranie bierzemy z ekranu (słońce, chmury, gwiazdy)
-    vec4 inf = ViewProj * vec4(R, 0.0);
-    if (hit < 0.5 && inf.w > 0.0) {
-        vec2 uv = inf.xy / inf.w * 0.5 + 0.5;
+    if (hit < 0.5 && along.w > 0.0) {
+        vec2 uv = along.xy / along.w * 0.5 + 0.5;
         vec2 e = min(uv, 1.0 - uv);
         float k = smoothstep(0.0, 0.10, min(e.x, e.y));
         if (k > 0.0 && depthAt(uv) >= 0.99999) sky = mix(sky, textureLod(Scene, uv, 0.0).rgb, k);
