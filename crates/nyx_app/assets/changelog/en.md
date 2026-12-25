@@ -1,3 +1,10 @@
+## 1.0.35 Wet world and glass look
+- New Wet world module: wet ground and puddles that mirror the world, your character and your custom sky
+- It stays dry under roofs, raindrops leave rings on the water and rain falls in thin streaks
+- Make it rain switch: rain only for you, without the dark sky
+- New Glass look module: you and your hand made of glass you can see through
+- Set reflections, puddles, ripples and quality in the Nyx panel, works on 1.21.11 and 1.21.4
+
 ## 1.0.34 Better looking 3D cosmetics
 - 49 cosmetics remade: pixels twice as fine, painted shading and more details
 - Tilted and curved parts instead of steps: wizard hat, Santa hat, horns, visors and wings

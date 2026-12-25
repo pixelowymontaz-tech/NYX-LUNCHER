@@ -134,6 +134,8 @@ public final class Visuals {
     /** −1 = bez zmian, inaczej poziom deszczu/burzy. */
     public static float rain(float server) {
         MenuConfig c = c();
+        server = Wet.rain(server);
+        if (Wet.weatherPass && c.wet && c.wetRain) return server;
         if (!c.timeChanger) return server;
         return switch (c.tcWeather) {
             case 1 -> 0;

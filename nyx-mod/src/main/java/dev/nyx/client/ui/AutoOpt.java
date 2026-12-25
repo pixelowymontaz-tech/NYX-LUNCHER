@@ -71,8 +71,10 @@ public final class AutoOpt {
         c.realDistance = t == 0 ? 8 : t == 1 ? 10 : 12;
         // motion blur: jakość pod komputer, na słabym wyłączony
         c.mbQuality = Math.min(c.mbQuality, t);
+        c.wetQuality = Math.min(c.wetQuality, t);
         if (t == 0) {
             c.motionBlur = false;
+            c.wet = false;
             c.auraOthers = false;
         }
         o.entityDistanceScaling().set(t == 0 ? 0.75 : 1.0);
@@ -116,6 +118,8 @@ public final class AutoOpt {
         }
         // ciężkie efekty Nyx (pełnoekranowe przejścia, cząsteczki, dodatkowe rysowanie świata)
         c.motionBlur = false;
+        c.wet = false;
+        c.glass = false;
         c.guiBlur = false;
         c.petals = false;
         c.glitch = false;

@@ -35,7 +35,10 @@
     "ContainerScreenAccessor",
     "LockItemsMixin",
     "LockDropMixin",
-    "NoHurtCamMixin"
+    "NoHurtCamMixin",
+    "RainMixin",
+    "GlassBodyMixin",
+    "GlassHandMixin"
   ],
   "injectors": {
     "defaultRequire": 1

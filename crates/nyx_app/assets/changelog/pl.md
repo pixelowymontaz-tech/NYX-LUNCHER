@@ -1,3 +1,10 @@
+## 1.0.35 Mokry świat i szklana postać
+- Nowy moduł „Mokry świat”: mokra ziemia i kałuże, w których odbija się świat, twoja postać i własne niebo
+- Pod dachem jest sucho, na wodzie robią się kręgi po kroplach, a deszcz to cienkie smugi
+- Przycisk „Niech pada”: deszcz tylko u ciebie, bez ciemnego nieba
+- Nowy moduł „Szklana postać”: ty i twoja ręka ze szkła, przez które widać świat
+- Odbicia, kałuże, kręgi i jakość ustawisz w panelu Nyx, działa na 1.21.11 i 1.21.4
+
 ## 1.0.34 Ładniejsze kosmetyki 3D
 - 49 kosmetyków zrobionych od nowa: 2 razy drobniejsze piksele, malowane cienie i więcej detali
 - Pochylone i wygięte części zamiast schodków: kapelusz maga, czapka Mikołaja, rogi, daszki i skrzydła

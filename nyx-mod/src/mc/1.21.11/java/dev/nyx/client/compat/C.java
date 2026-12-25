@@ -56,6 +56,10 @@ public final class C {
         return new DynamicTexture(() -> name, w, h, false);
     }
 
+    /** Tekstura rozciągana gładko (tu decyduje próbnik w przebiegu, więc nic nie trzeba robić). */
+    public static void smooth(DynamicTexture t) {
+    }
+
     public static void ping(ServerStatusPinger p, ServerData d, Runnable changed, Runnable done) throws Exception {
         p.pingServer(d, changed, done, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
     }

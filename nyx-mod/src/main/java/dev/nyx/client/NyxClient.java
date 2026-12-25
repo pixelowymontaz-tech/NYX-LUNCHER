@@ -55,6 +55,7 @@ public class NyxClient implements ClientModInitializer {
         dev.nyx.client.ui.HitFx.register();
         dev.nyx.client.ui.Trails.register();
         dev.nyx.client.ui.Hitboxes.register();
+        dev.nyx.client.ui.WetPass.register();
         dev.nyx.client.ui.Lyrics3D.register();
         //#endif
         // test: -Dnyx.world=<folder świata> otwiera świat po starcie

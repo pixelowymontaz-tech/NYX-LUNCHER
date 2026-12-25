@@ -40,6 +40,7 @@ public final class Modules {
             //#if MC >= 12111
             new Module("blur", "icon_blur", "world", () -> c().motionBlur, v -> c().motionBlur = v),
             //#endif
+            new Module("wet", "icon_droplet", "world", () -> c().wet, v -> c().wet = v),
             new Module("time", "icon_clock", "world", () -> c().timeChanger, v -> c().timeChanger = v),
             //#if MC >= 12111
             new Module("outline", "icon_cube", "world", () -> c().outline, v -> c().outline = v),
@@ -56,6 +57,7 @@ public final class Modules {
             //#if MC >= 12111
             new Module("wings", "icon_wings", "cosmetics", () -> c().wings, v -> c().wings = v),
             //#endif
+            new Module("glass", "icon_glass", "player", () -> c().glass, v -> c().glass = v),
             new Module("nohurtcam", "icon_hit", "player", () -> c().noHurtCam, v -> c().noHurtCam = v),
             new Module("lockitems", "icon_key", "player", () -> c().lockItems, v -> c().lockItems = v),
             new Module("lowhp", "icon_heart", "player", () -> c().lowHp, v -> c().lowHp = v),

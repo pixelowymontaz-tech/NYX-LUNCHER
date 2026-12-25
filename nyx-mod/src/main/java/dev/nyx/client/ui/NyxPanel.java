@@ -1185,6 +1185,21 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 yield choice(g, x0, yy, x1, a, mx, my, top, bottom, "mbQuality", new String[]{"mbQuality.low", "mbQuality.mid", "mbQuality.high"},
                         c.mbQuality, v -> c.mbQuality = v);
             }
+            case "wet" -> {
+                float yy = choice(g, x0, y, x1, a, mx, my, top, bottom, "wetMode", new String[]{"wetMode.rain", "wetMode.always"}, c.wetMode,
+                        v -> c.wetMode = v);
+                yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "wetRain", c.wetRain, v -> c.wetRain = v);
+                yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "wetStreaks", c.wetStreaks, v -> c.wetStreaks = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "wetReflect", c.wetReflect, v -> c.wetReflect = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "wetPuddles", c.wetPuddles, v -> c.wetPuddles = v);
+                yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "wetRipples", c.wetRipples, v -> c.wetRipples = v);
+                yield choice(g, x0, yy, x1, a, mx, my, top, bottom, "wetQuality", new String[]{"mbQuality.low", "mbQuality.mid", "mbQuality.high"},
+                        c.wetQuality, v -> c.wetQuality = v);
+            }
+            case "glass" -> {
+                float yy = infoRow(g, x0, y, x1, a, "nyx.module.glass.info");
+                yield toggle(g, x0, yy, x1, a, mx, my, top, bottom, "glassHand", c.glassHand, v -> c.glassHand = v);
+            }
             //#if MC >= 12111
             case "guiblur" -> blurSettings(g, x0, y, x1, a, mx, my, top, bottom);
             //#endif

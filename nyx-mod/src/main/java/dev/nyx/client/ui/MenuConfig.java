@@ -160,6 +160,13 @@ public final class MenuConfig {
     public float mbStrength = 0.4f;
     public int mbQuality = 1;
 
+    // ── Mokry świat i szklana postać ──
+    /** Tryb: 0 = gdy pada, 1 = zawsze. */
+    public boolean wet = false, wetRain = false, wetStreaks = true;
+    public int wetMode = 1, wetQuality = 1;
+    public float wetReflect = 0.9f, wetPuddles = 0.55f, wetRipples = 0.6f;
+    public boolean glass = false, glassHand = true;
+
     // ── Rozmyte tło GUI ──
     /** Moduł „Rozmyte tło GUI” = Blur+ włączony; ustawienia ekranów zapamiętane przez Nyx. */
     public boolean guiBlur = true;

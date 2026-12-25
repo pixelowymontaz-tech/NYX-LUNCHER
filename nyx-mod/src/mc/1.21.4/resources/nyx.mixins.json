@@ -25,6 +25,10 @@
     "LockItemsMixin",
     "LockDropMixin",
     "NoHurtCamMixin",
+    "LevelRendererMixin",
+    "RainMixin",
+    "GlassBodyMixin",
+    "GlassHandMixin",
     "SkyRendererMixin",
     "CloudsMixin"
   ],

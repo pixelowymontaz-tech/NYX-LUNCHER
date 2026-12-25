@@ -52,6 +52,11 @@ public final class C {
         return new DynamicTexture(w, h, false);
     }
 
+    /** Tekstura rozciągana gładko zamiast w piksele. */
+    public static void smooth(DynamicTexture t) {
+        t.setFilter(true, false);
+    }
+
     public static void ping(ServerStatusPinger p, ServerData d, Runnable changed, Runnable done) throws Exception {
         p.pingServer(d, changed, done);
     }
