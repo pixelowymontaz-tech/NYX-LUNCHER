@@ -36,6 +36,16 @@ public final class C {
         o.graphicsMode().set(fancy ? GraphicsStatus.FANCY : GraphicsStatus.FAST);
     }
 
+    /** Grafika pod komputer (0 słaby … 2 mocny); onlyLower: nic nie podnosi ponad to, co gracz ma ustawione. */
+    public static void tune(Options o, int tier, boolean onlyLower) {
+        if (tier < 2) o.graphicsMode().set(GraphicsStatus.FAST);
+        else if (!onlyLower || o.graphicsMode().get() == GraphicsStatus.FABULOUS) o.graphicsMode().set(GraphicsStatus.FANCY);
+    }
+
+    /** 1.21.4 nie ma filtrowania RGSS. */
+    public static void smoothTextures(Options o) {
+    }
+
     /** 1.21.4 nie ma osobnej przezroczystości ani zasięgu pogody. */
     public static void extraOptions(Options o, int weatherRadius) {
     }

@@ -1,3 +1,10 @@
+## 1.0.39 FPS drop fixes
+- Updating Sodium can no longer leave the game without it: the old version is removed only once the new one is downloaded
+- If the FPS mods failed to download on the first start, the launcher tries again the next time you start the game
+- Automatic settings on your first world join no longer raise anything, they only lighten the game, and they recognise weaker graphics cards better
+- 1.21.11: heavy texture filtering (RGSS) that used to turn on by itself is now off
+- New installations no longer keep V-Sync and the 120 FPS limit turned on
+
 ## 1.0.38 More FPS and removing the Nyx mod
 - You can remove the Nyx mod from a chosen instance: Versions → instance → Manage, and restore it there too
 - Wet world: puddles and reflections are lighter on the graphics card and look the same

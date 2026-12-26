@@ -35,6 +35,15 @@ pub const PERFORMANCE: &[&str] = &[
     "moreculling",
 ];
 
+/// Bez tych modów FPS spada kilka razy: jeśli kiedyś się nie pobrały, launcher próbuje przy każdym starcie.
+const CORE_FPS: &[(&str, &str)] =
+    &[("AANobbMI", "Sodium"), ("gvQqBUqZ", "Lithium"), ("5ZwdcRci", "ImmediatelyFast"), ("NNAgCjsB", "EntityCulling"), ("uXXizFIs", "FerriteCore")];
+
+/// Mody na FPS, które nigdy się nie zainstalowały (usunięte ręcznie zostają w indeksie, więc nie wracają).
+fn missing_core(index: &std::collections::HashMap<String, String>) -> Vec<(&'static str, &'static str)> {
+    CORE_FPS.iter().filter(|(id, _)| !index.contains_key(*id)).copied().collect()
+}
+
 /// Wersja pakietu Wydajność – podbij, gdy dochodzą nowe mody, żeby trafiły też do starszych instancji.
 const PERF_REV: &str = "2";
 
@@ -191,6 +200,16 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
         let _ = fs::write(&perf_marker, PERF_REV);
     }
 
+    // coś się wcześniej nie pobrało (np. zerwany internet przy pierwszym starcie) – spróbuj jeszcze raz
+    if settings.optimize && !first_run {
+        for (pid, name) in missing_core(&modrinth::installed_index(inst)) {
+            stage(sink, "Optymalizacja: brakujące mody wydajnościowe");
+            if let Err(e) = modrinth::install(client, inst, pid, sink) {
+                sink(Event::Log(format!("[Nyx] {name}: {e:#}")));
+            }
+        }
+    }
+
     // Sodium i jego dodatki muszą iść w parze (Sodium Extra wymaga dokładnej wersji Sodium) – trzymaj je na najnowszych
     if settings.optimize {
         let idx = modrinth::installed_index(inst);
@@ -201,6 +220,10 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
                 }
             }
         }
+    }
+
+    if settings.optimize && !has_jar(&mods, "sodium-fabric") {
+        sink(Event::Log("[Nyx] UWAGA: brak Sodium w tej instancji – FPS będą dużo niższe".into()));
     }
 
     // Blur+ – raz na instancję (jeśli ktoś go potem usunie, nie wraca)
@@ -315,6 +338,15 @@ fn sync_addons(inst: &Instance, mods: &std::path::Path, sink: &Sink) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retries_only_mods_that_never_installed() {
+        let mut index = std::collections::HashMap::new();
+        assert_eq!(missing_core(&index).len(), CORE_FPS.len());
+        index.insert("AANobbMI".to_string(), "sodium-fabric-x.jar".to_string());
+        assert!(missing_core(&index).iter().all(|(_, n)| *n != "Sodium"));
+        assert_eq!(missing_core(&index).len(), CORE_FPS.len() - 1);
+    }
 
     #[test]
     fn remove_and_restore() {

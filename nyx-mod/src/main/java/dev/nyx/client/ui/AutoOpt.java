@@ -34,22 +34,27 @@ public final class AutoOpt {
         return gpu;
     }
 
-    /** 0 = słaby, 1 = średni, 2 = mocny komputer. */
+    /** 0 = słaby, 1 = średni, 2 = mocny komputer – decyduje najsłabsza część. */
     public static int tier() {
         int cores = Runtime.getRuntime().availableProcessors();
-        long ramGb = Runtime.getRuntime().maxMemory() >> 30;
-        String g = gpu().toLowerCase(Locale.ROOT);
-        boolean dedicated = g.contains("nvidia") || g.contains("geforce") || g.contains("rtx") || g.contains("gtx")
-                || g.contains("radeon rx") || g.contains(" rx ") || g.contains("arc a") || g.contains("arc b");
-        boolean weakGpu = g.contains("intel") && !g.contains("arc") || g.contains("vega 3") || g.contains("vega 6") || g.contains("radeon(tm) graphics")
-                || g.contains("llvmpipe") || g.contains("microsoft basic");
-        int score = 0;
-        if (cores >= 6) score++;
-        if (cores >= 10) score++;
-        if (ramGb >= 4) score++;
-        if (dedicated) score += 2;
-        if (weakGpu) score -= 2;
-        return score >= 4 ? 2 : score >= 2 ? 1 : 0;
+        return Math.min(gpuClass(gpu()), cores >= 10 ? 2 : cores >= 6 ? 1 : 0);
+    }
+
+    /** Klasa karty po nazwie: 0 = zintegrowana, 1 = starsza albo budżetowa (GTX 1050/1650, RX 580…), 2 = mocna. */
+    static int gpuClass(String name) {
+        String g = name.toLowerCase(Locale.ROOT);
+        if (g.isBlank()) return 1;
+        if (g.contains("nvidia") || g.contains("geforce")) {
+            if (g.matches(".*(geforce mx| gt |quadro [km]).*")) return 0;
+            if (g.contains("rtx")) return g.matches(".*rtx (2050|3050).*") ? 1 : 2;
+            return g.matches(".*gtx (1070|1080).*") ? 2 : 1;
+        }
+        if (g.contains("arc")) return g.matches(".*arc(\\(tm\\))? [ab]\\d.*") ? 1 : 0;
+        if (g.contains("radeon")) {
+            if (g.matches(".* rx (5[67]\\d\\d|6[6-9]\\d\\d|[79]\\d\\d\\d).*")) return 2;
+            return g.matches(".*( rx |radeon pro).*") && !g.matches(".*vega \\d( .*|$)") ? 1 : 0;
+        }
+        return 0;
     }
 
     public static String summary() {
@@ -60,15 +65,20 @@ public final class AutoOpt {
         return cores + " CPU · " + String.format(Locale.ROOT, "%.1f", ramMb / 1024f) + " GB · " + g;
     }
 
-    /** Ustawienia dobrane do komputera (najlepszy wygląd przy płynnej grze). */
+    /** Przycisk „Dobierz teraz”: najlepszy wygląd przy płynnej grze. */
     public static void apply(Minecraft mc) {
+        apply(mc, false);
+    }
+
+    /** onlyLower: dobór przy pierwszym wejściu do świata – może tylko odciążyć grę, nigdy nie podnosi ustawień gracza. */
+    private static void apply(Minecraft mc, boolean onlyLower) {
         if (mc.options == null) return;
         MenuConfig c = MenuConfig.get();
         Options o = mc.options;
         int t = tier();
-        C.graphics(o, t != 0);
+        C.tune(o, t, onlyLower);
         // zasięg pod FPS: każdy chunk więcej to dużo więcej geometrii do narysowania
-        c.realDistance = t == 0 ? 8 : t == 1 ? 10 : 12;
+        c.realDistance = low(onlyLower, distance(t), o.renderDistance().get());
         // motion blur: jakość pod komputer, na słabym wyłączony
         c.mbQuality = Math.min(c.mbQuality, t);
         c.wetQuality = Math.min(c.wetQuality, t);
@@ -78,20 +88,51 @@ public final class AutoOpt {
             c.atmo = false;
             c.auraOthers = false;
         }
-        o.entityDistanceScaling().set(t == 0 ? 0.75 : 1.0);
-        o.biomeBlendRadius().set(t == 0 ? 0 : t == 1 ? 1 : 2);
-        o.mipmapLevels().set(t == 0 ? 2 : 4);
-        o.cloudStatus().set(t == 2 ? CloudStatus.FAST : CloudStatus.OFF);
-        o.particles().set(t == 0 ? ParticleStatus.DECREASED : ParticleStatus.ALL);
-        o.entityShadows().set(t > 0);
-        o.ambientOcclusion().set(true);
-        C.extraOptions(o, t == 0 ? 5 : 10);
+        double ent = t == 0 ? 0.75 : 1.0;
+        o.entityDistanceScaling().set(onlyLower ? Math.min(ent, o.entityDistanceScaling().get()) : ent);
+        o.biomeBlendRadius().set(low(onlyLower, t == 0 ? 0 : t == 1 ? 1 : 2, o.biomeBlendRadius().get()));
+        o.mipmapLevels().set(low(onlyLower, t == 0 ? 2 : 4, o.mipmapLevels().get()));
+        if (t < 2 || onlyLower && o.cloudStatus().get() == CloudStatus.OFF) o.cloudStatus().set(CloudStatus.OFF);
+        else o.cloudStatus().set(CloudStatus.FAST);
+        if (t == 0) {
+            if (o.particles().get() == ParticleStatus.ALL) o.particles().set(ParticleStatus.DECREASED);
+        } else if (!onlyLower) {
+            o.particles().set(ParticleStatus.ALL);
+        }
+        o.entityShadows().set(t > 0 && (!onlyLower || o.entityShadows().get()));
+        if (!onlyLower) o.ambientOcclusion().set(true);
         o.inactivityFpsLimit().set(InactivityFpsLimit.AFK);
         c.unlimitedFps = true;
         Perf.applyOptions(mc);
         c.autoOptDone = true;
         MenuConfig.save();
         System.out.println("[Nyx] Auto-optymalizacja: poziom " + t + " (" + summary() + ")");
+    }
+
+    private static int low(boolean onlyLower, int want, int now) {
+        return onlyLower ? Math.min(want, now) : want;
+    }
+
+    private static int distance(int tier) {
+        return tier == 0 ? 8 : tier == 1 ? 10 : 12;
+    }
+
+    /**
+     * Raz na instalację: cofa to, co starsza wersja włączała sama (RGSS z presetu „Fancy”, 12 chunków na słabszej karcie).
+     * Zasięg ustawiony ręcznie na inną wartość zostaje.
+     */
+    static void repair(Minecraft mc) {
+        MenuConfig c = MenuConfig.get();
+        if (!c.autoOpt || !c.autoOptDone) return;
+        C.smoothTextures(mc.options);
+        int t = tier();
+        if (t < 2 && c.realDistance == 12 && mc.options.renderDistance().get() == 12) {
+            C.tune(mc.options, t, true);
+            c.realDistance = distance(t);
+            mc.options.renderDistance().set(c.realDistance);
+            MenuConfig.save();
+        }
+        mc.options.save();
     }
 
     /**
@@ -143,7 +184,7 @@ public final class AutoOpt {
 
     public static void tick(Minecraft mc) {
         MenuConfig c = MenuConfig.get();
-        if (c.autoOpt && !c.autoOptDone && mc.options != null && mc.getOverlay() == null && mc.level != null) apply(mc);
+        if (c.autoOpt && !c.autoOptDone && mc.options != null && mc.getOverlay() == null && mc.level != null) apply(mc, true);
         if (!c.adaptive || mc.level == null || mc.player == null || mc.isPaused() || !mc.isWindowActive()) return;
         long now = System.currentTimeMillis();
         if (now - lastSample < 3000) return;

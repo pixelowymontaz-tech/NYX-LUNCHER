@@ -1,3 +1,10 @@
+## 1.0.39 Naprawa spadków FPS
+- Aktualizacja Sodium nie może już zostawić gry bez tego moda: stara wersja znika dopiero, gdy nowa jest pobrana
+- Jeśli mody na FPS nie pobrały się przy pierwszym starcie, launcher spróbuje ponownie przy następnym uruchomieniu gry
+- Automatyczny dobór ustawień przy pierwszym wejściu do świata już niczego nie podnosi, tylko odciąża grę, i lepiej rozpoznaje słabsze karty
+- 1.21.11: wyłączone ciężkie filtrowanie tekstur (RGSS), które wcześniej włączało się samo
+- Nowe instalacje nie zostają już z włączonym V-Synciem i limitem 120 FPS
+
 ## 1.0.38 Więcej FPS i usuwanie moda Nyx
 - Moda Nyx możesz usunąć z wybranej instancji: Wersje → instancja → Zarządzaj, tam też go przywrócisz
 - Mokry świat: kałuże i odbicia są lżejsze dla karty graficznej, a wyglądają tak samo

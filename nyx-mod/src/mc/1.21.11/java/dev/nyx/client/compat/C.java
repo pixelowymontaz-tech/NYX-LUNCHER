@@ -38,6 +38,21 @@ public final class C {
         o.applyGraphicsPreset(fancy ? GraphicsPreset.FANCY : GraphicsPreset.FAST);
     }
 
+    /** Grafika pod komputer (0 słaby … 2 mocny); onlyLower: nic nie podnosi ponad to, co gracz ma ustawione. */
+    public static void tune(Options o, int tier, boolean onlyLower) {
+        smoothTextures(o);
+        boolean leaves = tier == 2;
+        o.cutoutLeaves().set(leaves && (!onlyLower || o.cutoutLeaves().get()));
+        o.improvedTransparency().set(false);
+        int rain = tier == 0 ? 5 : 10;
+        o.weatherRadius().set(onlyLower ? Math.min(rain, o.weatherRadius().get()) : rain);
+    }
+
+    /** RGSS (włącza je preset „Fancy”) próbkuje tekstury świata kilka razy na piksel – mocno obciąża kartę. */
+    public static void smoothTextures(Options o) {
+        o.textureFiltering().set(net.minecraft.client.TextureFilteringMethod.NONE);
+    }
+
     /** Opcje, których starsze wersje nie mają: przezroczystość i zasięg pogody. */
     public static void extraOptions(Options o, int weatherRadius) {
         o.improvedTransparency().set(false);

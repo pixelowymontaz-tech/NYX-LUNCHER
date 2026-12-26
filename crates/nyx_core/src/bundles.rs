@@ -10,7 +10,8 @@ pub struct Bundle {
 }
 
 /// Pominięte z pakietów OneClient: C2ME (wymaga Javy 25, a 1.21.11 działa na 21),
-/// macOS Input Fixes i Fix Keyboard on Linux (inne systemy) oraz mody wymagające
+/// macOS Input Fixes i Fix Keyboard on Linux (inne systemy),
+/// Slipstream (tylko macOS), Sciophobia i Sodium Shadowy Path Blocks (zmieniają wygląd, FPS nie dają) oraz mody wymagające
 /// OneConfig (EvergreenHUD, Chatting, Poly* …) – mają własne menu pod Prawym Shiftem,
 /// które zasłaniało menu Nyx.
 pub const BUNDLES: &[Bundle] = &[
@@ -39,11 +40,8 @@ pub const BUNDLES: &[Bundle] = &[
         ("AtOSAunf", "obe+"),
         ("RSeLon5O", "particle_core"),
         ("pSISfJ4O", "quick-pack"),
-        ("UlfKEvQE", "sciophobia"),
-        ("XDGYMuZ6", "slipstream"),
         ("PtjYWJkn", "sodium-extra"),
         ("AANobbMI", "sodium"),
-        ("EIa1eiMm", "sodium-shadowy-path-blocks"),
         ("wnEe9KBa", "vmp-fabric-mc"),
     ] },
     Bundle { id: "hud", name_pl: "HUD", name_en: "HUD", mods: &[

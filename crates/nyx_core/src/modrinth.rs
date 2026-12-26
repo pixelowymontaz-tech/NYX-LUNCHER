@@ -132,21 +132,16 @@ fn install_rec(
         .next()
         .ok_or_else(|| anyhow!("{project}: brak wersji dla {} {}", loader, inst.mc_version))?;
 
-    if let Some(old) = index.get(&version.project_id).cloned() {
-        let newest = version.files.iter().find(|f| f.primary).or(version.files.first()).map(|f| f.filename.clone());
-        if Some(&old) == newest.as_ref() && inst.mods_dir().join(&old).exists() {
-            return Ok(()); // już aktualny
-        }
-        // starsza wersja – usuń przed instalacją nowej
-        let _ = std::fs::remove_file(inst.mods_dir().join(&old));
-    }
-
     let file = version
         .files
         .iter()
         .find(|f| f.primary)
         .or(version.files.first())
         .ok_or_else(|| anyhow!("{project}: brak pliku"))?;
+    let old = index.get(&version.project_id).cloned();
+    if old.as_ref() == Some(&file.filename) && inst.mods_dir().join(&file.filename).exists() {
+        return Ok(()); // już aktualny
+    }
     sink(Event::Log(format!("[Nyx] Instaluję {}", file.filename)));
     net::fetch(
         client,
@@ -157,6 +152,10 @@ fn install_rec(
             Some(file.size),
         ),
     )?;
+    // starą wersję usuwamy dopiero, gdy nowa jest już na dysku – nieudane pobieranie nie może zostawić gry bez moda
+    if let Some(old) = old.filter(|o| *o != file.filename) {
+        let _ = std::fs::remove_file(inst.mods_dir().join(old));
+    }
     index.insert(version.project_id.clone(), file.filename.clone());
 
     for dep in version.dependencies.iter().filter(|d| d.dependency_type == "required") {
