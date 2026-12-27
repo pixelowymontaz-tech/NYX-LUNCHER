@@ -239,7 +239,7 @@ public final class TargetCard {
         boolean labels = c.tgDurability < 2 && !items.isEmpty();
         float itemsW = items.isEmpty() ? 0 : items.size() * (SLOT + GAP) - GAP, itemsH = items.isEmpty() ? 0 : SLOT + (labels ? 8 : 0);
 
-        Component name = c.tgName ? Ui.clip(v.name, Draw.SEMIBOLD, 0.9f, 92) : null;
+        Component name = c.tgName ? Ui.clip(v.name, Fonts.nickOr(Draw.SEMIBOLD), 0.9f, 92) : null;
         String num = number(c, v);
         Component number = num.isEmpty() ? null : Draw.label(num, Draw.SEMIBOLD);
         Component ping = c.tgPing && v.ping >= 0 && !v.mob ? Draw.label(v.ping + " ms", Draw.SEMIBOLD) : null;

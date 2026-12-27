@@ -62,7 +62,8 @@ public final class Ui {
     private static final Map<Key, List<Component>> WRAP = new HashMap<>();
 
     /** Tekst przycięty z „…” (wynik zapamiętany – mierzenie w pętli co klatkę jest drogie). */
-    public static Component clip(String s, FontDescription f, float size, float max) {
+    public static Component clip(String s, FontDescription font, float size, float max) {
+        FontDescription f = Fonts.pick(font);
         if (s == null) s = "";
         Key key = new Key(s, f, Math.round(size * 1000), Math.round(max));
         Component hit = CLIP.get(key);
@@ -79,7 +80,8 @@ public final class Ui {
     }
 
     /** Tekst złamany na wiersze nie szersze niż max. */
-    public static List<Component> wrap(String s, FontDescription f, float size, float max) {
+    public static List<Component> wrap(String s, FontDescription font, float size, float max) {
+        FontDescription f = Fonts.pick(font);
         Key key = new Key(s, f, Math.round(size * 1000), Math.round(max));
         List<Component> hit = WRAP.get(key);
         if (hit != null) return hit;

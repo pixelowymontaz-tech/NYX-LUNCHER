@@ -38,7 +38,15 @@
     "NoHurtCamMixin",
     "RainMixin",
     "GlassBodyMixin",
-    "GlassHandMixin"
+    "GlassHandMixin",
+    "FontMixin",
+    "FontManagerMixin",
+    "FontManagerAccessor",
+    "FontSetAccessor",
+    "MinecraftFontsAccessor",
+    "ChatFontMixin",
+    "TabFontMixin",
+    "NickFontMixin"
   ],
   "injectors": {
     "defaultRequire": 1

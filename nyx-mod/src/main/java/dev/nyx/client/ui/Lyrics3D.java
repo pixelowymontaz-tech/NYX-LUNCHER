@@ -381,13 +381,14 @@ public final class Lyrics3D {
         s.yAnim.update(target, dt, 170, 22);
     }
 
-    private static FontDescription font(MenuConfig c) {
-        return FONTS[Math.max(0, Math.min(FONTS.length - 1, c.lyFont))];
+    static FontDescription font(MenuConfig c) {
+        return Fonts.lyrics() != null ? Fonts.lyrics() : FONTS[Math.max(0, Math.min(FONTS.length - 1, c.lyFont))];
     }
 
     private static void layout(Shown sh, Font font, MenuConfig c) {
-        if (sh.layoutFont == c.lyFont) return;
-        sh.layoutFont = c.lyFont;
+        int fontKey = Fonts.version * 8 + c.lyFont;
+        if (sh.layoutFont == fontKey) return;
+        sh.layoutFont = fontKey;
         FontDescription f = font(c);
         String[] words = sh.line.words();
         float[] ww = new float[words.length];
@@ -442,7 +443,7 @@ public final class Lyrics3D {
 
     // ── rysowanie ──
 
-    private static Component word(String w, FontDescription f) {
+    static Component word(String w, FontDescription f) {
         return Component.literal(w).withStyle(st -> st.withFont(f));
     }
 

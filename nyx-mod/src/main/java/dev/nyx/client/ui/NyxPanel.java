@@ -1150,6 +1150,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             case "shaders" -> shaderSettings(g, x0, y, x1, a, mx, my, top, bottom);
             //#endif
             case "sky" -> skySettings(g, x0, y, x1, a, mx, my, top, bottom);
+            case "fonts" -> fontSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "crosshair" -> crosshairSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "outline" -> {
                 float yy = swatches(g, x0, y, x1, a, mx, my, top, bottom, "outlineColor", c.outlineColor, v -> c.outlineColor = v);
@@ -1287,7 +1288,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 v -> c.lyMode = v);
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "lyAnchor", new String[]{"lyAnchor.follow", "lyAnchor.fixed", "lyAnchor.sky"}, c.lyAnchor,
                 v -> c.lyAnchor = v);
-        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "lyFont",
+        if (Fonts.lyrics() == null) y = choice(g, x0, y, x1, a, mx, my, top, bottom, "lyFont",
                 new String[]{"lyFont.bold", "lyFont.semi", "lyFont.regular", "lyFont.mc", "lyFont.uniform"}, c.lyFont, v -> c.lyFont = v);
         y = section(g, x0, y + 4, a, "lyColors");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "lyCover", c.lyCover, v -> c.lyCover = v);
@@ -1917,6 +1918,90 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
     //#endif
 
+    private static int fontScope, fontCat;
+
+    /** Czcionki: miejsce → czcionka, z podglądem i nazwami pisanymi własnym krojem. */
+    private float fontSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        List<Fonts.Entry> all = Fonts.list();
+        String scope = Fonts.SCOPES[Math.min(fontScope, Fonts.SCOPES.length - 1)], now = Fonts.chosen(scope);
+        y = fontPreview(g, x0, y, x1, a, scope);
+        y = chips(g, x0, y, x1, a, mx, my, top, bottom, "fontScope", keys("fontScope", Fonts.SCOPES), fontScope, 3, null, v -> fontScope = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "fontSize", c.fontSize, Math.round(Fonts.scale() * 100) + "%", v -> {
+            float was = Fonts.scale();
+            c.fontSize = v;
+            if (Fonts.scale() != was) Fonts.changed();
+        });
+        float by = y;
+        y = button(g, x0, by, a, mx, my, top, bottom, "nyx.panel.fontAll", () -> Fonts.everywhere(now));
+        float next = x0 + Draw.width(Draw.text(Component.translatable("nyx.panel.fontAll"), Draw.SEMIBOLD), 0.74f) + 24 + 7;
+        button(g, next, by, a, mx, my, top, bottom, "nyx.panel.fontReset", () -> Fonts.everywhere(""));
+
+        y = section(g, x0, y + 4, a, "fonts");
+        y = chips(g, x0, y, x1, a, mx, my, top, bottom, "fontCat", keys("fontCat", Fonts.CATS), fontCat, 4, null, v -> fontCat = v);
+        String cat = Fonts.CATS[fontCat];
+        int cols = x1 - x0 >= 420 ? 4 : 3, n = 0;
+        float gap = 6, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 34;
+        if (fontCat == 0) {
+            fontTile(g, "", -1, Component.translatable("nyx.panel.font.default").getString(), now, scope, x0, y, w, h, a, mx, my, top, bottom);
+            fontTile(g, Fonts.MC, -2, "Minecraft", now, scope, x0 + w + gap, y, w, h, a, mx, my, top, bottom);
+            n = 2;
+        }
+        for (int i = 0; i < all.size(); i++) {
+            Fonts.Entry e = all.get(i);
+            if (fontCat > 0 && !e.cat().equals(cat)) continue;
+            float tx = x0 + (n % cols) * (w + gap), ty = y + (n / cols) * (h + gap);
+            n++;
+            // niewidoczne kafelki nie wczytują nawet pliku
+            if (ty < bottom && ty + h > top) fontTile(g, e.id(), i, e.name(), now, scope, tx, ty, w, h, a, mx, my, top, bottom);
+        }
+        y += (n + cols - 1) / cols * (h + gap) + 3;
+        if (n == 0) y = infoRow(g, x0, y - 6, x1, a, "nyx.panel.font.none");
+
+        y = section(g, x0, y + 4, a, "fontOwn");
+        y = infoRow(g, x0, y, x1, a, "nyx.panel.font.own");
+        return button(g, x0, y - 3, a, mx, my, top, bottom, "nyx.panel.font.folder", Fonts::openFolder);
+    }
+
+    private void fontTile(GuiGraphics g, String id, int i, String name, String now, String scope, float x0, float y0, float w, float h, float a, int mx, int my,
+                          float top, float bottom) {
+        boolean sel = id.equals(now), over = in(mx, my, x0, y0, x0 + w, y0 + h) && my >= top && my < bottom;
+        String key = "font" + id;
+        float hv = hov(key, over), k = Math.max(0, Math.min(1, spring(key, sel ? 1 : 0).update(sel ? 1 : 0, dt, 300, 26)));
+        Draw.rect(g, x0, y0, x0 + w, y0 + h, 10, Draw.alpha(Draw.lerpColor(Draw.lerpColor(Ui.FILL, Ui.FILL_HI, hv), Draw.withAlpha(accent(), 0x38), k), a));
+        Draw.stroke(g, x0, y0, x0 + w, y0 + h, 10, Draw.alpha(Draw.lerpColor(0x14FFFFFF, Draw.withAlpha(accent(), 0xB0), k), a),
+                Draw.alpha(Draw.lerpColor(0x08FFFFFF, Draw.withAlpha(accent(), 0x50), k), a));
+        Component t = i == -2 ? Fonts.raw(name, Fonts.VANILLA) : i < 0 ? Draw.text(name, Draw.SEMIBOLD) : Fonts.sample(i);
+        boolean bad = t == null || Fonts.broken(id);
+        if (t == null) t = Draw.text(name, Draw.SEMIBOLD);
+        float cx = x0 + w / 2, size = Math.min(1f, (w - 14) / Math.max(1, Draw.width(t, 1)));
+        int col = Draw.alpha(bad ? 0x80F87171 : Draw.lerpColor(0xD0FFFFFF, Ui.T1, Math.max(k, hv)), a);
+        Draw.string(g, t, cx, y0 + h / 2 - (bad ? 8 : 4.5f * size), size, 0, col);
+        if (bad) Draw.string(g, Ui.clip(Component.translatable("nyx.panel.font.bad").getString(), Draw.REGULAR, 0.6f, w - 10), cx, y0 + h / 2 + 4, 0.6f, 0, Draw.alpha(Ui.T3, a));
+        if (over && !bad) hits.add(new Hit(x0, y0, x0 + w, y0 + h, () -> Fonts.choose(scope, id)));
+    }
+
+    /** Przykładowy tekst z wybranego miejsca, dokładnie tą czcionką, którą widać w grze. */
+    private float fontPreview(GuiGraphics g, float x0, float y, float x1, float a, String scope) {
+        firstRow = false;
+        y += 10;
+        float h = 46;
+        Draw.rect(g, x0, y, x1, y + h, 11, Draw.alpha(0x38000000, a));
+        Draw.stroke(g, x0, y, x1, y + h, 11, Draw.alpha(0x14FFFFFF, a), Draw.alpha(0x0AFFFFFF, a));
+        var f = Fonts.shown(scope);
+        Component big = Fonts.raw(Component.translatable("nyx.panel.fontSample." + scope).getString(), f), small = Fonts.raw("ąćęłńóśźż 0123456789 !?%", f);
+        float s = Math.min(1.5f, (x1 - x0 - 24) / Math.max(1, Draw.width(big, 1)));
+        Draw.string(g, big, (x0 + x1) / 2, y + 17 - 4 * s, s, 0, Draw.alpha(Ui.T1, a));
+        Draw.string(g, small, (x0 + x1) / 2, y + 30, Math.min(0.9f, (x1 - x0 - 24) / Math.max(1, Draw.width(small, 1))), 0, Draw.alpha(Ui.T3, a));
+        return y + h + 4;
+    }
+
+    /** Plik czcionki upuszczony na okno gry. */
+    @Override
+    public void onFilesDrop(List<java.nio.file.Path> files) {
+        if (!"fonts".equals(module) || !Fonts.drop(files, Fonts.SCOPES[fontScope])) super.onFilesDrop(files);
+    }
+
     private float skySettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
         //#if MC >= 12111
@@ -2000,20 +2085,20 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             if (i >= 0 && i < l.size()) ln = l.get(i);
         }
         if (ln != null && !ln.blank()) {
-            net.minecraft.network.chat.FontDescription f = Lyrics3D.FONTS[Math.max(0, Math.min(4, c.lyFont))];
+            net.minecraft.network.chat.FontDescription f = Lyrics3D.font(c);
             double clk = Lyrics3D.clock() >= 0 ? Lyrics3D.clock() : NowPlaying.position();
-            float size = 0.95f, space = Draw.width(Draw.text(" ", f), size);
+            float size = 0.95f, space = Draw.width(Lyrics3D.word(" ", f), size);
             float total = 0;
             String[] w = ln.words();
-            for (int i = 0; i < w.length; i++) total += Draw.width(Draw.text(w[i], f), size) + (i > 0 ? space : 0);
+            for (int i = 0; i < w.length; i++) total += Draw.width(Lyrics3D.word(w[i], f), size) + (i > 0 ? space : 0);
             float sc = Math.min(1, (x1 - x0 - 24) / Math.max(1, total));
             float xx = (x0 + x1) / 2 - total * sc / 2;
             int chars = 0, len = Math.max(1, ln.text().length());
             for (int i = 0; i < w.length; i++) {
                 int rgb = Lyrics3D.color((chars + w[i].length() / 2f) / len);
                 boolean sung = c.lyMode != 1 || clk >= ln.wordT()[i];
-                Draw.string(g, Draw.text(w[i], f), xx, y + 27, size * sc, -1, Draw.alpha(rgb, a * (sung ? 1 : 0.32f)));
-                xx += (Draw.width(Draw.text(w[i], f), size) + space) * sc;
+                Draw.string(g, Lyrics3D.word(w[i], f), xx, y + 27, size * sc, -1, Draw.alpha(rgb, a * (sung ? 1 : 0.32f)));
+                xx += (Draw.width(Lyrics3D.word(w[i], f), size) + space) * sc;
                 chars += w[i].length() + 1;
             }
         } else {

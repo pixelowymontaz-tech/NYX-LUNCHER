@@ -29,11 +29,13 @@ public final class Draw {
         return Identifier.fromNamespaceAndPath("nyx", "textures/gui/" + path + ".png");
     }
 
-    public static MutableComponent text(String s, FontDescription f) {
+    public static MutableComponent text(String s, FontDescription font) {
+        FontDescription f = Fonts.pick(font);
         return Component.literal(s).withStyle(st -> st.withFont(f));
     }
 
-    public static MutableComponent text(Component c, FontDescription f) {
+    public static MutableComponent text(Component c, FontDescription font) {
+        FontDescription f = Fonts.pick(font);
         return c.copy().withStyle(st -> st.withFont(f));
     }
 
@@ -47,13 +49,13 @@ public final class Draw {
     }
 
     /** Zapamiętany napis dla HUD-u (tylko wątek renderowania; nie zmieniać zwróconego obiektu). */
-    static Component label(String s, FontDescription f) {
+    static Component label(String s, FontDescription font) {
+        FontDescription f = Fonts.pick(font, true);
         long now = System.currentTimeMillis();
         // co kilka sekund od nowa: liczniki nie zapełniają pamięci, a zmiana czcionki sama się odświeża
         if (now - labelsAt > 5000 || WIDTHS.size() > 500) {
             labelsAt = now;
-            LABELS.clear();
-            WIDTHS.clear();
+            forget();
         }
         java.util.Map<String, Component> m = LABELS.computeIfAbsent(f, k -> new java.util.HashMap<>());
         Component c = m.get(s);
@@ -62,6 +64,12 @@ public final class Draw {
             WIDTHS.put(c, (float) Minecraft.getInstance().font.width(c));
         }
         return c;
+    }
+
+    /** Zmiana czcionki – napisy i szerokości od nowa. */
+    static void forget() {
+        LABELS.clear();
+        WIDTHS.clear();
     }
 
     private static float measure(Component c) {

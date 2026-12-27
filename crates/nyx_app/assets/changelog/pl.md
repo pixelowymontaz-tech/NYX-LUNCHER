@@ -1,3 +1,9 @@
+## 1.0.40 Czcionki
+- Nowy moduł „Czcionki”: 50 gotowych krojów, od prostych i gamingowych po pikselowe, odręczne i ozdobne
+- Osobna czcionka dla całej gry, nicków (nad głową, na liście graczy i na karcie gracza), czatu, HUD-u, menu Nyx i lyricsów 3D
+- Własne czcionki: wrzuć pliki .ttf lub .otf do folderu albo przeciągnij je na okno gry, pojawią się bez restartu
+- Podgląd na żywo, suwak rozmiaru, „Użyj wszędzie” i powrót do domyślnych jednym kliknięciem
+
 ## 1.0.39 Naprawa spadków FPS
 - Aktualizacja Sodium nie może już zostawić gry bez tego moda: stara wersja znika dopiero, gdy nowa jest pobrana
 - Jeśli mody na FPS nie pobrały się przy pierwszym starcie, launcher spróbuje ponownie przy następnym uruchomieniu gry

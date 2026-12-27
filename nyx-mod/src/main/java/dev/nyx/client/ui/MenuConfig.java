@@ -27,6 +27,12 @@ public final class MenuConfig {
         }
         return LOCAL;
     }
+
+    /** Folder wspólny dla wszystkich instancji (…/NyxClient/nazwa), a bez launchera config/nyx-nazwa. */
+    static Path sharedDir(String name) {
+        return FILE.equals(LOCAL) ? LOCAL.resolveSibling("nyx-" + name) : FILE.resolveSibling(name);
+    }
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static MenuConfig instance;
 
@@ -174,6 +180,12 @@ public final class MenuConfig {
     public float wetReflect = 0.9f, wetPuddles = 0.55f, wetRipples = 0.6f;
     public boolean glass = false, glassHand = true;
 
+    // ── Czcionki ──
+    /** Miejsce (Fonts.SCOPES) → id czcionki; brak wpisu = domyślna. Rozmiar 0..1 = 75–125%. */
+    public boolean fonts = false;
+    public java.util.Map<String, String> fontPick = new java.util.LinkedHashMap<>();
+    public float fontSize = 0.5f;
+
     // ── Atmosfera ──
     public boolean atmo = false;
     /** Nastrój: 0 z nieba, 1 złoty, 2 mroźny, 3 różowy, 4 mroczny. */
@@ -268,6 +280,7 @@ public final class MenuConfig {
             if (instance.disabledAddons == null) instance.disabledAddons = new java.util.ArrayList<>();
             if (instance.skyId == null) instance.skyId = "aurora";
             if (instance.skyDayId == null) instance.skyDayId = "clear";
+            if (instance.fontPick == null) instance.fontPick = new java.util.LinkedHashMap<>();
             if (instance.hudPos == null) instance.hudPos = new java.util.HashMap<>();
         }
         return instance;

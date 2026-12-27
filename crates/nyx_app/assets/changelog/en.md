@@ -1,3 +1,9 @@
+## 1.0.40 Fonts
+- New “Fonts” module: 50 ready-made fonts, from clean and gaming ones to pixel, handwritten and fancy
+- A separate font for the whole game, names (above heads, in the player list and on the player card), chat, HUD, Nyx menu and 3D lyrics
+- Your own fonts: put .ttf or .otf files in the folder or drag them onto the game window, they appear without a restart
+- Live preview, size slider, “Use everywhere” and one-click return to the defaults
+
 ## 1.0.39 FPS drop fixes
 - Updating Sodium can no longer leave the game without it: the old version is removed only once the new one is downloaded
 - If the FPS mods failed to download on the first start, the launcher tries again the next time you start the game

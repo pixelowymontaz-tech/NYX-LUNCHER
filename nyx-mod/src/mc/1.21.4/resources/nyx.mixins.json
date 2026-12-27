@@ -30,7 +30,15 @@
     "GlassBodyMixin",
     "GlassHandMixin",
     "SkyRendererMixin",
-    "CloudsMixin"
+    "CloudsMixin",
+    "FontMixin",
+    "FontManagerMixin",
+    "FontManagerAccessor",
+    "FontSetAccessor",
+    "MinecraftFontsAccessor",
+    "ChatFontMixin",
+    "TabFontMixin",
+    "NickFontMixin"
   ],
   "injectors": {
     "defaultRequire": 1

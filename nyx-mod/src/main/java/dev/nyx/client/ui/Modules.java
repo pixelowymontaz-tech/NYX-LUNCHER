@@ -93,6 +93,10 @@ public final class Modules {
             new Module("healthtags", "icon_heart", "player", () -> c().healthTags, v -> c().healthTags = v),
             new Module("hand", "icon_sword", "player", () -> c().vm, v -> c().vm = v),
             new Module("hearts", "icon_heart_edit", "ui", () -> c().customHearts, v -> c().customHearts = v),
+            new Module("fonts", "icon_font", "ui", () -> c().fonts, v -> {
+                c().fonts = v;
+                Fonts.changed();
+            }),
             new Module("crosshair", "icon_crosshair", "ui", () -> c().crosshair, v -> c().crosshair = v),
             //#if MC >= 12111
             new Module("guiblur", "icon_sparkle", "ui", () -> c().guiBlur, BlurPlus::setEnabled),
@@ -172,6 +176,7 @@ public final class Modules {
         BlurPlus.tick();
         //#endif
         Visuals.updateOverlay();
+        Fonts.tick();
         //#if MC >= 12111
         KillFx.tick();
         //#endif

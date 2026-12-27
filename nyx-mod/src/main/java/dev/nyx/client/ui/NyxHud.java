@@ -182,6 +182,7 @@ public final class NyxHud {
             return;
         }
         MenuConfig cfg = MenuConfig.get();
+        Fonts.inHud = true;
         try {
             if (cfg.island) island(g, mc);
             if (cfg.stats) renderStats(g, mc);
@@ -197,6 +198,8 @@ public final class NyxHud {
                 System.err.println("[Nyx] HUD: " + e);
                 e.printStackTrace();
             }
+        } finally {
+            Fonts.inHud = false;
         }
     }
 
