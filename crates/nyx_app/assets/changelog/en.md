@@ -1,3 +1,10 @@
+## 1.0.41 Keystrokes, effects and counters
+- Keystrokes & CPS: WASD, mouse buttons with a click counter and the space bar, highlighted in the theme colour, your own or rainbow
+- Potion effects: icon, name and countdown, and the effect blinks red during its last 10 seconds
+- Item counters: choose what to count from 12 items, such as totems, pearls, golden apples, healing potions and arrows
+- Move and resize everything in the HUD editor, and add CPS to the stats too
+- New font: Montserrat Black
+
 ## 1.0.40 Fonts
 - New “Fonts” module: 50 ready-made fonts, from clean and gaming ones to pixel, handwritten and fancy
 - A separate font for the whole game, names (above heads, in the player list and on the player card), chat, HUD, Nyx menu and 3D lyrics

@@ -1,3 +1,10 @@
+## 1.0.41 Klawisze, efekty i liczniki
+- Klawisze i CPS: WASD, przyciski myszki z licznikiem kliknięć i spacja, z podświetleniem w kolorze motywu, własnym albo tęczą
+- Efekty mikstur: ikona, nazwa i odliczanie, a przez ostatnie 10 sekund efekt miga na czerwono
+- Liczniki przedmiotów: wybierz z 12 rzeczy, co liczyć, np. totemy, perły, złote jabłka, refy i strzały
+- Wszystko przesuniesz i powiększysz w edytorze HUD, a CPS dodasz też do statystyk
+- Nowa czcionka Montserrat Black
+
 ## 1.0.40 Czcionki
 - Nowy moduł „Czcionki”: 50 gotowych krojów, od prostych i gamingowych po pikselowe, odręczne i ozdobne
 - Osobna czcionka dla całej gry, nicków (nad głową, na liście graczy i na karcie gracza), czatu, HUD-u, menu Nyx i lyricsów 3D

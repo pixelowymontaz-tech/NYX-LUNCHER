@@ -46,7 +46,9 @@
     "MinecraftFontsAccessor",
     "ChatFontMixin",
     "TabFontMixin",
-    "NickFontMixin"
+    "NickFontMixin",
+    "KeyPressMixin",
+    "EffectsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

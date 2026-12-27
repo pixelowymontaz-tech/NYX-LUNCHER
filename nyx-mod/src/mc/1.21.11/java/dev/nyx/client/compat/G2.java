@@ -9,6 +9,11 @@ public final class G2 {
     private G2() {
     }
 
+    /** Ikona efektu mikstury. */
+    public static void effect(GuiGraphics g, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> e, int x, int y, int size, int color) {
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Gui.getMobEffectSprite(e), x, y, size, size, color);
+    }
+
     public static void push(GuiGraphics g) {
         g.pose().pushMatrix();
     }

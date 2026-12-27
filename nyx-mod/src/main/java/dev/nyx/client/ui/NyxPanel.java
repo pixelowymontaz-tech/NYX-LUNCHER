@@ -485,6 +485,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "stats", c.stats, v -> c.stats = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "coords", c.coords, v -> c.coords = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "fps", c.fps, v -> c.fps = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "cps", c.cps, v -> c.cps = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "bps", c.bps, v -> c.bps = v);
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "ping", c.ping, v -> c.ping = v);
         y = section(g, x0, y + 4, a, "armorHud");
@@ -499,6 +500,11 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = section(g, x0, y + 4, a, "invHud");
         y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "invHud", c.invHud, v -> c.invHud = v);
         if (c.invHud) y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "invBg", c.invBg, v -> c.invBg = v);
+        // pełne ustawienia są w modułach, tu szybkie włączniki
+        y = section(g, x0, y + 4, a, "hudPack");
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "keys", c.keys, v -> c.keys = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "effects", c.effects, v -> c.effects = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "counter", c.counter, v -> c.counter = v);
         return y;
     }
 
@@ -1212,6 +1218,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 yy = toggle(g, x0, yy, x1, a, mx, my, top, bottom, "ntShadow", c.ntShadow, v -> c.ntShadow = v);
                 yield toggle(g, x0, yy, x1, a, mx, my, top, bottom, "ntSelf", c.ntSelf, v -> c.ntSelf = v);
             }
+            case "keys", "effects", "counter" -> packSettings(g, module, x0, y, x1, a, mx, my, top, bottom);
             case "target" -> targetSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "healthtags" -> {
                 float yy = slider(g, x0, y, x1, a, mx, my, top, bottom, "htScale", c.htScale, v -> c.htScale = v);
@@ -1737,7 +1744,70 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         return y;
     }
 
-    /** Rząd serc (pełne, pół, puste, złote) w obecnym wyglądzie. */
+    /** Klawisze, efekty mikstur i liczniki: podgląd, rozmiar i opcje. */
+    private float packSettings(GuiGraphics g, String id, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        firstRow = false;
+        y += 12 + HudPack.preview(g, id, x0, y + 10, x1 - x0, a) + 10;
+        float size = NyxHud.pos(id)[2];
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "packSize", (size - 0.5f) / 1.5f, Math.round(size * 100) + "%", v -> {
+            float[] p = NyxHud.pos(id).clone();
+            p[2] = Math.round((0.5f + v * 1.5f) * 20) / 20f;
+            c.hudPos.put(id, p);
+        });
+        switch (id) {
+            case "keys" -> {
+                y = choice(g, x0, y, x1, a, mx, my, top, bottom, "keysColor", new String[]{"keysColor.theme", "keysColor.own", "keysColor.rainbow"}, c.keysColor, v -> c.keysColor = v);
+                if (c.keysColor == 1) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "keysOwn", c.keysOwn, v -> c.keysOwn = v);
+                y = slider(g, x0, y, x1, a, mx, my, top, bottom, "keysOpacity", c.keysOpacity, v -> c.keysOpacity = v);
+                y = slider(g, x0, y, x1, a, mx, my, top, bottom, "keysRound", c.keysRound, v -> c.keysRound = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "keysMouse", c.keysMouse, v -> c.keysMouse = v);
+                if (c.keysMouse) y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "keysCps", c.keysCps, v -> c.keysCps = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "keysSpace", c.keysSpace, v -> c.keysSpace = v);
+            }
+            case "effects" -> {
+                y = choice(g, x0, y, x1, a, mx, my, top, bottom, "fxLayout", new String[]{"armorLayout.vertical", "armorLayout.horizontal"}, c.fxLayout, v -> c.fxLayout = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "fxNames", c.fxNames, v -> c.fxNames = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "fxBlink", c.fxBlink, v -> c.fxBlink = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "fxHide", c.fxHide, v -> c.fxHide = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "fxBg", c.fxBg, v -> c.fxBg = v);
+            }
+            default -> {
+                y = choice(g, x0, y, x1, a, mx, my, top, bottom, "countLayout", new String[]{"armorLayout.horizontal", "armorLayout.vertical"}, c.countLayout, v -> c.countLayout = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "countZero", c.countZero, v -> c.countZero = v);
+                y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "countBg", c.countBg, v -> c.countBg = v);
+                y = section(g, x0, y + 4, a, "countItems");
+                y = countTiles(g, x0, y + 8, x1, a, mx, my, top, bottom);
+            }
+        }
+        return y;
+    }
+
+    /** Kafelki przedmiotów do liczenia: klik włącza i wyłącza. */
+    private float countTiles(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        int cols = 3, i = 0;
+        float gap = 6, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 28;
+        for (HudPack.Kind k : HudPack.kinds()) {
+            float x = x0 + i % cols * (w + gap), ty = y + i / cols * (h + gap);
+            boolean on = c.countItems.contains(k.id()), over = in(mx, my, x, ty, x + w, ty + h) && my >= top && my < bottom;
+            float hv = hov("cnt" + k.id(), over);
+            Draw.rect(g, x, ty, x + w, ty + h, 9, Draw.alpha(on ? Draw.withAlpha(accent(), 0x44) : Draw.lerpColor(0x12FFFFFF, 0x22FFFFFF, hv), a));
+            int edge = Draw.alpha(on ? Draw.withAlpha(accent(), 0xB0) : 0x1AFFFFFF, a);
+            Draw.stroke(g, x, ty, x + w, ty + h, 9, edge, edge);
+            // przedmioty rysują się bez przezroczystości, więc tylko w całości widoczne
+            if (a > 0.6f && ty + h > top && ty < bottom) g.renderItem(k.icon(), Math.round(x + 7), Math.round(ty + 6));
+            Draw.string(g, Ui.clip(Component.translatable("nyx.count." + k.id()).getString(), Draw.SEMIBOLD, 0.7f, w - 34), x + 28, ty + 10.8f, 0.7f, -1,
+                    Draw.alpha(on ? Ui.T1 : Ui.T2, a));
+            if (over) hits.add(new Hit(x, ty, x + w, ty + h, () -> {
+                if (!c.countItems.remove(k.id())) c.countItems.add(k.id());
+                MenuConfig.save();
+            }));
+            i++;
+        }
+        return y + (i + cols - 1) / cols * (h + gap) + 2;
+    }
+
     /** Karta gracza: żywy podgląd i wszystkie opcje. */
     private float targetSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
@@ -1782,6 +1852,7 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         return toggle(g, x0, y, x1, a, mx, my, top, bottom, "tgMobs", c.tgMobs, v -> c.tgMobs = v);
     }
 
+    /** Rząd serc (pełne, pół, puste, złote) w obecnym wyglądzie. */
     private float heartPreview(GuiGraphics g, float x0, float y, float x1, float a) {
         MenuConfig c = MenuConfig.get();
         int[] f = Hearts.full(c), e = Hearts.empty(c), h = Hearts.half(f, e), gold = Hearts.gold(f);

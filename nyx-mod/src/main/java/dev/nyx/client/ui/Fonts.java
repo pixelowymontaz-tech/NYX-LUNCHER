@@ -21,7 +21,7 @@ import java.util.stream.Stream;
 
 /**
  * Moduł „Czcionki”: osobna czcionka dla całej gry, nicków, czatu, HUD-u, menu Nyx i lyricsów.
- * 50 gotowych (Google Fonts, licencja OFL – assets/nyx/fonts/LICENSE.txt) i własne pliki TTF/OTF z folderu.
+ * 51 gotowych (Google Fonts, licencja OFL – assets/nyx/fonts/LICENSE.txt) i własne pliki TTF/OTF z folderu.
  */
 public final class Fonts {
     /** id: nazwa pliku w assets/nyx/fonts albo „file:nazwa.ttf” z folderu gracza. */
@@ -38,7 +38,7 @@ public final class Fonts {
     };
     static final String[] CATS = {"all", "clean", "game", "pixel", "hand", "fancy", "own"};
     private static final List<Entry> BUILT_IN = List.of(
-            e("poppins", "Poppins", "clean"), e("inter", "Inter", "clean"), e("montserrat", "Montserrat", "clean"), e("rubik", "Rubik", "clean"),
+            e("poppins", "Poppins", "clean"), e("inter", "Inter", "clean"), e("montserrat", "Montserrat", "clean"), e("montserratblack", "Montserrat Black", "clean"), e("rubik", "Rubik", "clean"),
             e("nunito", "Nunito", "clean"), e("manrope", "Manrope", "clean"), e("outfit", "Outfit", "clean"), e("lexend", "Lexend", "clean"),
             e("spacegrotesk", "Space Grotesk", "clean"), e("kanit", "Kanit", "clean"), e("exo2", "Exo 2", "clean"), e("oswald", "Oswald", "clean"),
             e("baloo2", "Baloo 2", "clean"), e("comfortaa", "Comfortaa", "clean"), e("jetbrainsmono", "JetBrains Mono", "clean"),

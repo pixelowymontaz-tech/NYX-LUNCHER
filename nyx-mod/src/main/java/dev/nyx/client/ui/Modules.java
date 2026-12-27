@@ -97,6 +97,9 @@ public final class Modules {
                 c().fonts = v;
                 Fonts.changed();
             }),
+            new Module("keys", "icon_keys", "ui", () -> c().keys, v -> c().keys = v),
+            new Module("effects", "icon_potion", "ui", () -> c().effects, v -> c().effects = v),
+            new Module("counter", "icon_count", "ui", () -> c().counter, v -> c().counter = v),
             new Module("crosshair", "icon_crosshair", "ui", () -> c().crosshair, v -> c().crosshair = v),
             //#if MC >= 12111
             new Module("guiblur", "icon_sparkle", "ui", () -> c().guiBlur, BlurPlus::setEnabled),

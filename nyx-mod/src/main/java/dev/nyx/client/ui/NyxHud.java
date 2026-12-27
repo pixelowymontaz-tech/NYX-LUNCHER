@@ -47,7 +47,7 @@ public final class NyxHud {
     }
 
     /** Elementy HUD, które da się przesuwać. */
-    public static final java.util.List<String> ELEMENTS = java.util.List.of("island", "stats", "armor", "inventory", "target");
+    public static final java.util.List<String> ELEMENTS = java.util.List.of("island", "stats", "armor", "inventory", "target", "keys", "effects", "counter");
     public static final java.util.Map<String, Box> boxes = new java.util.HashMap<>();
     private static final float M = 5;
 
@@ -59,6 +59,10 @@ public final class NyxHud {
             case "inventory" -> new float[]{1f, 1f, 1f};
             // obok celownika: nie zasłania ani jego, ani paska życia
             case "target" -> new float[]{0.82f, 0.5f, 1f};
+            case "keys" -> new float[]{0f, 0.42f, 1f};
+            case "effects" -> new float[]{1f, 0f, 1f};
+            // nad paskiem przedmiotów, pod celownikiem
+            case "counter" -> new float[]{0.5f, 0.72f, 1f};
             default -> new float[]{0f, 0f, 1f};
         };
     }
@@ -77,6 +81,9 @@ public final class NyxHud {
             case "armor" -> c.armorHud;
             case "inventory" -> c.invHud;
             case "target" -> c.target;
+            case "keys" -> c.keys;
+            case "effects" -> c.effects;
+            case "counter" -> c.counter;
             default -> false;
         };
     }
@@ -90,6 +97,9 @@ public final class NyxHud {
             case "armor" -> c.armorHud = !c.armorHud;
             case "inventory" -> c.invHud = !c.invHud;
             case "target" -> c.target = !c.target;
+            case "keys" -> c.keys = !c.keys;
+            case "effects" -> c.effects = !c.effects;
+            case "counter" -> c.counter = !c.counter;
             default -> {
             }
         }
@@ -116,6 +126,7 @@ public final class NyxHud {
 
     public static void tick(Minecraft mc) {
         TargetCard.tick(mc);
+        HudPack.tick(mc);
         if (mc.player == null || mc.level == null) {
             wasInWorld = false;
             lastDim = null;
@@ -192,6 +203,7 @@ public final class NyxHud {
             else boxes.remove("inventory");
             if (cfg.target) TargetCard.render(g, mc);
             else boxes.remove("target");
+            HudPack.render(g, mc, cfg);
         } catch (RuntimeException e) {
             if (!reported) {
                 reported = true;
@@ -335,6 +347,7 @@ public final class NyxHud {
         if (cfg.coords) rows.add(new String[]{"XYZ", (int) Math.floor(p.x) + " " + (int) Math.floor(p.y) + " " + (int) Math.floor(p.z)});
         if (cfg.ping) rows.add(mc.isSingleplayer() || ping < 0 ? new String[]{mc.isSingleplayer() ? "Single" : "Multi", ""} : new String[]{"Ping", ping + " ms"});
         if (cfg.fps) rows.add(new String[]{"FPS", String.valueOf(mc.getFps())});
+        if (cfg.cps) rows.add(new String[]{"CPS", HudPack.cps(0) + " | " + HudPack.cps(1)});
         if (cfg.bps) rows.add(new String[]{"BPS", two(bps)});
         if (rows.isEmpty()) {
             boxes.remove("stats");

@@ -4,7 +4,7 @@ Fonts without a Reserved Font Name were reduced to Latin characters and one weig
 == inter.ttf ==
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
-== montserrat.ttf ==
+== montserrat.ttf, montserratblack.ttf ==
 Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
 
 == rubik.ttf ==

@@ -86,7 +86,7 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             Component lc = Draw.text(label, Draw.SEMIBOLD);
             float lw = Draw.width(lc, 0.66f) + 12;
             float ly = b.y() + b.h() + pad + 3;
-            if (ly + 12 > height - 40) ly = b.y() - pad - 15;
+            if (ly + 12 > height - 64) ly = b.y() - pad - 15;
             float lx = Math.max(4, Math.min(width - lw - 4, b.x() + b.w() / 2 - lw / 2));
             Draw.rect(g, lx, ly, lx + lw, ly + 12, 6, Draw.alpha(Draw.lerpColor(0xD00C0C10, accent, h), a));
             Draw.string(g, lc, lx + lw / 2, ly + 3.2f, 0.66f, 0, Draw.alpha(Draw.lerpColor(0xFFFFFFFF, Ui.on(accent), h), a));
@@ -111,19 +111,31 @@ public class HudEditor extends dev.nyx.client.compat.NyxScreen {
             ws[i] = Draw.width(Draw.text(itemLabel(items.get(i)), Draw.SEMIBOLD), 0.75f) + (items.get(i)[0].equals("el") ? 30 : 20);
             total += ws[i] + gap;
         }
-        // wąski ekran (duża skala GUI): cały pasek proporcjonalnie mniejszy, żeby nic nie ucięło
-        float fit = Math.min(1, (width - 20) / total);
+        // wąski ekran (duża skala GUI): dwa rzędy, a jak i to za mało – proporcjonalnie mniejsze
+        int split = ws.length;
+        float[] rowW = {total, 0};
+        if (total > width - 32) {
+            float half = 0;
+            for (split = 0; split < ws.length && half + ws[split] / 2 < total / 2; split++) half += ws[split] + gap;
+            rowW[0] = half - gap;
+            rowW[1] = total - half;
+        }
+        boolean two = rowW[1] > 0;
+        total = Math.max(rowW[0], rowW[1]);
+        float fit = Math.min(1, (width - 32) / total);
         if (fit < 1) {
             total *= fit;
             gap *= fit;
             for (int i = 0; i < ws.length; i++) ws[i] *= fit;
         }
-        float bx = width / 2f - total / 2 - 6, by = height - 34 + (1 - a) * 20;
-        Draw.frost(g, bx, by, bx + total + 12, by + bh + 12, 16, a);
-        float x = bx + 6;
+        float barH = two ? bh * 2 + 17 : bh + 12;
+        float bx = width / 2f - total / 2 - 6, by = height - 2 - barH + (1 - a) * 20;
+        Draw.frost(g, bx, by, bx + total + 12, by + barH, 16, a);
+        float x = width / 2f - rowW[0] * fit / 2;
         for (int i = 0; i < items.size(); i++) {
             String[] it = items.get(i);
-            float x0 = x, y0 = by + 6, x1 = x + ws[i], y1 = y0 + bh;
+            if (i == split) x = width / 2f - rowW[1] * fit / 2;
+            float x0 = x, y0 = by + 6 + (i >= split ? bh + 5 : 0), x1 = x + ws[i], y1 = y0 + bh;
             boolean over = mx >= x0 && mx < x1 && my >= y0 && my < y1 && drag == null;
             float h = hv("tb" + i, over, dt);
             boolean primary = it[0].equals("done");

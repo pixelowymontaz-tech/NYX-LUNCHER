@@ -153,6 +153,16 @@ public final class MenuConfig {
     public boolean target = false, tgFace = true, tgName = true, tgHearts = true, tgBar = true, tgAbsorb = true, tgPing = false,
             tgArmor = true, tgHands = true, tgEmpty = false, tgMobs = false, tgAnim = true, tgHit = true, tgLow = true;
     public int tgLayout = 0, tgPlace = 0, tgNumber = 1, tgColor = 0, tgOwn = 0xFFC084FC, tgDurability = 0;
+    /** Klawisze i CPS: kolor (motyw/własny/tęcza). */
+    public boolean keys = false, keysMouse = true, keysCps = true, keysSpace = true, cps = false;
+    public int keysColor = 0, keysOwn = 0xFFC084FC;
+    public float keysOpacity = 0.55f, keysRound = 0.5f;
+    /** Efekty mikstur (układ pionowy/poziomy) i liczniki przedmiotów (poziomy/pionowy). */
+    public boolean effects = false, fxNames = true, fxBlink = true, fxHide = true, fxBg = true;
+    public int fxLayout = 0;
+    public boolean counter = false, countZero = false, countBg = true;
+    public int countLayout = 0;
+    public java.util.List<String> countItems = new java.util.ArrayList<>(java.util.List.of("totem", "pearl", "gapple", "arrow"));
     public float tgOpacity = 0.7f, tgBarH = 0.45f, tgRange = 0.4f, tgHold = 0.2f;
     /** Ręka: prędkość machania (0.5 = vanilla). */
     public float vmSwingSpeed = 0.5f;
@@ -281,6 +291,7 @@ public final class MenuConfig {
             if (instance.skyId == null) instance.skyId = "aurora";
             if (instance.skyDayId == null) instance.skyDayId = "clear";
             if (instance.fontPick == null) instance.fontPick = new java.util.LinkedHashMap<>();
+            if (instance.countItems == null) instance.countItems = new java.util.ArrayList<>();
             if (instance.hudPos == null) instance.hudPos = new java.util.HashMap<>();
         }
         return instance;
