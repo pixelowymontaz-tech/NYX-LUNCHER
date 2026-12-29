@@ -40,7 +40,9 @@
     "TabFontMixin",
     "NickFontMixin",
     "KeyPressMixin",
-    "EffectsMixin"
+    "EffectsMixin",
+    "CameraMixin",
+    "MouseTurnMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1076,19 +1076,101 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     /** Lock items: klawisz blokowania slotu (kliknij i naciśnij nowy). */
     private float lockSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        return keyRow(g, x0, y, x1, a, mx, my, top, bottom, "lockKey", MenuConfig.get().lockKey);
+    }
+
+    /** Wiersz z klawiszem funkcji: kliknięcie czeka na nowy klawisz (zapis w keyPressed). */
+    private float keyRow(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom, String key, int value) {
         float rh = 34;
         line(g, x0, y, a);
-        boolean wait = "lockKey".equals(listening);
+        boolean wait = key.equals(listening);
         boolean over = in(mx, my, x0 - P, Math.max(y, top), x1 + P, Math.min(y + rh, bottom));
-        float h = hov("rowlockKey", over);
+        float h = hov("row" + key, over);
         rowHover(g, x0, y, x1, rh, h, a);
-        String label = wait ? Component.translatable("nyx.module.press").getString() : Modules.keyName(MenuConfig.get().lockKey);
+        String label = wait ? Component.translatable("nyx.module.press").getString() : Modules.keyName(value);
         float w = keyChip(g, label, x1, y + rh / 2 - 7, 110, wait, true, h, a);
-        title(g, "lockKey", x0, y + 8, x1 - x0 - w - 10, a);
-        Draw.string(g, Ui.clip(Component.translatable("nyx.panel.lockKey.desc").getString(), Draw.REGULAR, 0.66f, x1 - x0 - w - 10), x0, y + 19.5f, 0.66f, -1,
+        title(g, key, x0, y + 8, x1 - x0 - w - 10, a);
+        Draw.string(g, Ui.clip(Component.translatable("nyx.panel." + key + ".desc").getString(), Draw.REGULAR, 0.66f, x1 - x0 - w - 10), x0, y + 19.5f, 0.66f, -1,
                 Draw.alpha(Ui.T3, a));
-        if (over) hits.add(new Hit(x0 - P, y, x1 + P, y + rh, () -> listening = wait ? null : "lockKey"));
+        if (over) hits.add(new Hit(x0 - P, y, x1 + P, y + rh, () -> listening = wait ? null : key));
         return y + rh;
+    }
+
+    private float bubbleSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "buSize", c.buSize, v -> c.buSize = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "buStretch", c.buStretch, v -> c.buStretch = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "buWobble", c.buWobble, v -> c.buWobble = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "buStrength", c.buStrength, v -> c.buStrength = v);
+        y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "buColor", c.buColor, v -> c.buColor = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "buFilm", c.buFilm, v -> c.buFilm = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "buAlways", c.buAlways, v -> c.buAlways = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "buFirst", c.buFirst, v -> c.buFirst = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "buOthers", c.buOthers, v -> c.buOthers = v);
+        return infoRow(g, x0, y, x1, a, "nyx.bubble.info");
+    }
+
+    private float freelookSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        y = keyRow(g, x0, y, x1, a, mx, my, top, bottom, "flKey", c.flKey);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "flToggle", c.flToggle, v -> c.flToggle = v);
+        return infoRow(g, x0, y, x1, a, "nyx.freelook.info");
+    }
+
+    private float jumpSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        firstRow = false;
+        y = jumpTiles(g, x0, y + 8, x1, a, mx, my, top, bottom);
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "jcWhen", new String[]{"jcWhen.jump", "jcWhen.land", "jcWhen.both"}, c.jcWhen, v -> c.jcWhen = v);
+        y = section(g, x0, y + 4, a, "jcColors");
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "jcColorMode", COLOR_MODES, c.jcColorMode, v -> c.jcColorMode = v);
+        if (c.jcColorMode != 2) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "jcColor", c.jcColor, v -> c.jcColor = v);
+        if (c.jcColorMode == 1) y = swatches(g, x0, y, x1, a, mx, my, top, bottom, "jcColor2", c.jcColor2, v -> c.jcColor2 = v);
+        y = section(g, x0, y + 4, a, "jcLook");
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "jcSize", c.jcSize, String.format(java.util.Locale.ROOT, "%.1f m", JumpCircles.radius(c) * 2), v -> c.jcSize = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "jcTime", c.jcTime, String.format(java.util.Locale.ROOT, "%.1f s", JumpCircles.life(c)), v -> c.jcTime = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "jcGlow", c.jcGlow, v -> c.jcGlow = v);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "jcSpin", c.jcSpin, String.format(java.util.Locale.ROOT, "%+d%%", Math.round(c.jcSpin * 200 - 100)),
+                v -> c.jcSpin = Math.abs(v - 0.5f) < 0.03f ? 0.5f : v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "jcWall", c.jcWall, v -> c.jcWall = v);
+        //#if MC >= 12111
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "jcSparks", c.jcSparks, v -> c.jcSparks = v);
+        //#endif
+        return toggle(g, x0, y, x1, a, mx, my, top, bottom, "jcOthers", c.jcOthers, v -> c.jcOthers = v);
+    }
+
+    /** Style kółek z podglądem wzoru w wybranym kolorze. */
+    private float jumpTiles(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        int cols = 4;
+        float gap = 6, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 62;
+        for (int i = 0; i < JumpCircles.STYLES.length; i++) {
+            String s = JumpCircles.STYLES[i];
+            float x = x0 + i % cols * (w + gap), ty = y + i / cols * (h + gap);
+            boolean on = c.jcStyle == i, over = in(mx, my, x, ty, x + w, ty + h) && my >= top && my < bottom;
+            float hv = hov("jct" + s, over);
+            Draw.rect(g, x, ty, x + w, ty + h, 10, Draw.alpha(on ? Draw.withAlpha(accent(), 0x34) : Draw.lerpColor(0x12FFFFFF, 0x22FFFFFF, hv), a));
+            int edge = Draw.alpha(on ? Draw.withAlpha(accent(), 0xB0) : 0x1AFFFFFF, a);
+            Draw.stroke(g, x, ty, x + w, ty + h, 10, edge, edge);
+            var tex = ty + h > top && ty < bottom ? JumpCircles.preview(s) : null;
+            if (tex != null) {
+                int col = 0xFF000000 | JumpCircles.color(c, (i % 6) / 6f, 0);
+                G2.push(g);
+                G2.translate(g, x + w / 2, ty + 25);
+                if (on || over) G2.rotate(g, (System.currentTimeMillis() % 12566) / 2000f);
+                G2.scale(g, 42 / 192f, 42 / 192f);
+                G2.blit(g, tex, -96, -96, 0, 0, 192, 192, 192, 192, 192, 192, Draw.alpha(col, a));
+                G2.pop(g);
+            }
+            Draw.string(g, Ui.clip(Component.translatable("nyx.panel.jcStyle." + s).getString(), Draw.SEMIBOLD, 0.62f, w - 8), x + w / 2, ty + h - 12, 0.62f, 0,
+                    Draw.alpha(on ? Ui.T1 : Ui.T2, a));
+            final int idx = i;
+            if (over) hits.add(new Hit(x, ty, x + w, ty + h, () -> {
+                c.jcStyle = idx;
+                MenuConfig.save();
+            }));
+        }
+        return y + (JumpCircles.STYLES.length + cols - 1) / cols * (h + gap) + 4;
     }
 
     /** Pigułka z nazwą klawisza wyrównana do prawej (xr); przy nasłuchiwaniu pulsuje akcentem. Zwraca szerokość. */
@@ -1202,6 +1284,9 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
                 if (c.lhFood) yy = slider(g, x0, yy, x1, a, mx, my, top, bottom, "lhFoodLevel", c.lhFoodLevel, LowHp.food(c) + " / 10", v -> c.lhFoodLevel = v);
                 yield toggle(g, x0, yy, x1, a, mx, my, top, bottom, "lhTest", false, v -> LowHp.test());
             }
+            case "bubble" -> bubbleSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            case "freelook" -> freelookSettings(g, x0, y, x1, a, mx, my, top, bottom);
+            case "jumpcircles" -> jumpSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "inspect" -> inspectSettings(g, x0, y, x1, a, mx, my, top, bottom);
             case "time" -> {
                 int nyxTick = Math.round(c.tcTime * 24000) % 24000, nyxHour = (nyxTick / 1000 + 6) % 24, nyxMin = (nyxTick % 1000) * 60 / 1000;
@@ -2530,9 +2615,10 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
 
     @Override
     public boolean keyPressed(KeyEvent e) {
-        if ("lockKey".equals(listening)) {
+        if ("lockKey".equals(listening) || "flKey".equals(listening)) {
             if (e.key() != GLFW.GLFW_KEY_ESCAPE && e.key() != GLFW.GLFW_KEY_RIGHT_SHIFT) {
-                MenuConfig.get().lockKey = e.key();
+                if (listening.equals("flKey")) MenuConfig.get().flKey = e.key();
+                else MenuConfig.get().lockKey = e.key();
                 MenuConfig.save();
             }
             listening = null;

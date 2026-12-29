@@ -120,6 +120,17 @@ public final class MenuConfig {
     public boolean killFx = false, kfSound = true;
     public int kfStyle = 0, kfColorMode = 1, kfColor = 0xFFF472B6, kfColor2 = 0xFFFDE047;
     public float kfSize = 0.5f, kfAmount = 0.5f;
+    /** Kółka skoku; jcWhen: 0 skok, 1 lądowanie, 2 oba. */
+    public boolean jumpCircles = false, jcOthers = false, jcWall = true, jcSparks = true;
+    public int jcStyle = 0, jcWhen = 0, jcColorMode = 1, jcColor = 0xFFF472B6, jcColor2 = 0xFF818CF8;
+    public float jcSize = 0.4f, jcTime = 0.4f, jcGlow = 0.6f, jcSpin = 0.7f;
+    /** Szklana bańka wokół postaci. */
+    public boolean bubble = false, buAlways = false, buFirst = true, buOthers = false;
+    public int buColor = 0xFF7DD3FC;
+    public float buSize = 0.4f, buStretch = 0.6f, buWobble = 0.5f, buFilm = 0.5f, buStrength = 0.9f;
+    /** Free look (domyślnie lewy Alt). */
+    public boolean freelook = false, flToggle = false;
+    public int flKey = 342;
     /** Smuga za graczem. */
     public boolean trail = false, trOthers = false, trFirstPerson = false, trOnlyMoving = true;
     public int trStyle = 0, trColorMode = 1, trColor = 0xFFC084FC, trColor2 = 0xFF22D3EE;

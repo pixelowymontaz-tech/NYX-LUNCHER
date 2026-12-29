@@ -52,6 +52,9 @@ public class NyxClient implements ClientModInitializer {
         //#endif
         dev.nyx.client.ui.Hearts.register();
         dev.nyx.client.ui.Atmo.register();
+        dev.nyx.client.ui.JumpCircles.register();
+        dev.nyx.client.ui.Bubble.register();
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> dev.nyx.client.ui.FreeLook.update());
         dev.nyx.client.ui.AtmoPass.register();
         //#if MC >= 12111
         dev.nyx.client.ui.HitFx.register();

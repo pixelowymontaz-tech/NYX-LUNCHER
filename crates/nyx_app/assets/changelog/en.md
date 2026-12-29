@@ -1,3 +1,10 @@
+## 1.0.44 Glass bubble, jump circles and free look
+- Glass bubble: glass around your character that bends the view, stretches as you walk and springs back into shape
+- Bubble settings: size, stretch, wobble, color, rainbow sheen, and other players too
+- Jump circles: 13 styles, including glass, wave, runes, star, sakura, hearts, snow and paw
+- Free look: hold left Alt to look around without turning your character; the key can be changed
+- Free look turns itself off on Hypixel
+
 ## 1.0.43 Ready-made held item motions
 - 20 ready-made motions in one click: forward, spins, slashes, stabs, toss and more, separately for each item
 - The "Forward" motion: the item only turns forward and back, with no windup and no up and down movement

@@ -68,6 +68,47 @@ public final class GlassLook {
         }
     }
 
+    // ── bańka ──
+
+    private static RenderType bubble;
+    private static boolean bubbleFailed;
+
+    /** Po całym świecie z postaciami, więc przez bańkę widać też gracza w środku. */
+    static void afterWorld(Runnable r) {
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.END_MAIN.register(ctx -> r.run());
+    }
+
+    static boolean ready() {
+        return !bubbleFailed && Wet.env() != null && !Wet.shaderPack();
+    }
+
+    /** Narysuj od razu powierzchnie ze szkła bańki. */
+    static void bubble(java.util.function.Consumer<com.mojang.blaze3d.vertex.VertexConsumer> build) {
+        try {
+            SceneCopy.grab();
+            if (bubble == null) bubble = makeBubble();
+            var b = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+            build.accept(b);
+            var mesh = b.build();
+            if (mesh != null) bubble.draw(mesh);
+        } catch (Throwable e) {
+            bubbleFailed = true;
+            System.err.println("[Nyx] Szklana bańka: " + e);
+        }
+    }
+
+    private static RenderType makeBubble() {
+        RenderPipeline p = RenderPipeline.builder(RenderPipelinesAccessor.nyx$matricesFog()).withLocation("pipeline/nyx_bubble")
+                .withVertexShader(Identifier.fromNamespaceAndPath("nyx", "core/glass")).withFragmentShader(Identifier.fromNamespaceAndPath("nyx", "core/bubble"))
+                .withSampler("Sampler0").withSampler("Sampler3").withCull(false).withDepthWrite(false)
+                .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS).build();
+        return RenderTypeInvoker.nyx$create("nyx_bubble", RenderSetup.builder(p)
+                .withTexture("Sampler0", SceneCopy.ID, () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
+                .withTexture("Sampler3", Wet.ENV, () -> RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.CLAMP_TO_EDGE,
+                        FilterMode.LINEAR, FilterMode.LINEAR, false))
+                .createRenderSetup());
+    }
+
     private static RenderType make(boolean slim) {
         Identifier shader = Identifier.fromNamespaceAndPath("nyx", "core/glass");
         var b = RenderPipeline.builder(RenderPipelinesAccessor.nyx$matricesFog()).withLocation(slim ? "pipeline/nyx_glass_slim" : "pipeline/nyx_glass")

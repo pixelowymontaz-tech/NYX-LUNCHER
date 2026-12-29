@@ -1,3 +1,10 @@
+## 1.0.44 Szklana bańka, kółka skoku i free look
+- Szklana bańka: szkło wokół postaci, które załamuje obraz, rozciąga się, gdy chodzisz, i sprężyście wraca do kształtu
+- Ustawienia bańki: rozmiar, rozciąganie, sprężystość, kolor, tęczowy połysk, także u innych graczy
+- Kółka skoku: 13 stylów, w tym szkło, fala, runy, gwiazda, sakura, serca, śnieg i łapka
+- Free look: przytrzymaj lewy Alt i rozglądaj się bez obracania postaci; klawisz można zmienić
+- Na Hypixelu free look wyłącza się sam
+
 ## 1.0.43 Gotowe ruchy itemu w ręce
 - 20 gotowych ruchów do wyboru jednym kliknięciem: w przód, obroty, cięcia, pchnięcia, podrzut i inne, osobno dla każdego itemu
 - Ruch „W przód”: item tylko obraca się do przodu i wraca, bez zamachu i bez ruchu góra–dół

@@ -62,7 +62,56 @@ public final class GlassLook {
         }
     }
 
+    // ── bańka ──
+
+    private static RenderType bubble;
+    private static boolean bubbleFailed;
+
+    /** Po całym świecie z postaciami, więc przez bańkę widać też gracza w środku. */
+    static void afterWorld(Runnable r) {
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(ctx -> r.run());
+    }
+
+    static boolean ready() {
+        return !bubbleFailed && !Wet.shaderPack();
+    }
+
+    /** Narysuj od razu powierzchnie ze szkła bańki. */
+    static void bubble(java.util.function.Consumer<com.mojang.blaze3d.vertex.VertexConsumer> build) {
+        try {
+            WetPass.sky(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+            SceneCopy.grab();
+            if (bubble == null) bubble = new Glass();
+            var b = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+            build.accept(b);
+            var mesh = b.build();
+            if (mesh != null) bubble.draw(mesh);
+        } catch (Throwable e) {
+            bubbleFailed = true;
+            System.err.println("[Nyx] Szklana bańka: " + e);
+        }
+    }
+
+    private static final ShaderProgram BUBBLE = new ShaderProgram(ResourceLocation.fromNamespaceAndPath("nyx", "core/bubble"), DefaultVertexFormat.NEW_ENTITY, ShaderDefines.EMPTY);
+
     private static final class Glass extends RenderType {
+        /** Bańka: bez zapisu głębi, żeby nie wycinała chmur i deszczu za sobą. */
+        Glass() {
+            super("nyx_bubble", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false, () -> {
+                RenderSystem.setShader(BUBBLE);
+                RenderSystem.setShaderTexture(0, SceneCopy.id());
+                RenderSystem.setShaderTexture(3, Wet.env().getId());
+                RenderSystem.disableBlend();
+                RenderSystem.enableDepthTest();
+                RenderSystem.depthFunc(515);
+                RenderSystem.depthMask(false);
+                RenderSystem.disableCull();
+            }, () -> {
+                RenderSystem.enableCull();
+                RenderSystem.depthMask(true);
+            });
+        }
+
         Glass(boolean slim) {
             this(slim, new ShaderProgram(ResourceLocation.fromNamespaceAndPath("nyx", "core/glass"), DefaultVertexFormat.NEW_ENTITY,
                     slim ? ShaderDefines.builder().define("SLIM").build() : ShaderDefines.EMPTY));

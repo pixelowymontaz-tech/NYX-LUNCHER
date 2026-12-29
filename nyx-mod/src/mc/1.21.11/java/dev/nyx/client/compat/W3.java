@@ -43,6 +43,11 @@ public final class W3 {
             ctx.commandQueue().submitCustomGeometry(ctx.matrices(), RenderTypes.eyes(tex), draw::accept);
         }
 
+        /** Światło na ziemi: bez zapisu głębi, więc nakładające się warstwy się nie zasłaniają. */
+        public void light(Identifier tex, BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
+            ctx.commandQueue().submitCustomGeometry(ctx.matrices(), dev.nyx.client.ui.Fx.additive(tex), draw::accept);
+        }
+
         public void text(PoseStack ps, Font font, float x, float y, FormattedCharSequence seq, boolean shadow, int color) {
             ctx.commandQueue().submitText(ps, x, y, seq, shadow, Font.DisplayMode.NORMAL, LightTexture.FULL_BRIGHT, color, 0, 0);
         }

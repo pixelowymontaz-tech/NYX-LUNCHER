@@ -44,13 +44,14 @@ public final class WetPass {
     /** Początek rysowania świata: macierze, kamera i kolor mgły tej klatki. */
     public static void begin(Matrix4f view, Matrix4f proj, Vec3 camPos, Vector4f fogColor) {
         MenuConfig c = MenuConfig.get();
-        captured = c.wet || c.glass;
+        boolean bubble = Bubble.wanted();
+        captured = c.wet || c.glass || bubble;
         GlassLook.begin();
         if (!captured) return;
         vp.set(proj).mul(view);
         cam = camPos;
         fog.set(fogColor);
-        if (c.glass) sky();
+        if (c.glass || bubble) sky();
     }
 
     private static void sky() {

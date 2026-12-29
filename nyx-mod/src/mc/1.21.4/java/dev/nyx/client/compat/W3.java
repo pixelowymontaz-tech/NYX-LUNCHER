@@ -47,6 +47,12 @@ public final class W3 {
             draw.accept(matrices.last(), buffers.getBuffer(RenderType.entityTranslucentEmissive(tex)));
         }
 
+        /** Światło na ziemi: bez zapisu głębi, więc nakładające się warstwy się nie zasłaniają. */
+        public void light(ResourceLocation tex, BiConsumer<PoseStack.Pose, VertexConsumer> draw) {
+            if (buffers == null) return;
+            draw.accept(matrices.last(), buffers.getBuffer(RenderType.eyes(tex)));
+        }
+
         public void text(PoseStack ps, Font font, float x, float y, FormattedCharSequence seq, boolean shadow, int color) {
             if (buffers == null) return;
             font.drawInBatch(seq, x, y, color, shadow, ps.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
