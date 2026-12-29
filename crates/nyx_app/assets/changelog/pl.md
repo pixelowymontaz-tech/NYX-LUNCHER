@@ -1,3 +1,9 @@
+## 1.0.43 Gotowe ruchy itemu w ręce
+- 20 gotowych ruchów do wyboru jednym kliknięciem: w przód, obroty, cięcia, pchnięcia, podrzut i inne, osobno dla każdego itemu
+- Ruch „W przód”: item tylko obraca się do przodu i wraca, bez zamachu i bez ruchu góra–dół
+- Przy gotowych i własnych ruchach ręka nie opuszcza się już po ataku, użyciu itemu ani utracie wytrzymałości
+- Resetowanie: przywróć domyślne ustawienia zaznaczonego itemu albo całego modułu, a w edytorze wyczyść cały ruch
+
 ## 1.0.42 Własny ruch itemu w ręce
 - Item w ręce: osobny rozmiar, miejsce, obrót i machanie dla mieczy, siekier, kilofów, bloków i innych grup albo dla jednego itemu z paska
 - Item obrócisz teraz w każdą stronę, suwakami albo myszką w edytorze na żywo

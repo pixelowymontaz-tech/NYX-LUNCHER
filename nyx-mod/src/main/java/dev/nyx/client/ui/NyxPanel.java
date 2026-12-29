@@ -1356,6 +1356,8 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmRx", (h.rx + 180) / 360, Math.round(h.rx) + "°", v -> ViewModel.edit(t).rx = Math.round((v * 360 - 180) / 5) * 5);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmRy", (h.ry + 180) / 360, Math.round(h.ry) + "°", v -> ViewModel.edit(t).ry = Math.round((v * 360 - 180) / 5) * 5);
         y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmRz", (h.rz + 180) / 360, Math.round(h.rz) + "°", v -> ViewModel.edit(t).rz = Math.round((v * 360 - 180) / 5) * 5);
+        y = section(g, x0, y + 4, a, "handPresets");
+        y = handPresets(g, x0, y + 4, x1, a, mx, my, top, bottom);
         y = section(g, x0, y + 4, a, "handSwing");
         y = choice(g, x0, y, x1, a, mx, my, top, bottom, "vmSwing",
                 new String[]{"vmSwing.vanilla", "vmSwing.updown", "vmSwing.smooth", "vmSwing.none", "vmSwing.custom"}, h.swing, v -> ViewModel.edit(t).swing = v);
@@ -1378,7 +1380,55 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
             });
         }
         y = section(g, x0, y + 4, a, "handOther");
-        return toggle(g, x0, y, x1, a, mx, my, top, bottom, "vmNoEquip", c.vmNoEquip, v -> c.vmNoEquip = v);
+        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "vmNoEquip", c.vmNoEquip, v -> c.vmNoEquip = v);
+        y = section(g, x0, y + 4, a, "handReset");
+        y = resetButton(g, x0, y + 6, a, mx, my, top, bottom, t.isEmpty() ? "nyx.hand.reset.all" : "nyx.hand.reset.item", () -> ViewModel.edit(t).set(new MenuConfig.Hold()));
+        return resetButton(g, x0, y + 4, a, mx, my, top, bottom, "nyx.hand.reset.module", () -> {
+            c.vmAll.set(new MenuConfig.Hold());
+            c.vmItems.clear();
+            c.vmToolsOnly = true;
+            c.vmNoEquip = false;
+            handTarget = "";
+        });
+    }
+
+    /** Reset kasuje też własne ruchy, więc dopiero drugie kliknięcie działa. */
+    private static String resetArmed = "";
+    private static long resetAt;
+
+    private float resetButton(GuiGraphics g, float x0, float y, float a, int mx, int my, float top, float bottom, String key, Runnable run) {
+        boolean armed = resetArmed.equals(key) && System.currentTimeMillis() - resetAt < 4000;
+        return button(g, x0, y, a, mx, my, top, bottom, armed ? "nyx.hand.reset.sure" : key, () -> {
+            if (armed) {
+                run.run();
+                MenuConfig.save();
+            }
+            resetArmed = armed ? "" : key;
+            resetAt = System.currentTimeMillis();
+        });
+    }
+
+    /** Gotowe ruchy: jedno kliknięcie ustawia machanie wybranego celu. */
+    private float handPresets(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        String t = handTarget;
+        MenuConfig.Hold cur = ViewModel.view(t);
+        int cols = 4, i = 0;
+        float gap = 5, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 20;
+        for (ViewModel.Preset p : ViewModel.PRESETS) {
+            float x = x0 + i % cols * (w + gap), ty = y + i / cols * (h + gap);
+            boolean on = ViewModel.uses(cur, p), over = in(mx, my, x, ty, x + w, ty + h) && my >= top && my < bottom;
+            float hv = hov("hnp" + p.id(), over);
+            Draw.rect(g, x, ty, x + w, ty + h, 8, Draw.alpha(on ? Draw.withAlpha(accent(), 0x44) : Draw.lerpColor(0x12FFFFFF, 0x22FFFFFF, hv), a));
+            int edge = Draw.alpha(on ? Draw.withAlpha(accent(), 0xB0) : 0x1AFFFFFF, a);
+            Draw.stroke(g, x, ty, x + w, ty + h, 8, edge, edge);
+            Draw.string(g, Ui.clip(Component.translatable("nyx.motion.preset." + p.id()).getString(), Draw.SEMIBOLD, 0.64f, w - 8), x + w / 2, ty + 7.2f, 0.64f, 0, Draw.alpha(on ? Ui.T1 : Ui.T2, a));
+            if (over) hits.add(new Hit(x, ty, x + w, ty + h, () -> {
+                ViewModel.apply(ViewModel.edit(t), p);
+                MenuConfig.save();
+            }));
+            i++;
+        }
+        return y + (i + cols - 1) / cols * (h + gap) + 4;
     }
 
     /** Wybór, co zmieniamy: wszystko, grupy, itemy z własnymi ustawieniami i te z paska gracza. */

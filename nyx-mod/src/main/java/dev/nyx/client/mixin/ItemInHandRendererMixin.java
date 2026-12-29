@@ -28,6 +28,24 @@ public abstract class ItemInHandRendererMixin {
         return ViewModel.shown(stack, hand);
     }
 
+    /** Własny ruch bez opuszczania ręki po ataku; zmiana slotu dalej ma swoją animację. */
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getItemSwapScale(F)F"))
+    private float nyx$steady(net.minecraft.client.player.LocalPlayer player, float partial, Operation<Float> op) {
+        return ViewModel.steady() ? 1 : op.call(player, partial);
+    }
+
+    /** To samo, gdy item tylko się odświeża (wytrzymałość po ciosie, serwer) – ręka nie zjeżdża. */
+    @Inject(method = "shouldInstantlyReplaceVisibleItem", at = @At("HEAD"), cancellable = true)
+    private void nyx$sameItem(ItemStack visible, ItemStack held, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (ViewModel.refreshed(visible, held)) cir.setReturnValue(true);
+    }
+
+    /** …i po użyciu itemu, np. postawieniu bloku. */
+    @Inject(method = "itemUsed", at = @At("HEAD"), cancellable = true)
+    private void nyx$used(InteractionHand hand, CallbackInfo ci) {
+        if (hand == InteractionHand.MAIN_HAND && ViewModel.steady()) ci.cancel();
+    }
+
     @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V"))
     private void nyx$viewModel(AbstractClientPlayer player, float partial, float pitch, InteractionHand hand, float swing, ItemStack stack,

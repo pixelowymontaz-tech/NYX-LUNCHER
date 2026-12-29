@@ -278,19 +278,69 @@ public final class ViewModel {
         return i;
     }
 
-    static final String[] PRESETS = {"empty", "slash", "stab", "spin", "chop"};
+    /** Gotowy ruch: nazwa, czas w sekundach i klatki (chwila, przesunięcie, obrót); klatka spoczynku dochodzi sama. */
+    record Preset(String id, float time, float[][] frames) {
+        List<MenuConfig.Key> keys() {
+            List<MenuConfig.Key> out = new ArrayList<>();
+            out.add(new MenuConfig.Key(0, new float[6]));
+            for (float[] f : frames) out.add(new MenuConfig.Key(f[0], java.util.Arrays.copyOfRange(f, 1, 7)));
+            return out;
+        }
+    }
 
-    /** Gotowy ruch na start: pusty, cięcie w bok, pchnięcie, obrót, uderzenie z góry. */
-    static List<MenuConfig.Key> preset(int i) {
-        float[][] f = switch (i) {
-            case 1 -> new float[][]{{0, 0, 0, 0, 0, 0, 0}, {0.18f, 0.12f, 0.12f, 0.05f, 10, -35, -25}, {0.5f, -0.65f, -0.05f, -0.2f, -45, 55, 40}, {0.7f, -0.5f, -0.15f, -0.1f, -30, 40, 30}};
-            case 2 -> new float[][]{{0, 0, 0, 0, 0, 0, 0}, {0.2f, 0.02f, -0.02f, 0.22f, 5, 0, 0}, {0.45f, -0.3f, 0.12f, -0.6f, -65, 8, 0}, {0.6f, -0.28f, 0.1f, -0.5f, -60, 8, 0}};
-            case 3 -> new float[][]{{0, 0, 0, 0, 0, 0, 0}, {0.25f, -0.1f, 0.08f, -0.05f, -90, 0, 0}, {0.5f, -0.18f, 0.12f, -0.1f, -180, 0, 0}, {0.75f, -0.1f, 0.06f, -0.05f, -270, 0, 0}};
-            case 4 -> new float[][]{{0, 0, 0, 0, 0, 0, 0}, {0.25f, -0.05f, 0.3f, 0.1f, 35, 0, 0}, {0.5f, -0.15f, -0.25f, -0.25f, -75, 0, 0}, {0.65f, -0.13f, -0.2f, -0.2f, -65, 0, 0}};
-            default -> new float[][]{{0, 0, 0, 0, 0, 0, 0}};
-        };
-        List<MenuConfig.Key> out = new ArrayList<>();
-        for (float[] q : f) out.add(new MenuConfig.Key(q[0], java.util.Arrays.copyOfRange(q, 1, 7)));
-        return out;
+    static final List<Preset> PRESETS = List.of(
+            new Preset("forward", 0.3f, new float[][]{{0.35f, 0, 0, 0, -60, 0, 0}}),
+            new Preset("soft", 0.3f, new float[][]{{0.35f, 0, 0, 0, -32, 0, 0}}),
+            new Preset("deep", 0.35f, new float[][]{{0.4f, 0, 0, 0, -95, 0, 0}}),
+            new Preset("spin", 0.4f, new float[][]{{0.25f, 0, 0, 0, -90, 0, 0}, {0.5f, 0, 0, 0, -180, 0, 0}, {0.75f, 0, 0, 0, -270, 0, 0}}),
+            new Preset("backspin", 0.4f, new float[][]{{0.25f, 0, 0, 0, 90, 0, 0}, {0.5f, 0, 0, 0, 180, 0, 0}, {0.75f, 0, 0, 0, 270, 0, 0}}),
+            new Preset("double", 0.6f, new float[][]{{0.125f, 0, 0, 0, -90, 0, 0}, {0.25f, 0, 0, 0, -180, 0, 0}, {0.375f, 0, 0, 0, -270, 0, 0}, {0.5f, 0, 0, 0, -360, 0, 0}, {0.625f, 0, 0, 0, -450, 0, 0}, {0.75f, 0, 0, 0, -540, 0, 0}, {0.875f, 0, 0, 0, -630, 0, 0}}),
+            new Preset("flat", 0.35f, new float[][]{{0.4f, -0.4f, 0, -0.1f, -55, 50, 0}}),
+            new Preset("slash", 0.35f, new float[][]{{0.18f, 0.12f, 0.12f, 0.05f, 10, -35, -25}, {0.5f, -0.65f, -0.05f, -0.2f, -45, 55, 40}, {0.7f, -0.5f, -0.15f, -0.1f, -30, 40, 30}}),
+            new Preset("backhand", 0.4f, new float[][]{{0.25f, -0.55f, 0.02f, -0.1f, -35, 55, 35}, {0.6f, 0.1f, 0, -0.15f, -50, -30, -25}}),
+            new Preset("cross", 0.6f, new float[][]{{0.2f, -0.55f, -0.1f, -0.15f, -50, 45, 35}, {0.45f, -0.5f, 0.15f, -0.1f, -10, 40, 30}, {0.7f, 0.05f, -0.1f, -0.15f, -55, -25, -30}}),
+            new Preset("stab", 0.35f, new float[][]{{0.2f, 0.02f, -0.02f, 0.22f, 5, 0, 0}, {0.45f, -0.3f, 0.12f, -0.6f, -65, 8, 0}, {0.6f, -0.28f, 0.1f, -0.5f, -60, 8, 0}}),
+            new Preset("lunge", 0.25f, new float[][]{{0.35f, -0.2f, 0, -0.5f, -65, 5, 0}}),
+            new Preset("twostab", 0.5f, new float[][]{{0.2f, -0.22f, 0.02f, -0.5f, -65, 5, 0}, {0.42f, -0.1f, 0.02f, -0.05f, -50, 4, 0}, {0.64f, -0.26f, 0.04f, -0.55f, -65, 6, 0}}),
+            new Preset("chop", 0.35f, new float[][]{{0.25f, -0.05f, 0.3f, 0.1f, 35, 0, 0}, {0.5f, -0.15f, -0.25f, -0.25f, -75, 0, 0}, {0.65f, -0.13f, -0.2f, -0.2f, -65, 0, 0}}),
+            new Preset("uppercut", 0.4f, new float[][]{{0.25f, -0.1f, -0.15f, -0.05f, -70, 0, 0}, {0.55f, -0.15f, 0.22f, -0.15f, 30, 0, 0}}),
+            new Preset("toss", 0.7f, new float[][]{{0.25f, -0.05f, 0.25f, -0.05f, -90, 0, 0}, {0.5f, -0.08f, 0.36f, -0.08f, -180, 0, 0}, {0.75f, -0.05f, 0.25f, -0.05f, -270, 0, 0}}),
+            new Preset("whirl", 0.45f, new float[][]{{0.25f, -0.1f, 0, -0.05f, 0, 90, 0}, {0.5f, -0.15f, 0, -0.1f, 0, 180, 0}, {0.75f, -0.1f, 0, -0.05f, 0, 270, 0}}),
+            new Preset("roll", 0.45f, new float[][]{{0.25f, -0.08f, 0, 0, 0, 0, 90}, {0.5f, -0.12f, 0, 0, 0, 0, 180}, {0.75f, -0.08f, 0, 0, 0, 0, 270}}),
+            new Preset("push", 0.3f, new float[][]{{0.35f, -0.08f, 0, -0.35f, 0, 0, 0}}),
+            new Preset("shake", 0.3f, new float[][]{{0.15f, 0, 0, 0, -6, 0, 10}, {0.35f, 0, 0, 0, 4, 0, -9}, {0.55f, 0, 0, 0, -4, 0, 7}, {0.75f, 0, 0, 0, 2, 0, -4}}));
+
+    /** Wstaw gotowy ruch; dalej można go przerabiać w edytorze. */
+    static void apply(MenuConfig.Hold h, Preset p) {
+        h.swing = CUSTOM;
+        h.keys = p.keys();
+        h.time = p.time();
+        h.smooth = true;
+    }
+
+    /** Czy item ma dokładnie ten gotowy ruch (bez przeróbek). */
+    static boolean uses(MenuConfig.Hold h, Preset p) {
+        if (h.swing != CUSTOM || h.keys.size() != p.frames().length + 1) return false;
+        for (int i = 0; i < p.frames().length; i++) {
+            MenuConfig.Key k = h.keys.get(i + 1);
+            float[] f = p.frames()[i];
+            if (Math.abs(k.t - f[0]) > 1e-3f) return false;
+            for (int j = 0; j < 6; j++) if (Math.abs(k.v[j] - f[j + 1]) > 1e-3f) return false;
+        }
+        return true;
+    }
+
+    /** Gra po każdym ataku opuszcza i podnosi rękę; przy własnym ruchu byłoby to dodatkowe góra–dół. */
+    public static boolean steady() {
+        var p = Minecraft.getInstance().player;
+        if (p == null) return false;
+        ItemStack s = p.getMainHandItem();
+        return !s.isEmpty() && of(s).swing == CUSTOM && customSwing(s, InteractionHand.MAIN_HAND);
+    }
+
+    /** Ten sam item w głównej ręce, zmieniły się tylko jego dane – przy własnym ruchu to nie powód do animacji wyjmowania. */
+    public static boolean refreshed(ItemStack visible, ItemStack held) {
+        var p = Minecraft.getInstance().player;
+        return p != null && !held.isEmpty() && held == p.getMainHandItem() && ItemStack.isSameItem(visible, held) && steady();
     }
 }

@@ -1,3 +1,9 @@
+## 1.0.43 Ready-made held item motions
+- 20 ready-made motions in one click: forward, spins, slashes, stabs, toss and more, separately for each item
+- The "Forward" motion: the item only turns forward and back, with no windup and no up and down movement
+- With ready-made and custom motions the hand no longer drops after an attack, after using an item or when durability changes
+- Reset: restore the defaults of the selected item or of the whole module, and clear a whole motion in the editor
+
 ## 1.0.42 Custom held item motion
 - Held item: separate size, position, rotation and swing for swords, axes, pickaxes, blocks and other groups, or for a single item from your hotbar
 - Rotate the item in any direction, with sliders or with the mouse in the live editor

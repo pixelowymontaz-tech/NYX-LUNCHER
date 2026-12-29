@@ -37,7 +37,8 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
     float time;
     private boolean playing;
     private float pause, open;
-    private int preset;
+    /** W panelu zamiast suwaków lista gotowych ruchów. */
+    private boolean gallery;
     /** Przeciągane teraz: „s0…s7” suwak, „bar” oś czasu, „key” klatka, „item” item. */
     private String drag;
     private int dragKey, dragButton;
@@ -220,7 +221,8 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
         float y = y0 + 46;
         rowX0 = x0 + 10;
         rowX1 = x1 - 10;
-        for (int i = 0; i < rows; i++) {
+        if (gallery) gallery(g, h, rowX0 - 4, y, rowX1 + 4, mx, my, dt, a, accent);
+        for (int i = 0; i < rows && !gallery; i++) {
             float v = value(i), f = (v - min(i)) / (max(i) - min(i));
             String id = "s" + i;
             boolean over = drag == null ? in(mx, my, x0 + 4, y, x1 - 4, y + ROW) : drag.equals(id);
@@ -235,12 +237,11 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
             Draw.rect(g, px - r, by - r, px + r, by + r, r, Draw.alpha(0xFFFFFFFF, a));
             y += ROW;
         }
-        y += 3;
-        float bx = pill(g, "undo", tr("nyx.motion.undo"), rowX0, y, 0, 16, false, mx, my, dt, a, this::undo) + 4;
-        pill(g, "zero", tr("nyx.motion.zero"), bx, y, 0, 16, false, mx, my, dt, a, this::zero);
+        y = y0 + 49 + rows * ROW;
+        if (!gallery) buttons(g, y, mx, my, dt, a);
 
         // ── podpowiedź ──
-        Component tip = Draw.text(tr(motion ? "nyx.motion.tip.move" : "nyx.motion.tip.pose"), Draw.REGULAR);
+        Component tip = Draw.text(tr(gallery ? "nyx.motion.tip.gallery" : motion ? "nyx.motion.tip.move" : "nyx.motion.tip.pose"), Draw.REGULAR);
         float tw = Draw.width(tip, 0.64f), room = width - x1 - 24, ts = tw > room ? 0.64f * room / tw : 0.64f;
         tw = Math.min(tw, room);
         Draw.rect(g, width - tw - 24, 8, width - 8, 23, 7.5f, Draw.alpha(0x960C0C10, a));
@@ -253,6 +254,27 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
         }
     }
 
+    private void buttons(GuiGraphics g, float y, int mx, int my, float dt, float a) {
+        float bx = pill(g, "undo", tr("nyx.motion.undo"), rowX0, y, 0, 16, false, mx, my, dt, a, this::undo) + 4;
+        bx = pill(g, "zero", tr("nyx.motion.zero"), bx, y, 0, 16, false, mx, my, dt, a, this::zero) + 4;
+        if (motion) pill(g, "reset", tr("nyx.motion.reset"), bx, y, 0, 16, false, mx, my, dt, a, this::reset);
+    }
+
+    /** Gotowe ruchy w dwóch kolumnach: kliknięcie od razu je odtwarza na ręce. */
+    private void gallery(GuiGraphics g, MenuConfig.Hold h, float x0, float y, float x1, int mx, int my, float dt, float a, int accent) {
+        float gap = 3, w = (x1 - x0 - gap) / 2, th = 12;
+        int i = 0;
+        for (ViewModel.Preset p : ViewModel.PRESETS) {
+            float x = x0 + i % 2 * (w + gap), ty = y + i / 2 * (th + 2.4f);
+            boolean on = ViewModel.uses(h, p);
+            float k = hv("g" + i, drag == null && in(mx, my, x, ty, x + w, ty + th), dt);
+            Draw.rect(g, x, ty, x + w, ty + th, 5, Draw.alpha(on ? accent : Draw.lerpColor(0x16FFFFFF, 0x34FFFFFF, k), a));
+            Draw.string(g, Ui.clip(tr("nyx.motion.preset." + p.id()), Draw.SEMIBOLD, 0.58f, w - 6), x + w / 2, ty + th / 2 - 2.6f, 0.58f, 0, Draw.alpha(on ? Ui.on(accent) : Ui.T1, a));
+            hits.add(new Hit(x, ty, x + w, ty + th, () -> choose(p)));
+            i++;
+        }
+    }
+
     private void timeline(GuiGraphics g, MenuConfig.Hold h, int mx, int my, float dt, float a, int accent) {
         float x0 = 8, x1 = width - 8, y0 = height - BAR - 6 + (1 - a) * 18;
         Draw.frost(g, x0, y0, x1, y0 + BAR, 14, a);
@@ -260,7 +282,7 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
         x = pill(g, "play", tr(playing ? "nyx.motion.stop" : "nyx.motion.play"), x, y, 46, bh, true, mx, my, dt, a, this::play) + gap;
         x = pill(g, "add", tr("nyx.motion.add"), x, y, 0, bh, false, mx, my, dt, a, this::add) + gap;
         x = pill(g, "del", tr("nyx.motion.del"), x, y, 0, bh, false, mx, my, dt, a, this::delete) + gap;
-        x = pill(g, "preset", tr("nyx.motion.preset") + ": " + tr("nyx.motion.preset." + ViewModel.PRESETS[preset]), x, y, 0, bh, false, mx, my, dt, a, this::nextPreset) + gap;
+        x = pill(g, "preset", tr("nyx.motion.preset"), x, y, 0, bh, gallery, mx, my, dt, a, () -> gallery = !gallery) + gap;
         x = pill(g, "smooth", tr(h.smooth ? "nyx.motion.smooth" : "nyx.motion.linear"), x, y, 0, bh, false, mx, my, dt, a, () -> {
             snapshot();
             MenuConfig.Hold e = editMotion();
@@ -302,6 +324,7 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
     // ── czynności ──
 
     private void tab(boolean m) {
+        gallery = false;
         motion = m;
         playing = false;
         time = 0;
@@ -336,13 +359,25 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
         MenuConfig.save();
     }
 
-    private void nextPreset() {
-        preset = (preset + 1) % ViewModel.PRESETS.length;
+    private void choose(ViewModel.Preset p) {
         snapshot();
-        editMotion().keys = ViewModel.preset(preset);
+        ViewModel.apply(edit(), p);
+        changed = false;
+        MenuConfig.save();
         time = 0;
         pause = 0;
-        playing = preset != 0;
+        playing = true;
+    }
+
+    /** Wyczyść cały ruch: item znów się nie rusza i można zacząć od nowa. */
+    private void reset() {
+        snapshot();
+        MenuConfig.Hold h = editMotion();
+        h.keys = new ArrayList<>();
+        h.time = 0.35f;
+        h.smooth = true;
+        playing = false;
+        time = 0;
         MenuConfig.save();
     }
 
@@ -396,7 +431,7 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
             }
         }
         float y = 54;
-        if (mx >= 12 && mx < 4 + PANEL && my >= y && my < y + 7 * ROW) {
+        if (!gallery && mx >= 12 && mx < 4 + PANEL && my >= y && my < y + 7 * ROW) {
             int i = (int) ((my - y) / ROW);
             snapshot();
             // PPM na suwaku: wartość domyślna
@@ -514,7 +549,9 @@ public class MotionEditor extends dev.nyx.client.compat.NyxScreen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         int k = e.key();
-        if (k == GLFW.GLFW_KEY_ESCAPE || k == GLFW.GLFW_KEY_ENTER) {
+        if (k == GLFW.GLFW_KEY_ESCAPE && gallery) {
+            gallery = false;
+        } else if (k == GLFW.GLFW_KEY_ESCAPE || k == GLFW.GLFW_KEY_ENTER) {
             onClose();
         } else if (k == GLFW.GLFW_KEY_Z && (e.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
             undo();
