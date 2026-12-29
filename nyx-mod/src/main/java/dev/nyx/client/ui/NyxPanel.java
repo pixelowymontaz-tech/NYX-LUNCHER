@@ -1330,25 +1330,103 @@ public class NyxPanel extends dev.nyx.client.compat.NyxScreen {
     }
     //#endif
 
+    /** Czego dotyczą suwaki w module „Item w ręce”: "" = wszystko, „@sword” = grupa, „minecraft:mace” = jeden item. */
+    private static String handTarget = "";
+
     private float handSettings(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
         MenuConfig c = MenuConfig.get();
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmScale", (c.vmScale - 0.3f) / 1.2f, Math.round(c.vmScale * 100) + "%",
-                v -> c.vmScale = Math.round((0.3f + v * 1.2f) * 20) / 20f);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmX", c.vmX + 0.5f, String.format(java.util.Locale.ROOT, "%+.2f", c.vmX),
-                v -> c.vmX = Math.round((v - 0.5f) * 50) / 50f);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmY", c.vmY + 0.5f, String.format(java.util.Locale.ROOT, "%+.2f", c.vmY),
-                v -> c.vmY = Math.round((v - 0.5f) * 50) / 50f);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmZ", c.vmZ + 0.5f, String.format(java.util.Locale.ROOT, "%+.2f", c.vmZ),
-                v -> c.vmZ = Math.round((v - 0.5f) * 50) / 50f);
-        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "vmSwing", new String[]{"vmSwing.vanilla", "vmSwing.updown", "vmSwing.smooth", "vmSwing.none"},
-                c.vmSwing, v -> c.vmSwing = v);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmSwingAmount", c.vmSwingAmount / 2f, Math.round(c.vmSwingAmount * 100) + "%",
-                v -> c.vmSwingAmount = Math.round(v * 40) / 20f);
-        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmSwingSpeed", c.vmSwingSpeed,
-                Math.round(100 / Math.pow(2, (0.5 - c.vmSwingSpeed) * 2)) + "%", v -> c.vmSwingSpeed = v);
-        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "vmToolsOnly", c.vmToolsOnly, v -> c.vmToolsOnly = v);
-        y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "vmNoEquip", c.vmNoEquip, v -> c.vmNoEquip = v);
-        return y;
+        String t = handTarget;
+        MenuConfig.Hold h = ViewModel.view(t);
+        firstRow = false;
+        y = handTiles(g, x0, y + 8, x1, a, mx, my, top, bottom);
+        if (Minecraft.getInstance().level != null) {
+            y = button(g, x0, y, a, mx, my, top, bottom, "nyx.hand.editor", () -> Minecraft.getInstance().setScreen(new MotionEditor(this, t, ViewModel.view(t).swing == ViewModel.CUSTOM)));
+        } else {
+            y = infoRow(g, x0, y, x1, a, "nyx.hand.world");
+        }
+        y = section(g, x0, y + 4, a, "handPose");
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmScale", (h.scale - 0.3f) / 1.7f, Math.round(h.scale * 100) + "%",
+                v -> ViewModel.edit(t).scale = Math.round((0.3f + v * 1.7f) * 20) / 20f);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmX", (h.x + 1) / 2, String.format(java.util.Locale.ROOT, "%+.2f", h.x),
+                v -> ViewModel.edit(t).x = Math.round((v * 2 - 1) * 50) / 50f);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmY", (h.y + 1) / 2, String.format(java.util.Locale.ROOT, "%+.2f", h.y),
+                v -> ViewModel.edit(t).y = Math.round((v * 2 - 1) * 50) / 50f);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmZ", (h.z + 1) / 2, String.format(java.util.Locale.ROOT, "%+.2f", h.z),
+                v -> ViewModel.edit(t).z = Math.round((v * 2 - 1) * 50) / 50f);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmRx", (h.rx + 180) / 360, Math.round(h.rx) + "°", v -> ViewModel.edit(t).rx = Math.round((v * 360 - 180) / 5) * 5);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmRy", (h.ry + 180) / 360, Math.round(h.ry) + "°", v -> ViewModel.edit(t).ry = Math.round((v * 360 - 180) / 5) * 5);
+        y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmRz", (h.rz + 180) / 360, Math.round(h.rz) + "°", v -> ViewModel.edit(t).rz = Math.round((v * 360 - 180) / 5) * 5);
+        y = section(g, x0, y + 4, a, "handSwing");
+        y = choice(g, x0, y, x1, a, mx, my, top, bottom, "vmSwing",
+                new String[]{"vmSwing.vanilla", "vmSwing.updown", "vmSwing.smooth", "vmSwing.none", "vmSwing.custom"}, h.swing, v -> ViewModel.edit(t).swing = v);
+        if (h.swing == ViewModel.CUSTOM) {
+            y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmTime", (h.time - 0.1f) / 1.4f, String.format(java.util.Locale.ROOT, "%.2f s", h.time),
+                    v -> ViewModel.edit(t).time = Math.round((0.1f + v * 1.4f) * 20) / 20f);
+            if (h.keys.size() < 2) y = infoRow(g, x0, y, x1, a, "nyx.hand.nokeys");
+        } else {
+            y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmSwingAmount", h.amount / 2f, Math.round(h.amount * 100) + "%",
+                    v -> ViewModel.edit(t).amount = Math.round(v * 40) / 20f);
+            y = slider(g, x0, y, x1, a, mx, my, top, bottom, "vmSwingSpeed", h.speed,
+                    Math.round(100 / Math.pow(2, (0.5 - h.speed) * 2)) + "%", v -> ViewModel.edit(t).speed = v);
+        }
+        if (t.isEmpty()) y = toggle(g, x0, y, x1, a, mx, my, top, bottom, "vmToolsOnly", c.vmToolsOnly, v -> c.vmToolsOnly = v);
+        else if (c.vmItems.containsKey(t)) {
+            y = button(g, x0, y + 4, a, mx, my, top, bottom, "nyx.hand.remove", () -> {
+                c.vmItems.remove(t);
+                if (!t.startsWith("@")) handTarget = "";
+                MenuConfig.save();
+            });
+        }
+        y = section(g, x0, y + 4, a, "handOther");
+        return toggle(g, x0, y, x1, a, mx, my, top, bottom, "vmNoEquip", c.vmNoEquip, v -> c.vmNoEquip = v);
+    }
+
+    /** Wybór, co zmieniamy: wszystko, grupy, itemy z własnymi ustawieniami i te z paska gracza. */
+    private float handTiles(GuiGraphics g, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        Draw.string(g, Draw.text(Component.translatable("nyx.hand.what"), Draw.SEMIBOLD), x0, y + 2, 0.8f, -1, Draw.alpha(Ui.T1, a));
+        y += 16;
+        java.util.List<String> l = new java.util.ArrayList<>();
+        l.add(ViewModel.ALL);
+        for (ViewModel.Group k : ViewModel.groups()) l.add(k.id());
+        for (String k : c.vmItems.keySet()) if (!l.contains(k)) l.add(k);
+        if (!l.contains(handTarget)) l.add(handTarget);
+        y = handRow(g, l, x0, y, x1, a, mx, my, top, bottom);
+        var p = Minecraft.getInstance().player;
+        if (p == null || p.getInventory() == null) return y;
+        java.util.List<String> bar = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            var s = i < 9 ? p.getInventory().getItem(i) : p.getOffhandItem();
+            if (!s.isEmpty() && !l.contains(ViewModel.id(s)) && !bar.contains(ViewModel.id(s))) bar.add(ViewModel.id(s));
+        }
+        if (bar.isEmpty()) return y;
+        Draw.string(g, Draw.text(Component.translatable("nyx.hand.bar"), Draw.REGULAR), x0, y + 2, 0.7f, -1, Draw.alpha(Ui.T3, a));
+        return handRow(g, bar, x0, y + 14, x1, a, mx, my, top, bottom);
+    }
+
+    private float handRow(GuiGraphics g, java.util.List<String> l, float x0, float y, float x1, float a, int mx, int my, float top, float bottom) {
+        MenuConfig c = MenuConfig.get();
+        int cols = 4, i = 0;
+        float gap = 5, w = (x1 - x0 - gap * (cols - 1)) / cols, h = 24;
+        for (String k : l) {
+            float x = x0 + i % cols * (w + gap), ty = y + i / cols * (h + gap);
+            boolean on = k.equals(handTarget), over = in(mx, my, x, ty, x + w, ty + h) && my >= top && my < bottom;
+            float hv = hov("hnd" + k, over);
+            Draw.rect(g, x, ty, x + w, ty + h, 8, Draw.alpha(on ? Draw.withAlpha(accent(), 0x44) : Draw.lerpColor(0x12FFFFFF, 0x22FFFFFF, hv), a));
+            int edge = Draw.alpha(on ? Draw.withAlpha(accent(), 0xB0) : 0x1AFFFFFF, a);
+            Draw.stroke(g, x, ty, x + w, ty + h, 8, edge, edge);
+            float tx = x + 9;
+            if (!k.isEmpty()) {
+                if (a > 0.6f && ty + h > top && ty < bottom) g.renderItem(ViewModel.icon(k), Math.round(x + 5), Math.round(ty + 4));
+                tx = x + 24;
+            }
+            Draw.string(g, Ui.clip(MotionEditor.name(k), Draw.SEMIBOLD, 0.64f, x + w - tx - 8), tx, ty + 9.2f, 0.64f, -1, Draw.alpha(on ? Ui.T1 : Ui.T2, a));
+            // kropka: ma własne ustawienia
+            if (c.vmItems.containsKey(k)) Draw.rect(g, x + w - 8, ty + 4, x + w - 4, ty + 8, 2, Draw.alpha(accent(), a));
+            if (over) hits.add(new Hit(x, ty, x + w, ty + h, () -> handTarget = k));
+            i++;
+        }
+        return y + (i + cols - 1) / cols * (h + gap) + 4;
     }
 
     //#if MC >= 12111

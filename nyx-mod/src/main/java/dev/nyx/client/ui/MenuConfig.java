@@ -72,7 +72,10 @@ public final class MenuConfig {
 
     // ── Item w ręce ──
     public boolean vm = true, vmToolsOnly = true, vmNoEquip = false;
-    /** Rozmiar 0.3..1.5, przesunięcie X/Y/Z w blokach (-0.5..0.5). */
+    /** Wspólne ustawienia i własne dla grup („@sword”) albo itemów („minecraft:mace”). */
+    public Hold vmAll;
+    public java.util.Map<String, Hold> vmItems = new java.util.LinkedHashMap<>();
+    /** Stare pola: przy pierwszym uruchomieniu przechodzą do vmAll. Rozmiar 0.3..1.5, przesunięcie X/Y/Z w blokach (-0.5..0.5). */
     public float vmScale = 1f, vmX = 0f, vmY = 0f, vmZ = 0f;
     /** Machanie: 0 jak w grze, 1 góra–dół, 2 płynne, 3 brak; siła 0..2. */
     public int vmSwing = 0;
@@ -264,6 +267,93 @@ public final class MenuConfig {
     /** Ustawienia wydajności zostały już raz nałożone na options.txt. */
     public boolean perfApplied = false;
 
+    /** Item w ręce: rozmiar, miejsce (bloki), obrót (stopnie) i machanie. */
+    public static final class Hold {
+        public float scale = 1, x, y, z, rx, ry, rz;
+        /** 0 jak w grze, 1 góra–dół, 2 płynne, 3 brak, 4 własny ruch. */
+        public int swing;
+        public float amount = 1, speed = 0.5f;
+        /** Własny ruch: czas w sekundach, płynne przejścia i klatki. */
+        public float time = 0.35f;
+        public boolean smooth = true;
+        public List<Key> keys = new ArrayList<>();
+
+        public Hold copy() {
+            Hold h = new Hold();
+            h.set(this);
+            return h;
+        }
+
+        public void set(Hold o) {
+            scale = o.scale;
+            x = o.x;
+            y = o.y;
+            z = o.z;
+            rx = o.rx;
+            ry = o.ry;
+            rz = o.rz;
+            swing = o.swing;
+            amount = o.amount;
+            speed = o.speed;
+            time = o.time;
+            smooth = o.smooth;
+            keys = new ArrayList<>();
+            for (Key k : o.keys) keys.add(new Key(k.t, k.v.clone()));
+        }
+
+        private static float safe(float v, float lo, float hi, float def) {
+            return Float.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def;
+        }
+
+        /** Ręcznie zmieniony albo uszkodzony plik nie może zepsuć rysowania. */
+        void fix() {
+            scale = safe(scale, 0.1f, 3, 1);
+            x = safe(x, -2, 2, 0);
+            y = safe(y, -2, 2, 0);
+            z = safe(z, -2, 2, 0);
+            rx = safe(rx, -360, 360, 0);
+            ry = safe(ry, -360, 360, 0);
+            rz = safe(rz, -360, 360, 0);
+            amount = safe(amount, 0, 2, 1);
+            speed = safe(speed, 0, 1, 0.5f);
+            time = safe(time, 0.1f, 1.5f, 0.35f);
+            if (keys == null) keys = new ArrayList<>();
+            keys.removeIf(k -> k == null || k.v == null || k.v.length != 6 || !Float.isFinite(k.t) || k.t < 0 || k.t >= 1);
+            for (Key k : keys) for (int i = 0; i < 6; i++) k.v[i] = safe(k.v[i], i < 3 ? -2 : -720, i < 3 ? 2 : 720, 0);
+            keys.sort(java.util.Comparator.comparingDouble(k -> k.t));
+            if (!keys.isEmpty()) keys.get(0).t = 0;
+        }
+    }
+
+    /** Klatka ruchu: chwila 0..1 oraz przesunięcie X/Y/Z i obrót X/Y/Z. */
+    public static final class Key {
+        public float t;
+        public float[] v;
+
+        public Key(float t, float[] v) {
+            this.t = t;
+            this.v = v;
+        }
+    }
+
+    /** Przejęcie dotychczasowych ustawień i sprawdzenie wczytanych. */
+    private void fixHand() {
+        if (vmAll == null) {
+            vmAll = new Hold();
+            vmAll.scale = vmScale;
+            vmAll.x = vmX;
+            vmAll.y = vmY;
+            vmAll.z = vmZ;
+            vmAll.swing = vmSwing;
+            vmAll.amount = vmSwingAmount;
+            vmAll.speed = vmSwingSpeed;
+        }
+        if (vmItems == null) vmItems = new java.util.LinkedHashMap<>();
+        vmItems.values().removeIf(java.util.Objects::isNull);
+        vmAll.fix();
+        vmItems.values().forEach(Hold::fix);
+    }
+
     public static final class Server {
         public String name;
         public String ip;
@@ -292,6 +382,7 @@ public final class MenuConfig {
             if (instance.skyDayId == null) instance.skyDayId = "clear";
             if (instance.fontPick == null) instance.fontPick = new java.util.LinkedHashMap<>();
             if (instance.countItems == null) instance.countItems = new java.util.ArrayList<>();
+            instance.fixHand();
             if (instance.hudPos == null) instance.hudPos = new java.util.HashMap<>();
         }
         return instance;

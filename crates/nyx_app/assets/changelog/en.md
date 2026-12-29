@@ -1,3 +1,10 @@
+## 1.0.42 Custom held item motion
+- Held item: separate size, position, rotation and swing for swords, axes, pickaxes, blocks and other groups, or for a single item from your hotbar
+- Rotate the item in any direction, with sliders or with the mouse in the live editor
+- Custom motion: build your own swing from keyframes on a timeline, previewed on your real hand
+- Presets to start from: slash, stab, spin and chop, and you can copy a motion to another item
+- 1.21.4: with a changed swing the item now turns around your hand instead of the camera
+
 ## 1.0.41 Keystrokes, effects and counters
 - Keystrokes & CPS: WASD, mouse buttons with a click counter and the space bar, highlighted in the theme colour, your own or rainbow
 - Potion effects: icon, name and countdown, and the effect blinks red during its last 10 seconds

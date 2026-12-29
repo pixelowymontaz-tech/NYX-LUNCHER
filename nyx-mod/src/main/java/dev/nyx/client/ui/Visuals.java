@@ -169,9 +169,6 @@ public final class Visuals {
     // ── prędkość machania ──
 
     public static int swingDuration(int vanilla) {
-        MenuConfig c = c();
-        if (!c.vm || Math.abs(c.vmSwingSpeed - 0.5f) < 0.01f) return vanilla;
-        double factor = Math.pow(2, (0.5 - c.vmSwingSpeed) * 2);
-        return Math.max(1, (int) Math.round(vanilla * factor));
+        return ViewModel.duration(vanilla);
     }
 }

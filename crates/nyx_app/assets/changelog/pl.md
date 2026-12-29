@@ -1,3 +1,10 @@
+## 1.0.42 Własny ruch itemu w ręce
+- Item w ręce: osobny rozmiar, miejsce, obrót i machanie dla mieczy, siekier, kilofów, bloków i innych grup albo dla jednego itemu z paska
+- Item obrócisz teraz w każdą stronę, suwakami albo myszką w edytorze na żywo
+- Własny ruch: ułóż machanie z klatek kluczowych na osi czasu, z podglądem na prawdziwej ręce
+- Gotowe wzory do przerobienia: cięcie, pchnięcie, obrót i uderzenie z góry, a ruch skopiujesz na inny item
+- 1.21.4: przy zmienionym machaniu item obraca się wokół dłoni, a nie wokół kamery
+
 ## 1.0.41 Klawisze, efekty i liczniki
 - Klawisze i CPS: WASD, przyciski myszki z licznikiem kliknięć i spacja, z podświetleniem w kolorze motywu, własnym albo tęczą
 - Efekty mikstur: ikona, nazwa i odliczanie, a przez ostatnie 10 sekund efekt miga na czerwono

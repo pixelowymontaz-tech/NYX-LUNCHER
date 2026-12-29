@@ -16,11 +16,18 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Item w ręce (Visuals): rozmiar, pozycja, styl machania i animacja wyjmowania. */
 @Mixin(ItemInHandRenderer.class)
 public abstract class ItemInHandRendererMixin {
+    /** Edytor na żywo: główna ręka pokazuje item, którego dotyczą ustawienia. */
+    @ModifyVariable(method = "renderArmWithItem", at = @At("HEAD"), argsOnly = true)
+    private ItemStack nyx$shown(ItemStack stack, @Local(argsOnly = true) InteractionHand hand) {
+        return ViewModel.shown(stack, hand);
+    }
+
     @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V"))
     private void nyx$viewModel(AbstractClientPlayer player, float partial, float pitch, InteractionHand hand, float swing, ItemStack stack,
@@ -39,11 +46,23 @@ public abstract class ItemInHandRendererMixin {
     @WrapOperation(method = "renderArmWithItem", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;swingArm(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V"))
     private void nyx$swing(ItemInHandRenderer self, float p, PoseStack ps, int side, HumanoidArm arm, Operation<Void> op,
-                           @Local(argsOnly = true) ItemStack stack) {
-        if (ViewModel.customSwing(stack)) {
-            ViewModel.swing(p, ps, side);
+                           @Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true) InteractionHand hand) {
+        if (ViewModel.customSwing(stack, hand)) {
+            ViewModel.swing(p, ps, side, stack, hand);
         } else {
             op.call(self, p, ps, side, arm);
+        }
+    }
+
+    /** Włócznie mają w grze osobną animację pchnięcia – własne machanie zastępuje i ją. */
+    @WrapOperation(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/model/effects/SpearAnimations;firstPersonAttack(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V"))
+    private void nyx$stab(float p, PoseStack ps, int side, HumanoidArm arm, Operation<Void> op,
+                          @Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true) InteractionHand hand) {
+        if (ViewModel.customSwing(stack, hand)) {
+            ViewModel.swing(p, ps, side, stack, hand);
+        } else {
+            op.call(p, ps, side, arm);
         }
     }
 

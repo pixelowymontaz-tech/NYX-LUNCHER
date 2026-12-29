@@ -189,7 +189,7 @@ public final class NyxHud {
     public static void render(GuiGraphics g, DeltaTracker tracker) {
         Minecraft mc = Minecraft.getInstance();
         // tylko prawdziwy ekran F3 chowa HUD (same hitboxy F3+B już nie)
-        if (mc.options.hideGui || mc.player == null || C.debugScreen(mc)) {
+        if (mc.options.hideGui || mc.player == null || mc.screen instanceof MotionEditor || C.debugScreen(mc)) {
             return;
         }
         MenuConfig cfg = MenuConfig.get();
