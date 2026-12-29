@@ -28,11 +28,13 @@ pub struct ModelView {
     pub overlay: bool,
     pub cape: bool,
     pub draggable: bool,
+    /// Kółko myszy przybliża postać (wyłączone tam, gdzie przewija stronę).
+    pub wheel: bool,
 }
 
 impl Default for ModelView {
     fn default() -> Self {
-        Self { yaw: -0.45, pitch: 0.12, zoom: 1.0, walk: false, overlay: true, cape: true, draggable: true }
+        Self { yaw: -0.45, pitch: 0.12, zoom: 1.0, walk: false, overlay: true, cape: true, draggable: true, wheel: true }
     }
 }
 
@@ -250,7 +252,7 @@ pub fn player_model(ui: &mut Ui, size: Vec2, skin: &SkinTex, view: &mut ModelVie
             view.yaw += d.x * 0.012;
             view.pitch = (view.pitch + d.y * 0.008).clamp(-0.6, 0.8);
         }
-        if response.hovered() {
+        if response.hovered() && view.wheel {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
             view.zoom = (view.zoom + scroll * 0.002).clamp(0.6, 2.2);
         }

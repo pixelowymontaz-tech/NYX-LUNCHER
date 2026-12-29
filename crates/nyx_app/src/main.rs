@@ -7,6 +7,9 @@ mod installer;
 mod login_window;
 mod modicons;
 mod news;
+#[cfg(test)]
+mod preview;
+mod scenes;
 mod skin;
 mod theme;
 mod views;
@@ -32,7 +35,7 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: viewport
             .with_inner_size([1080.0, 680.0])
-            .with_min_inner_size([880.0, 560.0]),
+            .with_min_inner_size([680.0, 440.0]),
         ..Default::default()
     };
     eframe::run_native("NyxClient", options, Box::new(|cc| Ok(Box::new(app::NyxApp::new(cc)))))

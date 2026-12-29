@@ -7,7 +7,7 @@ use nyx_core::modrinth;
 
 impl NyxApp {
     pub fn browse_view(&mut self, ui: &mut egui::Ui) {
-        crate::app::page(ui, |ui| {
+        crate::app::scroll_page(ui, ("browse", self.browse_packs), |ui| {
             let packs_mode = self.browse_packs;
             theme::page_title(
                 ui,
@@ -102,7 +102,7 @@ impl NyxApp {
             }
 
             let installed = if packs_mode { nyx_core::packs::installed_index(&inst) } else { modrinth::installed_index(&inst) };
-            egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+            {
                 for hit in &hits {
                     egui::Frame::new()
                         .fill(theme::card())
@@ -154,7 +154,7 @@ impl NyxApp {
                         });
                     ui.add_space(6.0);
                 }
-            });
+            }
         });
     }
 

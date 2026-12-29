@@ -10,6 +10,12 @@ pub struct Paths {
 
 impl Paths {
     pub fn new() -> Self {
+        // tylko do testów: inny katalog danych niż prawdziwy
+        #[cfg(debug_assertions)]
+        if let Some(root) = std::env::var_os("NYX_DATA").map(PathBuf::from) {
+            let _ = fs::create_dir_all(&root);
+            return Self { root };
+        }
         let root = dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("NyxClient");

@@ -4,9 +4,29 @@ use crate::theme;
 use eframe::egui::{self, pos2, vec2, Align2, Color32, Rect, RichText, Sense};
 use nyx_core::instance::{self, Instance, Loader};
 
+/// Dwie nachodzące na siebie kartki – kopiowanie.
+fn copy_icon(p: &egui::Painter, c: egui::Pos2, color: Color32) {
+    let s = egui::Stroke::new(1.5_f32, color);
+    let front = Rect::from_min_size(c + vec2(-3.0, -3.0), vec2(9.0, 9.0));
+    p.rect_stroke(front, theme::r(2), s, egui::StrokeKind::Middle);
+    let back = c + vec2(-6.0, -6.0);
+    p.line(vec![back + vec2(0.0, 8.0), back, back + vec2(8.0, 0.0)], s);
+}
+
+fn file_size(bytes: u64) -> String {
+    let mb = bytes as f64 / 1024.0 / 1024.0;
+    if mb >= 1024.0 {
+        format!("{:.1} GB", mb / 1024.0)
+    } else if mb >= 10.0 {
+        format!("{mb:.0} MB")
+    } else {
+        format!("{mb:.1} MB")
+    }
+}
+
 impl NyxApp {
     pub fn versions_view(&mut self, ui: &mut egui::Ui) {
-        crate::app::page(ui, |ui| {
+        crate::app::scroll_page(ui, "versions", |ui| {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| theme::page_title(ui, t("Wersje"), t("Twoje instancje – każda z własnymi modami i światami.")));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
@@ -15,7 +35,7 @@ impl NyxApp {
                         self.onb_profile = None;
                         self.show_import = true;
                     }
-                    theme::text_field(ui, &mut self.version_filter, t("🔍  Szukaj…"), 200.0);
+                    theme::text_field(ui, &mut self.version_filter, t("🔍  Szukaj…"), (ui.available_width() - 20.0).clamp(90.0, 200.0));
                 });
             });
 
@@ -29,8 +49,8 @@ impl NyxApp {
             let selected = self.selected_instance().map(|i| i.id.clone());
             let busy = self.shared().busy();
 
-            egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
-                let card = vec2(250.0, 176.0);
+            {
+                let card = vec2(250.0, 204.0);
                 let cols = ((ui.available_width() + 14.0) / (card.x + 14.0)).floor().max(1.0) as usize;
                 let width = (ui.available_width() - 14.0 * (cols as f32 - 1.0)) / cols as f32;
                 let card = vec2(width, card.y);
@@ -49,7 +69,7 @@ impl NyxApp {
                     });
                     ui.add_space(14.0);
                 }
-            });
+            }
         });
         self.new_instance_modal(ui.ctx());
         self.import_modal(ui.ctx());
@@ -67,8 +87,7 @@ impl NyxApp {
             }
         }
         let modal = egui::Modal::new(egui::Id::new("import")).frame(theme::card_frame().fill(theme::surface()).corner_radius(theme::r(24)).inner_margin(egui::Margin::same(26)));
-        let response = modal.show(ctx, |ui| {
-            ui.set_width(480.0);
+        let response = modal.show(ctx, |ui| crate::app::modal_body(ui, 480.0, |ui| {
             ui.label(RichText::new(t("Importuj instancję")).font(theme::bold(22.0)).color(theme::strong()));
             ui.label(RichText::new(t("Mody zostaną rozpoznane i zainstalowane w wersjach pasujących do wybranej wersji – np. z 1.21.8 na 1.21.11.")).color(theme::muted()));
             ui.add_space(12.0);
@@ -118,7 +137,7 @@ impl NyxApp {
                     self.show_import = false;
                 }
             });
-        });
+        }));
         if response.should_close() {
             self.show_import = false;
         }
@@ -152,7 +171,7 @@ impl NyxApp {
         p.extend(egui::Shape::dashed_line(&path, stroke, 6.0, 5.0));
         p.circle_filled(rect.center() - vec2(0.0, 14.0), 20.0, theme::alpha(theme::accent(), 0.15 + 0.2 * hover));
         p.text(rect.center() - vec2(0.0, 14.0), Align2::CENTER_CENTER, "+", theme::bold(20.0), theme::accent_text());
-        p.text(rect.center() + vec2(0.0, 24.0), Align2::CENTER_CENTER, "Nowa instancja", theme::semibold(14.0), theme::strong());
+        p.text(rect.center() + vec2(0.0, 24.0), Align2::CENTER_CENTER, t("Nowa instancja"), theme::semibold(14.0), theme::strong());
         if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.show_new_instance = true;
         }
@@ -163,26 +182,38 @@ impl NyxApp {
         let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
         let rect = rect.translate(vec2(0.0, -4.0 * theme::spring(ui.ctx(), resp.id.with("lift"), if resp.hovered() { 1.0 } else { 0.0 })));
         let p = ui.painter();
-        let color = theme::hash_color(&inst.mc_version);
 
-        p.rect_filled(rect, theme::r(20), theme::card());
-        // nagłówek z gradientem
-        let head = Rect::from_min_size(rect.min, vec2(rect.width(), 92.0));
+        p.rect_filled(rect, theme::r(20), theme::lerp(theme::card(), theme::card_hi(), hover));
+        // okładka: krajobraz tej instancji
+        let head = Rect::from_min_size(rect.min, vec2(rect.width(), 112.0));
         let rad = theme::r(20).nw;
         let top_only = egui::CornerRadius { nw: rad, ne: rad, sw: 0, se: 0 };
-        let tint = theme::lerp(color, theme::accent(), 0.35);
-        p.rect_filled(head, top_only, if theme::pixel() { theme::lerp(tint, Color32::BLACK, 0.2) } else { theme::alpha(theme::lerp(tint, Color32::BLACK, if theme::palette().light { 0.05 } else { 0.3 }), 0.72 + 0.14 * hover) });
-        // dekoracyjna poświata w nagłówku
-        theme::radial_glow(p, head.right_center() + vec2(-46.0, 0.0), 44.0, theme::alpha(Color32::WHITE, 0.16 + 0.1 * hover));
-        p.text(head.left_bottom() + vec2(16.0, -16.0), Align2::LEFT_BOTTOM, &inst.mc_version, theme::bold(30.0), Color32::WHITE);
+        let dim = 0.86 + 0.14 * hover;
+        crate::scenes::paint(ui.ctx(), p, head, top_only, &inst.id, theme::lerp(Color32::BLACK, Color32::WHITE, dim));
+        // przyciemnienie pod napisem
+        let shade = Rect::from_min_max(pos2(head.left(), head.bottom() - 62.0), head.max);
+        let mut mesh = egui::Mesh::default();
+        for (pos, a) in [(shade.left_top(), 0.0), (shade.right_top(), 0.0), (shade.right_bottom(), 0.62), (shade.left_bottom(), 0.62)] {
+            mesh.colored_vertex(pos, theme::alpha(Color32::BLACK, a));
+        }
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        p.add(egui::Shape::mesh(mesh));
+        p.text(head.left_bottom() + vec2(16.0, -10.0), Align2::LEFT_BOTTOM, &inst.mc_version, theme::bold(28.0), Color32::WHITE);
         if selected {
-            p.text(head.right_top() + vec2(-14.0, 14.0), Align2::RIGHT_TOP, "★", egui::FontId::proportional(15.0), Color32::WHITE);
+            let font = theme::semibold(11.0);
+            let galley = p.layout_no_wrap(format!("★  {}", t("Wybrana")), font, Color32::WHITE);
+            let pill = Rect::from_min_size(head.min + vec2(12.0, 12.0), galley.size() + vec2(18.0, 8.0));
+            p.rect_filled(pill, theme::r(99), theme::alpha(Color32::BLACK, 0.5));
+            p.galley(pill.center() - galley.size() / 2.0, galley, Color32::WHITE);
         }
 
-        p.text(rect.min + vec2(16.0, 112.0), Align2::LEFT_CENTER, &inst.name, theme::semibold(15.0), theme::strong());
-        p.text(rect.min + vec2(16.0, 136.0), Align2::LEFT_CENTER, inst.loader.label(), egui::FontId::proportional(12.5), theme::muted());
-        p.text(
-            rect.min + vec2(16.0, 156.0),
+        // napisy nie wchodzą pod przycisk graj
+        let texts = p.with_clip_rect(p.clip_rect().intersect(Rect::from_min_max(rect.min, pos2(rect.right() - 62.0, rect.bottom()))));
+        texts.text(rect.min + vec2(16.0, 133.0), Align2::LEFT_CENTER, &inst.name, theme::semibold(15.0), theme::strong());
+        texts.text(rect.min + vec2(16.0, 157.0), Align2::LEFT_CENTER, inst.loader.label(), egui::FontId::proportional(12.5), theme::muted());
+        texts.text(
+            rect.min + vec2(16.0, 178.0),
             Align2::LEFT_CENTER,
             format!("{}  ·  {}", super::ago(inst.last_played), super::play_time(inst.play_time_secs)),
             egui::FontId::proportional(11.5),
@@ -191,24 +222,124 @@ impl NyxApp {
         let stroke = if selected { egui::Stroke::new(1.5_f32, theme::accent()) } else { egui::Stroke::new(1.0_f32, theme::lerp(theme::border(), theme::accent(), hover * 0.6)) };
         theme::stroke_rect(p, rect, 20, stroke);
 
-        // przycisk graj
-        let play = Rect::from_center_size(pos2(rect.right() - 30.0, rect.top() + 124.0), vec2(38.0, 38.0));
-        let play_resp = ui.interact(play, resp.id.with("play"), Sense::click());
+        // przyciski: graj, kopiuj, więcej
+        let play = Rect::from_center_size(pos2(rect.right() - 36.0, rect.top() + 158.0), vec2(42.0, 42.0));
+        let play_resp = ui.interact(play, resp.id.with("play"), Sense::click()).on_hover_text(t("Graj")).on_hover_cursor(egui::CursorIcon::PointingHand);
         let ph = ui.ctx().animate_bool_with_time(play_resp.id, play_resp.hovered(), 0.1);
-        if hover > 0.01 && !busy {
-            if theme::pixel() {
-                p.rect_filled(play, 0.0, theme::alpha(theme::lerp(theme::accent(), Color32::WHITE, 0.15 * ph), hover));
-            } else {
-                p.circle_filled(play.center(), 19.0, theme::alpha(theme::lerp(theme::accent(), Color32::WHITE, 0.15 * ph), hover));
+        let fill = if busy { theme::alpha(theme::muted(), 0.12) } else { theme::lerp(theme::alpha(theme::accent(), 0.16), theme::lerp(theme::accent(), Color32::WHITE, 0.12 * ph), hover) };
+        p.rect_filled(play, theme::r(21), fill);
+        let icon = if busy { theme::dim() } else { theme::lerp(theme::accent_text(), theme::on(theme::accent()), hover) };
+        let c = play.center() + vec2(1.5, 0.0);
+        p.add(egui::Shape::convex_polygon(vec![c + vec2(-5.0, -7.0), c + vec2(7.0, 0.0), c + vec2(-5.0, 7.0)], icon, egui::Stroke::NONE));
+
+        let glass = |n: f32, id: &str, tip: &str, draw: &dyn Fn(&egui::Painter, egui::Pos2, Color32)| {
+            let r = Rect::from_center_size(pos2(rect.right() - 27.0 - 36.0 * n, rect.top() + 27.0), vec2(30.0, 30.0));
+            let b = ui.interact(r, resp.id.with(id), Sense::click()).on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
+            let h = ui.ctx().animate_bool_with_time(b.id, b.hovered(), 0.1);
+            p.rect_filled(r, theme::r(15), theme::alpha(Color32::BLACK, 0.4 + 0.3 * h));
+            draw(p, r.center(), theme::alpha(Color32::WHITE, 0.75 + 0.25 * h));
+            b
+        };
+        let more = glass(0.0, "more", t("Więcej"), &|p, c, col| {
+            for x in [-5.0, 0.0, 5.0] {
+                p.circle_filled(c + vec2(x, 0.0), 1.7, col);
             }
-            p.text(play.center() + vec2(1.0, 0.0), Align2::CENTER_CENTER, "▶", egui::FontId::proportional(14.0), theme::alpha(theme::on(theme::accent()), hover));
+        });
+        let copy = glass(1.0, "copy", t("Kopiuj instancję"), &copy_icon);
+        let open_menu = more.clicked() || resp.secondary_clicked();
+
+        let popup = resp.id.with("menu");
+        if open_menu {
+            ui.memory_mut(|m| m.toggle_popup(popup));
         }
-        if play_resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !busy {
-            self.launch(&inst.id);
+        let mut open_details = None;
+        egui::popup_below_widget(ui, popup, &more, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+            ui.set_min_width(190.0);
+            let mut item = |label: &str, enabled: bool| {
+                let b = egui::Button::new(RichText::new(label).size(13.5)).frame(false).min_size(vec2(180.0, 28.0));
+                ui.add_enabled(enabled, b).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+            };
+            if item(t("Graj"), !busy) {
+                self.launch(&inst.id);
+            }
+            if item(t("Wybierz"), !selected) {
+                self.select_instance(&inst.id);
+            }
+            if item(t("Kopiuj instancję"), !busy) {
+                self.ask_copy(inst);
+            }
+            if item(t("Otwórz folder"), true) {
+                let _ = open::that(&inst.dir);
+            }
+            if item(t("Zarządzaj"), true) {
+                open_details = Some(1);
+            }
+        });
+        if copy.clicked() {
+            self.ask_copy(inst);
+        } else if play_resp.clicked() {
+            if !busy {
+                self.launch(&inst.id);
+            }
         } else if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            open_details = Some(0);
+        }
+        if let Some(tab) = open_details {
             self.rename = inst.name.clone();
-            self.instance_tab = 0;
+            self.instance_tab = tab;
             self.go(View::Instance(inst.id.clone()));
+        }
+    }
+
+    /// Okienko „Kopiuj instancję”.
+    pub fn copy_modal(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.copy.take() else { return };
+        let (playing, busy) = {
+            let s = self.shared();
+            (s.child.is_some() || s.second.is_some(), s.busy())
+        };
+        let size = *d.size.lock().unwrap();
+        let (mut keep, mut start) = (true, false);
+        let modal = egui::Modal::new(egui::Id::new("copy_instance")).frame(theme::card_frame().fill(theme::surface()).corner_radius(theme::r(24)).inner_margin(egui::Margin::same(26)));
+        let response = modal.show(ctx, |ui| {
+            crate::app::modal_body(ui, 440.0, |ui| {
+                ui.label(RichText::new(t("Kopiuj instancję")).font(theme::bold(22.0)).color(theme::strong()));
+                ui.label(RichText::new(t("Kopia ma te same mody, paczki i ustawienia. Oryginał zostaje bez zmian.")).color(theme::muted()));
+                ui.add_space(12.0);
+                ui.label(RichText::new(t("Nazwa kopii")).font(theme::semibold(13.0)));
+                theme::text_field(ui, &mut d.name, &d.inst.name, ui.available_width() - 20.0);
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    theme::toggle(ui, &mut d.worlds);
+                    ui.label(t("Skopiuj też światy"));
+                    if let Some((_, worlds)) = size {
+                        ui.label(RichText::new(file_size(worlds)).color(theme::dim()));
+                    }
+                });
+                ui.add_space(6.0);
+                let info = match size {
+                    Some((base, worlds)) => format!("{} {}", t("Kopia zajmie:"), file_size(base + if d.worlds { worlds } else { 0 })),
+                    None => t("Liczę rozmiar…").to_string(),
+                };
+                ui.label(RichText::new(info).size(12.5).color(theme::muted()));
+                let blocked = d.worlds && playing;
+                if blocked {
+                    ui.label(RichText::new(t("Gra jest włączona. Zamknij ją albo kopiuj bez światów, żeby świat się nie zepsuł.")).size(12.5).color(theme::WARN));
+                }
+                ui.add_space(16.0);
+                ui.horizontal(|ui| {
+                    let ready = !busy && !blocked && !d.name.trim().is_empty();
+                    start = ui.add_enabled_ui(ready, |ui| theme::primary(ui, t("Kopiuj"), vec2(130.0, 40.0))).inner.clicked() && ready;
+                    if theme::secondary(ui, t("Anuluj")).clicked() {
+                        keep = false;
+                    }
+                });
+            })
+        });
+        if start {
+            self.start_copy(d.inst, d.name, d.worlds);
+        } else if keep && !response.should_close() {
+            self.copy = Some(d);
         }
     }
 
@@ -221,8 +352,7 @@ impl NyxApp {
             (s.versions.clone(), s.fabric_loaders.clone())
         };
         let modal = egui::Modal::new(egui::Id::new("new_instance")).frame(theme::card_frame().fill(theme::surface()).corner_radius(theme::r(24)).inner_margin(egui::Margin::same(26)));
-        let response = modal.show(ctx, |ui| {
-            ui.set_width(440.0);
+        let response = modal.show(ctx, |ui| crate::app::modal_body(ui, 440.0, |ui| {
             ui.label(RichText::new(t("Nowa instancja")).font(theme::bold(22.0)).color(theme::strong()));
             ui.label(RichText::new(t("Wybierz wersję i loader. Pobieranie zacznie się przy pierwszym uruchomieniu.")).color(theme::muted()));
             ui.add_space(12.0);
@@ -230,7 +360,7 @@ impl NyxApp {
             let Some(versions) = versions else {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Pobieranie listy wersji…");
+                    ui.label(t("Pobieranie listy wersji…"));
                 });
                 return;
             };
@@ -247,7 +377,7 @@ impl NyxApp {
 
             ui.label(RichText::new(t("Nazwa")).font(theme::semibold(13.0)));
             let hint = self.new_version.clone();
-            theme::text_field(ui, &mut self.new_name, &hint, 440.0);
+            theme::text_field(ui, &mut self.new_name, &hint, ui.available_width() - 20.0);
             ui.add_space(6.0);
 
             ui.label(RichText::new(t("Wersja Minecrafta")).font(theme::semibold(13.0)));
@@ -298,7 +428,7 @@ impl NyxApp {
                     self.show_new_instance = false;
                 }
             });
-        });
+        }));
         if response.should_close() {
             self.show_new_instance = false;
         }
@@ -312,62 +442,59 @@ impl NyxApp {
             return;
         };
         let busy = self.shared().busy();
-        let full = ui.max_rect();
         let color = theme::hash_color(&inst.mc_version);
+        let tab_now = self.instance_tab;
+        egui::ScrollArea::vertical().id_salt(("instance", id, tab_now)).auto_shrink([false; 2]).show(ui, |ui| {
+            // baner z krajobrazem instancji, przewija się razem ze stroną
+            let banner = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), 230.0));
+            crate::scenes::paint_faded(ui.ctx(), ui.painter(), banner, &inst.id, if theme::palette().light { 0.4 } else { 0.6 });
+            crate::app::page(ui, |ui| self.instance_page(ui, &inst, color, busy));
+        });
+    }
 
-        // baner
-        let banner = Rect::from_min_size(full.min, vec2(full.width(), 170.0));
-        let mut mesh = egui::Mesh::default();
-        for (pos, c) in [
-            (banner.left_top(), theme::alpha(color, 0.42)),
-            (banner.right_top(), theme::alpha(theme::accent(), 0.36)),
-            (banner.right_bottom(), Color32::TRANSPARENT),
-            (banner.left_bottom(), Color32::TRANSPARENT),
-        ] {
-            mesh.colored_vertex(pos, c);
+    fn instance_page(&mut self, ui: &mut egui::Ui, inst: &Instance, color: Color32, busy: bool) {
+        if theme::secondary(ui, t("‹  Wersje")).clicked() {
+            self.go(View::Versions);
         }
-        mesh.add_triangle(0, 1, 2);
-        mesh.add_triangle(0, 2, 3);
-        ui.painter().add(egui::Shape::mesh(mesh));
-
-        crate::app::page(ui, |ui| {
-            if ui.add(egui::Button::new(RichText::new(t("‹  Wersje")).color(theme::muted())).frame(false)).clicked() {
-                self.go(View::Versions);
-            }
-            ui.add_space(30.0);
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(RichText::new(&inst.name).font(theme::bold(34.0)).color(theme::strong()));
-                    ui.horizontal(|ui| {
-                        theme::chip(ui, &inst.mc_version, color);
-                        theme::chip(ui, &inst.loader.label(), theme::accent());
-                        theme::chip(ui, &format!("⏱ {}", super::play_time(inst.play_time_secs)), theme::muted());
-                    });
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_enabled_ui(!busy, |ui| {
-                        if theme::primary(ui, t("▶   GRAJ"), vec2(160.0, 46.0)).clicked() {
-                            self.launch(&inst.id);
-                        }
-                    });
-                    if theme::icon_button(ui, "📁", false, t("Folder")).clicked() {
-                        let _ = open::that(&inst.dir);
-                    }
+        ui.add_space(26.0);
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.set_max_width((ui.available_width() - 270.0).max(180.0));
+                ui.add(egui::Label::new(RichText::new(&inst.name).font(theme::bold(34.0)).color(theme::strong())).truncate());
+                ui.horizontal(|ui| {
+                    theme::chip(ui, &inst.mc_version, color);
+                    theme::chip(ui, &inst.loader.label(), theme::accent());
+                    theme::chip(ui, &format!("⏱ {}", super::play_time(inst.play_time_secs)), theme::muted());
                 });
             });
-            ui.add_space(18.0);
-
-            let mut tab = self.instance_tab;
-            theme::segmented(ui, &mut tab, &[(0u8, t("Mody")), (2, t("Paczki zasobów")), (1, t("Zarządzaj"))]);
-            self.instance_tab = tab;
-            ui.add_space(10.0);
-
-            match tab {
-                0 => self.instance_mods(ui, &inst),
-                2 => self.instance_packs(ui, &inst),
-                _ => self.instance_manage(ui, &inst),
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add_enabled_ui(!busy, |ui| {
+                    if theme::primary(ui, t("▶   GRAJ"), vec2(150.0, 46.0)).clicked() {
+                        self.launch(&inst.id);
+                    }
+                });
+                if theme::icon_button(ui, "📁", false, t("Folder")).clicked() {
+                    let _ = open::that(&inst.dir);
+                }
+                let copy = theme::icon_button(ui, "", false, t("Kopiuj instancję"));
+                copy_icon(ui.painter(), copy.rect.center(), if copy.hovered() { theme::strong() } else { theme::muted() });
+                if copy.clicked() {
+                    self.ask_copy(inst);
+                }
+            });
         });
+        ui.add_space(18.0);
+
+        let mut tab = self.instance_tab;
+        theme::segmented(ui, &mut tab, &[(0u8, t("Mody")), (2, t("Paczki zasobów")), (1, t("Zarządzaj"))]);
+        self.instance_tab = tab;
+        ui.add_space(10.0);
+
+        match tab {
+            0 => self.instance_mods(ui, inst),
+            2 => self.instance_packs(ui, inst),
+            _ => self.instance_manage(ui, inst),
+        }
     }
 
     fn instance_mods(&mut self, ui: &mut egui::Ui, inst: &Instance) {
@@ -397,7 +524,7 @@ impl NyxApp {
 
         let mods = self.installed_mods(inst).to_vec();
         let mut changed = false;
-        egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+        {
             if mods.is_empty() {
                 ui.add_space(20.0);
                 ui.label(RichText::new(t("Brak modów. Kliknij „Dodaj mody”.")).color(theme::muted()));
@@ -478,7 +605,7 @@ impl NyxApp {
                     });
                 ui.add_space(4.0);
             }
-        });
+        }
         if changed {
             self.mods_for = None;
         }
@@ -521,7 +648,7 @@ impl NyxApp {
         let list = self.installed_packs(inst).to_vec();
         let active = list.iter().filter(|p| p.enabled).count();
         let mut changed = false;
-        egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+        {
             if list.is_empty() {
                 ui.add_space(20.0);
                 ui.label(RichText::new(t("Brak paczek. Kliknij „Dodaj paczki” albo wrzuć .zip do folderu paczek.")).color(theme::muted()));
@@ -593,7 +720,7 @@ impl NyxApp {
                     });
                 ui.add_space(4.0);
             }
-        });
+        }
         if changed {
             self.packs_for = None;
         }
@@ -693,9 +820,14 @@ impl NyxApp {
         if apply {
             self.change_instance_version(inst, target);
         }
-        theme::setting_row(ui, "Folder gry", &inst.dir.display().to_string(), |ui| {
+        theme::setting_row(ui, t("Folder gry"), &inst.dir.display().to_string(), |ui| {
             if theme::secondary(ui, t("Otwórz")).clicked() {
                 let _ = open::that(&inst.dir);
+            }
+        });
+        theme::setting_row(ui, t("Kopiuj instancję"), t("Druga taka sama instancja: mody, paczki, ustawienia i (jeśli chcesz) światy."), |ui| {
+            if theme::secondary(ui, t("Kopiuj…")).clicked() {
+                self.ask_copy(inst);
             }
         });
         if inst.loader.modrinth_name().is_some() && nyx_core::nyxmod::supported(&inst.mc_version) {

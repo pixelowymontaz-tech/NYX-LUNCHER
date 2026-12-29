@@ -46,6 +46,14 @@ pub enum SettingsPage {
     About,
 }
 
+pub struct CopyDialog {
+    pub inst: Instance,
+    pub name: String,
+    pub worlds: bool,
+    /// Rozmiar bez światów i samych światów – liczony w tle.
+    pub size: Arc<Mutex<Option<(u64, u64)>>>,
+}
+
 #[derive(Clone)]
 pub enum LoginState {
     Idle,
@@ -171,6 +179,8 @@ pub struct NyxApp {
     pub new_fabric: bool,
     pub new_fabric_version: String,
     pub show_new_instance: bool,
+    /// Otwarte okienko kopiowania instancji.
+    pub copy: Option<CopyDialog>,
     pub version_filter: String,
     pub offline_name: String,
     pub mod_query: String,
@@ -253,6 +263,7 @@ impl NyxApp {
             new_fabric: true,
             new_fabric_version: String::new(),
             show_new_instance: false,
+            copy: None,
             version_filter: String::new(),
             offline_name: String::new(),
             mod_query: String::new(),
@@ -670,6 +681,38 @@ impl NyxApp {
             } else {
                 s.notify(format!("Zaimportowano {} – {ok} modów, {} bez wersji dla {version}", inst.name, failed.len()), true);
             }
+            Ok(())
+        });
+    }
+
+    /// Otwórz okienko kopiowania instancji.
+    pub fn ask_copy(&mut self, inst: &Instance) {
+        let size = Arc::new(Mutex::new(None));
+        let (slot, src, ctx) = (size.clone(), inst.clone(), self.ctx.clone());
+        std::thread::spawn(move || {
+            let s = instance::copy_size(&src);
+            *slot.lock().unwrap() = Some(s);
+            ctx.request_repaint();
+        });
+        self.copy = Some(CopyDialog { inst: inst.clone(), name: format!("{} – {}", inst.name, t("kopia")), worlds: true, size });
+    }
+
+    /// Kopiuj instancję w tle i wybierz gotową kopię.
+    pub fn start_copy(&mut self, src: Instance, name: String, worlds: bool) {
+        {
+            let mut s = self.shared();
+            if s.busy() {
+                return;
+            }
+            s.task = Some(Task { title: format!("{}: {}", t("Kopiowanie"), src.name), stage: t("Kopiowanie plików").into(), done: 0, total: 0, instance: None });
+        }
+        let (paths, sink) = (self.paths.clone(), self.sink());
+        self.spawn(move |_, shared, _| {
+            let inst = instance::duplicate(&paths, &src, &name, worlds, &sink)?;
+            let mut s = shared.lock().unwrap();
+            s.task = None;
+            s.notify(format!("{} {}", t("Skopiowano:"), inst.name), false);
+            s.select = Some(inst.id);
             Ok(())
         });
     }
@@ -1101,6 +1144,9 @@ impl NyxApp {
                 // lewo: logo
                 ui.horizontal_centered(|ui| {
                     theme::logo(ui, 30.0);
+                    if full.width() < 760.0 {
+                        return;
+                    }
                     ui.label(RichText::new(t("NYX")).font(theme::bold(20.0)).color(theme::strong()));
                     ui.label(RichText::new(t("client")).font(theme::semibold(14.0)).color(theme::muted()));
                 });
@@ -1118,7 +1164,7 @@ impl NyxApp {
                     .map(|(l, _)| ui.fonts(|f| f.layout_no_wrap(l.to_string(), font.clone(), Color32::WHITE).size().x) + 34.0)
                     .collect();
                 let total: f32 = widths.iter().sum::<f32>() + 6.0 * (tabs.len() as f32 - 1.0) + 8.0;
-                let bar = Rect::from_center_size(full.center(), vec2(total, 40.0));
+                let bar = Rect::from_center_size(full.center() - vec2(if full.width() < 760.0 { 42.0 } else { 0.0 }, 0.0), vec2(total, 40.0));
                 ui.painter().rect_filled(bar, theme::r(20), theme::card());
                 theme::stroke_rect(ui.painter(), bar, 20, egui::Stroke::new(1.0_f32, theme::border()));
                 let mut x = bar.left() + 4.0;
@@ -1362,6 +1408,7 @@ impl eframe::App for NyxApp {
                 View::Console => self.console_view(ui),
             }
         });
+        self.copy_modal(ctx);
         self.floating_task(ctx);
         self.news_modal(ctx);
         self.update_banner(ctx);
@@ -1372,6 +1419,19 @@ impl eframe::App for NyxApp {
 /// Tło kapsułek nad treścią (powiadomienia, postęp): prawie kryjące, żeby tekst był czytelny.
 fn island_fill() -> Color32 {
     theme::alpha(theme::surface(), if theme::pixel() { 1.0 } else { 0.95 })
+}
+
+/// Strona, która cała się przewija – w małym oknie nic nie jest ucięte. `salt`: osobne położenie dla każdej strony.
+pub fn scroll_page<R>(ui: &mut egui::Ui, salt: impl std::hash::Hash, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    egui::ScrollArea::vertical().id_salt(salt).auto_shrink([false; 2]).show(ui, |ui| page(ui, add)).inner
+}
+
+/// Treść okienka: gdy nie mieści się w oknie launchera, przewija się.
+pub fn modal_body<R>(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let screen = ui.ctx().screen_rect();
+    ui.set_width(width.min(screen.width() - 90.0));
+    let h = (screen.height() - 90.0).max(200.0);
+    egui::ScrollArea::vertical().auto_shrink([false, true]).max_height(h).min_scrolled_height(h).show(ui, add).inner
 }
 
 /// Wspólny margines stron.

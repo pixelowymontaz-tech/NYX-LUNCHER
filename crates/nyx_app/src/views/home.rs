@@ -20,6 +20,17 @@ impl NyxApp {
     }
 
     pub fn home_view(&mut self, ui: &mut egui::Ui) {
+        // przy niskim oknie strona ma stałą wysokość i się przewija
+        let view = ui.max_rect();
+        let height = view.height().max(if self.instances.len() > 1 { 520.0 } else { 390.0 });
+        self.home_model.wheel = height <= view.height() + 0.5;
+        egui::ScrollArea::vertical().id_salt("home").auto_shrink([false; 2]).show(ui, |ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(view.width(), height), Sense::hover());
+            ui.allocate_new_ui(UiBuilder::new().max_rect(rect), |ui| self.home_content(ui));
+        });
+    }
+
+    fn home_content(&mut self, ui: &mut egui::Ui) {
         let full = ui.max_rect();
         let time = ui.input(|i| i.time);
         let strip_h = if self.instances.len() > 1 { 150.0 } else { 0.0 };
@@ -114,7 +125,8 @@ impl NyxApp {
                     theme::chip(ui, &format!("⏱ {}", super::play_time(inst.play_time_secs)), theme::muted());
                 });
                 ui.add_space(2.0);
-                ui.label(RichText::new(&inst.name).font(theme::bold(46.0)).color(theme::strong()));
+                let size = if info.width() < 480.0 { 34.0 } else { 46.0 };
+                ui.add(egui::Label::new(RichText::new(&inst.name).font(theme::bold(size)).color(theme::strong())).truncate());
                 let label = if inst.last_played.is_some() { t("Ostatnio grane") } else { t("Gotowe do gry") };
                 ui.label(RichText::new(label).font(theme::semibold(14.0)).color(theme::accent_text()));
             }
@@ -138,7 +150,7 @@ impl NyxApp {
                     ui.horizontal(|ui| {
                         for inst in list {
                             let active = Some(&inst.id) == selected_id.as_ref();
-                            let (rect, resp) = ui.allocate_exact_size(vec2(216.0, 88.0), Sense::click());
+                            let (rect, resp) = ui.allocate_exact_size(vec2(248.0, 88.0), Sense::click());
                             let hover = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
                             let lift = theme::spring(ui.ctx(), resp.id.with("lift"), if resp.hovered() { 1.0 } else { 0.0 });
                             let rect = rect.translate(vec2(0.0, 3.0 - 3.0 * lift));
@@ -146,11 +158,13 @@ impl NyxApp {
                             p.rect_filled(rect, theme::r(18), theme::lerp(theme::card(), theme::card_hi(), hover));
                             let stroke = if active { egui::Stroke::new(1.5_f32, theme::accent()) } else { egui::Stroke::new(1.0_f32, theme::border()) };
                             theme::stroke_rect(p, rect, 18, stroke);
-                            let stripe = Rect::from_min_size(rect.min + vec2(14.0, 16.0), vec2(4.0, rect.height() - 32.0));
-                            p.rect_filled(stripe, theme::r(2), theme::hash_color(&inst.mc_version));
-                            p.text(rect.min + vec2(30.0, 22.0), Align2::LEFT_CENTER, &inst.name, theme::semibold(14.0), theme::strong());
-                            p.text(rect.min + vec2(30.0, 44.0), Align2::LEFT_CENTER, format!("{}  ·  {}", inst.mc_version, inst.loader.label()), egui::FontId::proportional(12.0), theme::muted());
-                            p.text(rect.min + vec2(30.0, 63.0), Align2::LEFT_CENTER, super::ago(inst.last_played), egui::FontId::proportional(11.0), theme::dim());
+                            let thumb = Rect::from_min_size(rect.min + vec2(10.0, 10.0), vec2(68.0, rect.height() - 20.0));
+                            crate::scenes::paint(ui.ctx(), p, thumb, theme::r(12), &inst.id, Color32::WHITE);
+                            // tekst nie wychodzi poza kafelek
+                            let p = &p.with_clip_rect(p.clip_rect().intersect(rect.shrink(8.0)));
+                            p.text(rect.min + vec2(90.0, 22.0), Align2::LEFT_CENTER, &inst.name, theme::semibold(14.0), theme::strong());
+                            p.text(rect.min + vec2(90.0, 44.0), Align2::LEFT_CENTER, format!("{}  ·  {}", inst.mc_version, inst.loader.label()), egui::FontId::proportional(12.0), theme::muted());
+                            p.text(rect.min + vec2(90.0, 63.0), Align2::LEFT_CENTER, super::ago(inst.last_played), egui::FontId::proportional(11.0), theme::dim());
                             if hover > 0.01 {
                                 let c = pos2(rect.right() - 26.0, rect.center().y);
                                 p.circle_filled(c, 15.0, theme::alpha(theme::accent(), hover));

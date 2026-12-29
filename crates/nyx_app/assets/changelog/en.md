@@ -1,3 +1,10 @@
+## 1.0.46 Copying installations and a nicer launcher
+- Fixed the game closing when opening capes and near players who wear the newer capes
+- Copying installations: one click makes a second identical one with mods, packs and settings, and you can take worlds along or skip them
+- Everything in the launcher can be scrolled, so full screen isn't needed, and the window can be much smaller
+- Every installation has its own pixel landscape cover
+- New installation tiles: a play button, copying and a menu under the three dots or the right mouse button
+
 ## 1.0.45 93 capes, glass puddle and light updates
 - 76 new capes, 93 in total: Saturn, eclipse, phoenix, wolf, dragon eye, koi, volcano, neon city, stained glass and many more
 - Categories in the cape gallery: space, nature, creatures, emblems, magic, tech and patterns

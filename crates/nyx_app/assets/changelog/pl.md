@@ -1,3 +1,10 @@
+## 1.0.46 Kopiowanie instalacji i ładniejszy launcher
+- Naprawiono wyłączanie się gry przy otwieraniu peleryn i przy graczach, którzy noszą nowsze peleryny
+- Kopiowanie instalacji: jednym kliknięciem powstaje druga taka sama z modami, paczkami i ustawieniami, a światy możesz zabrać albo pominąć
+- Wszystko w launcherze da się przewijać, więc nie potrzeba pełnego ekranu, a okno może być dużo mniejsze
+- Każda instalacja ma własną pikselową okładkę z krajobrazem
+- Nowe kafelki instalacji: przycisk graj, kopiowanie i menu pod trzema kropkami albo prawym przyciskiem myszy
+
 ## 1.0.45 93 peleryny, szklana kałuża i lekkie aktualizacje
 - 76 nowych peleryn, razem 93: Saturn, zaćmienie, feniks, wilk, smocze oko, karpie koi, wulkan, neonowe miasto, witraż i wiele innych
 - Kategorie w galerii peleryn: kosmos, natura, stworzenia, znaki, magia, technika i wzory

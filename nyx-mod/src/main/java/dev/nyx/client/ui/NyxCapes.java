@@ -59,8 +59,8 @@ public final class NyxCapes {
         th.setPriority(Thread.MIN_PRIORITY);
         return th;
     });
-    private static final int[][] READY = new int[64][];
-    private static final boolean[] PENDING = new boolean[64];
+    private static final int[][] READY = new int[IDS.length][];
+    private static final boolean[] PENDING = new boolean[IDS.length];
     /** Wolne bufory klatek do ponownego użycia (bez śmieci co klatkę). */
     private static final int[][] SPARE = new int[IDS.length][];
     private static final Identifier[] TEX = new Identifier[IDS.length];

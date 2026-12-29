@@ -10,7 +10,9 @@ impl NyxApp {
     pub fn settings_view(&mut self, ui: &mut egui::Ui, page: SettingsPage) {
         let before = self.settings.clone();
         let full = ui.max_rect();
-        let nav_w = 220.0;
+        // w wąskim oknie menu to same ikony
+        let slim = full.width() < 820.0;
+        let nav_w = if slim { 62.0 } else { 220.0 };
         // menu jako osobna tafla szkła z odstępem od krawędzi
         let nav = Rect::from_min_max(full.min + vec2(22.0, 8.0), pos2(full.left() + 22.0 + nav_w, (full.top() + 8.0 + 366.0).min(full.bottom() - 22.0)));
         ui.painter().rect_filled(nav, theme::r(22), theme::card());
@@ -18,10 +20,13 @@ impl NyxApp {
 
         // ── menu ustawień ──
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(nav.shrink2(vec2(10.0, 16.0))), |ui| {
-            ui.horizontal(|ui| {
-                ui.add_space(6.0);
-                ui.label(RichText::new(t("Ustawienia")).font(theme::bold(18.0)).color(theme::strong()));
-            });
+            egui::ScrollArea::vertical().id_salt("settings_nav").auto_shrink([false; 2]).show(ui, |ui| {
+            if !slim {
+                ui.horizontal(|ui| {
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(t("Ustawienia")).font(theme::bold(18.0)).color(theme::strong()));
+                });
+            }
             ui.add_space(4.0);
             // znacznik strony przesuwa się na sprężynie
             let order = [SettingsPage::Appearance, SettingsPage::Nyx, SettingsPage::Minecraft, SettingsPage::Java, SettingsPage::Launcher, SettingsPage::Accounts, SettingsPage::About];
@@ -50,19 +55,23 @@ impl NyxApp {
                 }
                 let color = if active { theme::accent_text() } else { theme::lerp(theme::muted(), theme::strong(), h) };
                 ui.painter().text(rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, icon, egui::FontId::proportional(15.0), color);
-                ui.painter().text(rect.left_center() + vec2(42.0, 0.0), Align2::LEFT_CENTER, label, theme::semibold(14.0), color);
+                if !slim {
+                    ui.painter().text(rect.left_center() + vec2(42.0, 0.0), Align2::LEFT_CENTER, label, theme::semibold(14.0), color);
+                }
+                let resp = if slim { resp.on_hover_text(label) } else { resp };
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.go(View::Settings(p));
                 }
             }
+            });
         });
 
         // ── treść ──
         let content = Rect::from_min_max(pos2(nav.right() - 4.0, full.top()), full.max);
         ui.allocate_new_ui(egui::UiBuilder::new().max_rect(content), |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false; 2]).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt(("settings", page as u8)).auto_shrink([false; 2]).show(ui, |ui| {
                 crate::app::page(ui, |ui| {
-                    ui.set_max_width(780.0);
+                    ui.set_max_width(ui.available_width().min(780.0));
                     match page {
                         SettingsPage::Appearance => self.settings_appearance(ui),
                         SettingsPage::Nyx => self.settings_nyx(ui),

@@ -14,7 +14,7 @@ impl NyxApp {
         let skin = self.skin_for(account.as_ref());
 
         // ── panel boczny ──
-        let panel_w = 360.0;
+        let panel_w = (full.width() * 0.45).clamp(300.0, 360.0);
         let panel = Rect::from_min_max(pos2(full.right() - panel_w - 34.0, full.top() + 28.0), pos2(full.right() - 34.0, full.bottom() - 28.0));
         let stage = Rect::from_min_max(full.min + vec2(34.0, 20.0), pos2(panel.left() - 20.0, full.bottom() - 20.0));
 
@@ -42,7 +42,8 @@ impl NyxApp {
                 .inner_margin(egui::Margin::same(22))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.set_min_height(ui.available_height());
+                    ui.set_height(ui.available_height());
+                    egui::ScrollArea::vertical().id_salt("wardrobe").auto_shrink([false; 2]).show(ui, |ui| {
                     ui.label(RichText::new(t("Garderoba")).font(theme::bold(26.0)).color(theme::strong()));
                     ui.add_space(6.0);
 
@@ -110,6 +111,7 @@ impl NyxApp {
                         ui.add_space(6.0);
                         ui.label(RichText::new(t("To konto nie ma peleryny.")).size(12.0).color(theme::dim()));
                     }
+                    });
                 });
         });
     }
