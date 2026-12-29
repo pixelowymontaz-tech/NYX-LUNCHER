@@ -1,3 +1,10 @@
+## 1.0.45 93 peleryny, szklana kałuża i lekkie aktualizacje
+- 76 nowych peleryn, razem 93: Saturn, zaćmienie, feniks, wilk, smocze oko, karpie koi, wulkan, neonowe miasto, witraż i wiele innych
+- Kategorie w galerii peleryn: kosmos, natura, stworzenia, znaki, magia, technika i wzory
+- Szklana kałuża zamiast bańki: leży na ziemi, płynie za tobą i rozciąga się, gdy biegniesz
+- Launcher waży kilka razy mniej, więc kolejne aktualizacje pobierają się dużo szybciej
+- Animowane peleryny mniej obciążają procesor, a wzory rysują się w tle dopiero wtedy, gdy są potrzebne
+
 ## 1.0.44 Szklana bańka, kółka skoku i free look
 - Szklana bańka: szkło wokół postaci, które załamuje obraz, rozciąga się, gdy chodzisz, i sprężyście wraca do kształtu
 - Ustawienia bańki: rozmiar, rozciąganie, sprężystość, kolor, tęczowy połysk, także u innych graczy

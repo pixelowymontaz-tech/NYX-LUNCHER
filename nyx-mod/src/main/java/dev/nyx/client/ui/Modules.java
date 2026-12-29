@@ -92,7 +92,7 @@ public final class Modules {
             new Module("nametags", "icon_tag", "player", () -> c().nametags, v -> c().nametags = v),
             new Module("target", "icon_card", "player", () -> c().target, v -> c().target = v),
             new Module("healthtags", "icon_heart", "player", () -> c().healthTags, v -> c().healthTags = v),
-            new Module("bubble", "icon_bubble", "player", () -> c().bubble, v -> c().bubble = v),
+            new Module("bubble", "icon_puddle", "player", () -> c().bubble, v -> c().bubble = v),
             new Module("freelook", "icon_eye", "player", () -> c().freelook, v -> c().freelook = v),
             new Module("hand", "icon_sword", "player", () -> c().vm, v -> c().vm = v),
             new Module("hearts", "icon_heart_edit", "ui", () -> c().customHearts, v -> c().customHearts = v),

@@ -124,8 +124,8 @@ public final class MenuConfig {
     public boolean jumpCircles = false, jcOthers = false, jcWall = true, jcSparks = true;
     public int jcStyle = 0, jcWhen = 0, jcColorMode = 1, jcColor = 0xFFF472B6, jcColor2 = 0xFF818CF8;
     public float jcSize = 0.4f, jcTime = 0.4f, jcGlow = 0.6f, jcSpin = 0.7f;
-    /** Szklana bańka wokół postaci. */
-    public boolean bubble = false, buAlways = false, buFirst = true, buOthers = false;
+    /** Szklana kałuża pod nogami (buMove – tylko w ruchu). */
+    public boolean bubble = false, buMove = false, buOthers = false;
     public int buColor = 0xFF7DD3FC;
     public float buSize = 0.4f, buStretch = 0.6f, buWobble = 0.5f, buFilm = 0.5f, buStrength = 0.9f;
     /** Free look (domyślnie lewy Alt). */

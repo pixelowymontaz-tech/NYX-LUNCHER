@@ -62,43 +62,47 @@ public final class GlassLook {
         }
     }
 
-    // ── bańka ──
+    // ── kałuża i szklane kółka ──
 
-    private static RenderType bubble;
-    private static boolean bubbleFailed;
+    private static final RenderType[] LIQUID = new RenderType[2];
+    private static boolean liquidFailed;
 
-    /** Po całym świecie z postaciami, więc przez bańkę widać też gracza w środku. */
+    /** Po całym świecie z postaciami. */
     static void afterWorld(Runnable r) {
         net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(ctx -> r.run());
     }
 
     static boolean ready() {
-        return !bubbleFailed && !Wet.shaderPack();
+        return !liquidFailed && !Wet.shaderPack();
     }
 
-    /** Narysuj od razu powierzchnie ze szkła bańki. */
-    static void bubble(java.util.function.Consumer<com.mojang.blaze3d.vertex.VertexConsumer> build) {
+    /** Narysuj od razu: kałuża albo szklane kółka; fresh – najpierw skopiuj obraz. */
+    static void liquid(boolean pool, boolean fresh, java.util.function.Consumer<com.mojang.blaze3d.vertex.VertexConsumer> build) {
         try {
-            WetPass.sky(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-            SceneCopy.grab();
-            if (bubble == null) bubble = new Glass();
+            if (fresh) {
+                WetPass.sky(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+                SceneCopy.grab();
+            }
+            int i = pool ? 1 : 0;
+            if (LIQUID[i] == null) LIQUID[i] = new Glass(pool ? "puddle" : "bubble", pool ? PUDDLE : BUBBLE);
             var b = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
             build.accept(b);
             var mesh = b.build();
-            if (mesh != null) bubble.draw(mesh);
+            if (mesh != null) LIQUID[i].draw(mesh);
         } catch (Throwable e) {
-            bubbleFailed = true;
-            System.err.println("[Nyx] Szklana bańka: " + e);
+            liquidFailed = true;
+            System.err.println("[Nyx] Szklana kałuża: " + e);
         }
     }
 
     private static final ShaderProgram BUBBLE = new ShaderProgram(ResourceLocation.fromNamespaceAndPath("nyx", "core/bubble"), DefaultVertexFormat.NEW_ENTITY, ShaderDefines.EMPTY);
+    private static final ShaderProgram PUDDLE = new ShaderProgram(ResourceLocation.fromNamespaceAndPath("nyx", "core/puddle"), DefaultVertexFormat.NEW_ENTITY, ShaderDefines.EMPTY);
 
     private static final class Glass extends RenderType {
-        /** Bańka: bez zapisu głębi, żeby nie wycinała chmur i deszczu za sobą. */
-        Glass() {
-            super("nyx_bubble", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false, () -> {
-                RenderSystem.setShader(BUBBLE);
+        /** Płynne szkło: bez zapisu głębi, żeby nie wycinało chmur i deszczu za sobą. */
+        Glass(String name, ShaderProgram shader) {
+            super("nyx_" + name, DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, false, () -> {
+                RenderSystem.setShader(shader);
                 RenderSystem.setShaderTexture(0, SceneCopy.id());
                 RenderSystem.setShaderTexture(3, Wet.env().getId());
                 RenderSystem.disableBlend();

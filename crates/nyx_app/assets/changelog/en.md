@@ -1,3 +1,10 @@
+## 1.0.45 93 capes, glass puddle and light updates
+- 76 new capes, 93 in total: Saturn, eclipse, phoenix, wolf, dragon eye, koi, volcano, neon city, stained glass and many more
+- Categories in the cape gallery: space, nature, creatures, emblems, magic, tech and patterns
+- Glass puddle instead of the bubble: it lies on the ground, flows after you and stretches as you run
+- The launcher is several times smaller, so future updates download much faster
+- Animated capes use less CPU, and patterns are drawn in the background only when needed
+
 ## 1.0.44 Glass bubble, jump circles and free look
 - Glass bubble: glass around your character that bends the view, stretches as you walk and springs back into shape
 - Bubble settings: size, stretch, wobble, color, rainbow sheen, and other players too

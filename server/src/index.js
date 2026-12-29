@@ -5,7 +5,8 @@
 
 import { MOJANG_KEYS } from "./mojang-keys.js";
 
-const CAPES = ["nyx", "nyxgold", "galaxy", "blackhole", "aurora", "flame", "lava", "ocean", "storm", "matrix", "synthwave", "plasma", "sakura", "sunset", "rainbow", "ice", "carbon"];
+/** Peleryna to sama nazwa wzoru – mod nie rysuje nazw, których nie zna. */
+const CAPE = /^[a-z0-9_]{1,24}$/;
 const MAX_LOOKUP = 100;
 
 function json(body, status = 200) {
@@ -31,7 +32,7 @@ function gear(v) {
 function clean(d) {
   d = d && typeof d === "object" ? d : {};
   return {
-    cape: CAPES.includes(d.cape) ? d.cape : "",
+    cape: typeof d.cape === "string" && CAPE.test(d.cape) ? d.cape : "",
     wings: d.wings === true,
     wgModel: int(d.wgModel, 0, 15, 0),
     wgColor: int(d.wgColor, -2147483648, 2147483647, -8635667),

@@ -3,6 +3,7 @@
 
 use crate::instance::Instance;
 use crate::modrinth;
+use crate::nyxjar;
 use crate::settings::Settings;
 use crate::{stage, Event, Sink};
 use anyhow::Result;
@@ -10,19 +11,9 @@ use reqwest::blocking::Client;
 use serde_json::json;
 use std::fs;
 
-/// Zbudowany mod dla każdej wersji gry (nyx-mod/ → `gradlew build`, starsze: `gradlew build -Pmc=<wersja>`).
-const NYX_JARS: &[(&str, &[u8])] = &[
-    ("1.21.11", include_bytes!("../../../nyx-mod/build/libs/nyx-1.0.0.jar")),
-    ("1.21.4", include_bytes!("../../../nyx-mod/build-1.21.4/libs/nyx-1.0.0.jar")),
-];
 const NYX_FILE: &str = "nyx-1.0.0.jar";
 /// Wersje Minecrafta, dla których mod jest zbudowany.
 pub const SUPPORTED: &[&str] = &["1.21.11", "1.21.4"];
-
-/// Jar moda pasujący do wersji gry.
-fn nyx_jar(mc: &str) -> Option<&'static [u8]> {
-    NYX_JARS.iter().find(|(v, _)| *v == mc).map(|(_, b)| *b)
-}
 
 /// Mody, z których bierze się większość FPS (jak w OneClient).
 pub const PERFORMANCE: &[&str] = &[
@@ -250,14 +241,23 @@ pub fn prepare(client: &Client, inst: &Instance, settings: &Settings, accent: [u
     }
 
     // mod Nyx
-    let nyx = nyx_jar(&inst.mc_version).filter(|_| settings.nyx_mod && !off);
+    let nyx = nyxjar::JARS.iter().find(|e| e.mc == inst.mc_version).filter(|_| settings.nyx_mod && !off);
     if let Some(nyx) = nyx {
-        let _ = fs::remove_file(mods.join(format!("{NYX_FILE}.disabled")));
-        // najpierw rozmiar (bez czytania 17 MB), dopiero przy zgodnym rozmiarze porównanie zawartości
-        let same = fs::metadata(&jar).map(|m| m.len() == nyx.len() as u64).unwrap_or(false) && fs::read(&jar).map(|b| b == nyx).unwrap_or(false);
-        if !same {
-            fs::write(&jar, nyx)?;
-            sink(Event::Log(format!("[Nyx] Mod Nyx dodany do {}", inst.name)));
+        let disabled = mods.join(format!("{NYX_FILE}.disabled"));
+        if !nyxjar::up_to_date(nyx, &jar) {
+            // duże pliki biorą się z poprzedniej wersji moda, tej albo innej instancji
+            let mut sources = vec![jar.clone(), disabled.clone()];
+            for other in inst.dir.parent().and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+                sources.push(other.path().join("mods").join(NYX_FILE));
+            }
+            match nyxjar::install(client, nyx, &jar, &sources, sink) {
+                Ok(()) => sink(Event::Log(format!("[Nyx] Mod Nyx dodany do {}", inst.name))),
+                // bez internetu gra rusza z poprzednią wersją moda
+                Err(e) => sink(Event::Log(format!("[Nyx] UWAGA: nie udało się zaktualizować moda Nyx: {e:#}"))),
+            }
+        }
+        if jar.exists() {
+            let _ = fs::remove_file(disabled);
         }
         if !modrinth::installed_index(inst).contains_key("P7dR8mSH") {
             stage(sink, "Fabric API");

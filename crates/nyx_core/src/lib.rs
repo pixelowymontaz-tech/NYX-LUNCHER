@@ -10,6 +10,7 @@ pub mod launch;
 pub mod manifest;
 pub mod modrinth;
 pub mod net;
+mod nyxjar;
 pub mod nyxmod;
 pub mod options_import;
 pub mod packs;

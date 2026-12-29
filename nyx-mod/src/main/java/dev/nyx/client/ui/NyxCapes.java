@@ -11,14 +11,42 @@ import net.minecraft.resources.Identifier;
  * Część wzorów jest animowana – ich tekstury odświeżamy co tick, ale tylko gdy ktoś je akurat nosi albo widać je w panelu.
  */
 public final class NyxCapes {
-    /** Kolejność = numer zapisany w ustawieniach (nowe tylko na końcu!). */
-    public static final String[] IDS = {"nyx", "galaxy", "flame", "ocean", "aurora", "sunset", "carbon", "rainbow", "ice",
+    /** Pierwsza kolekcja. Kolejność = numer zapisany w ustawieniach (nowe tylko na końcu CapeArt.ALL!). */
+    private static final String[] FIRST = {"nyx", "galaxy", "flame", "ocean", "aurora", "sunset", "carbon", "rainbow", "ice",
             "nyxgold", "blackhole", "lava", "storm", "matrix", "synthwave", "plasma", "sakura"};
-    /** Kolejność w galerii. */
-    public static final int[] ORDER = {0, 9, 1, 10, 4, 2, 11, 3, 12, 13, 14, 15, 16, 5, 7, 8, 6};
-    /** Wzory animowane (reszta jest statyczna). */
+    private static final int[] FIRST_CAT = {0, CapeArt.SPACE, CapeArt.MAGIC, CapeArt.NATURE, CapeArt.SPACE, CapeArt.NATURE, CapeArt.PATTERNS, CapeArt.PATTERNS, CapeArt.NATURE,
+            0, CapeArt.SPACE, CapeArt.NATURE, CapeArt.NATURE, CapeArt.TECH, CapeArt.TECH, CapeArt.MAGIC, CapeArt.NATURE};
+    public static final String[] IDS = new String[FIRST.length + CapeArt.ALL.length];
+    /** Kategorie w galerii (0 = wszystkie). */
+    public static final String[] TABS = {"all", "space", "nature", "beasts", "emblems", "magic", "tech", "patterns"};
+    /** Kolejność w galerii: osobno dla każdej kategorii. */
+    private static final int[][] ORDER = new int[TABS.length][];
+    /** Wzory animowane z pierwszej kolekcji (reszta jest statyczna). */
     private static final java.util.Set<String> ANIMATED = java.util.Set.of("nyx", "nyxgold", "galaxy", "blackhole", "aurora", "flame", "lava",
             "ocean", "storm", "matrix", "synthwave", "plasma", "sakura", "rainbow");
+
+    static {
+        System.arraycopy(FIRST, 0, IDS, 0, FIRST.length);
+        for (int i = 0; i < CapeArt.ALL.length; i++) IDS[FIRST.length + i] = CapeArt.ALL[i].id();
+        java.util.List<Integer> all = new java.util.ArrayList<>(java.util.List.of(0, 9));
+        for (int cat = 1; cat < TABS.length; cat++) {
+            java.util.List<Integer> in = new java.util.ArrayList<>();
+            for (int i = 0; i < IDS.length; i++) if (cat(i) == cat) in.add(i);
+            ORDER[cat] = in.stream().mapToInt(x -> x).toArray();
+            all.addAll(in);
+        }
+        ORDER[0] = all.stream().mapToInt(x -> x).toArray();
+    }
+
+    private static int cat(int i) {
+        return i < FIRST.length ? FIRST_CAT[i] : CapeArt.ALL[i - FIRST.length].cat();
+    }
+
+    /** Numery peleryn w kategorii galerii. */
+    public static int[] order(int tab) {
+        return ORDER[Math.floorMod(tab, ORDER.length)];
+    }
+
     /** Rozdzielczość: statyczne 8× zwykła peleryna 64×32, animowane 4× (przeliczane co klatkę – musi być tanio). */
     private static final int K_STATIC = 8, K_ANIM = 4;
     /** Ile animowanych peleryn odświeżamy na raz (reszta w kolejnych tickach). */
@@ -34,13 +62,12 @@ public final class NyxCapes {
     private static final int[][] READY = new int[64][];
     private static final boolean[] PENDING = new boolean[64];
     /** Wolne bufory klatek do ponownego użycia (bez śmieci co klatkę). */
-    private static final int[][] SPARE = new int[64][];
+    private static final int[][] SPARE = new int[IDS.length][];
     private static final Identifier[] TEX = new Identifier[IDS.length];
     private static final DynamicTexture[] DYN = new DynamicTexture[IDS.length];
     /** Kiedy (tick) tekstura była ostatnio potrzebna – animujemy tylko używane. */
     private static final int[] USED = new int[IDS.length];
     private static int ticks;
-    private static boolean built;
 
     private NyxCapes() {
     }
@@ -48,17 +75,17 @@ public final class NyxCapes {
     /** Tekstura wybranej peleryny albo null (wyłączone / jeszcze nie gotowe). */
     public static Identifier current() {
         MenuConfig c = MenuConfig.get();
-        if (!c.nyxCape || !built) return null;
+        if (!c.nyxCape) return null;
         int i = Math.max(0, Math.min(IDS.length - 1, c.nyxCapeId));
         // w pierwszej osobie własnej peleryny nie widać – nie animujemy jej (chyba że otwarty jest ekwipunek / panel)
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || !mc.options.getCameraType().isFirstPerson()) USED[i] = ticks;
-        return TEX[i];
+        return get(i);
     }
 
     /** Tekstura peleryny po nazwie (od innych graczy) albo null. */
     public static Identifier byId(String id) {
-        if (!built || id == null || id.isEmpty()) return null;
+        if (id == null || id.isEmpty()) return null;
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(id)) return use(i);
         return null;
     }
@@ -67,37 +94,38 @@ public final class NyxCapes {
         return texture(i, true);
     }
 
-    /** Tekstura do podglądu; animate = false – pokaż ostatnią klatkę bez animowania (galeria). */
+    /** Tekstura do podglądu; animate = false – pokaż ostatnią klatkę bez animowania (galeria). Null, dopóki wzór się rysuje. */
     public static Identifier texture(int i, boolean animate) {
-        ensure();
         i = Math.max(0, Math.min(IDS.length - 1, i));
-        return animate ? use(i) : TEX[i];
+        return animate ? use(i) : get(i);
     }
 
     private static int k(int i) {
+        if (i >= FIRST.length) return CapeArt.ALL[i - FIRST.length].anim() == 4 ? K_ANIM : K_STATIC;
         // Nyx: tani wzór, a napis NYX CLIENT potrzebuje pełnej rozdzielczości
         return ANIMATED.contains(IDS[i]) && !IDS[i].startsWith("nyx") ? K_ANIM : K_STATIC;
     }
 
     public static boolean animated(int i) {
-        return ANIMATED.contains(IDS[Math.max(0, Math.min(IDS.length - 1, i))]);
+        i = Math.max(0, Math.min(IDS.length - 1, i));
+        return i >= FIRST.length ? CapeArt.ALL[i - FIRST.length].anim() != 0 : ANIMATED.contains(IDS[i]);
     }
 
     private static Identifier use(int i) {
         USED[i] = ticks;
-        return TEX[i];
+        return get(i);
     }
 
     /** Co tick (wątek renderowania): nowa klatka dla animowanych peleryn, które ktoś nosi albo widać w panelu. */
     public static void tick() {
         ticks++;
         // 10 klatek/s, najwyżej PER_UPDATE peleryn na raz (po kolei), tylko używane
-        if (!built || ticks % 2 != 0 || !MenuConfig.get().nyxCapeAnim) return;
+        if (ticks % 2 != 0 || !MenuConfig.get().nyxCapeAnim) return;
         float t = ticks / 20f;
         int done = 0;
         for (int n = 0; n < IDS.length && done < PER_UPDATE; n++) {
             int i = (rr + n) % IDS.length;
-            if (!ANIMATED.contains(IDS[i]) || ticks - USED[i] > 40) continue;
+            if (TEX[i] == null || ticks - USED[i] > 40 || !animated(i)) continue;
             done++;
             rr = i + 1;
             // gotowa klatka z tła → do tekstury (tanie)
@@ -107,33 +135,71 @@ public final class NyxCapes {
                 READY[i] = null;
             }
             if (buf != null) {
-                NativeImage img = DYN[i].getPixels();
-                int k = k(i), w = 46 * k;
-                for (int y = 0, o = 0; y < 22 * k; y++) for (int x = 0; x < w; x++, o++) if (buf[o] != 0) img.setPixel(x, y, buf[o]);
-                DYN[i].upload();
+                put(i, buf);
                 synchronized (READY) {
                     SPARE[i] = buf;
                 }
             }
             // następna klatka – liczona w tle
-            synchronized (READY) {
-                if (PENDING[i]) continue;
-                PENDING[i] = true;
-            }
-            final int idx = i;
-            WORKER.execute(() -> {
-                int[] spare;
-                synchronized (READY) {
-                    spare = SPARE[idx];
-                    SPARE[idx] = null;
-                }
-                int[] out = frame(idx, t, spare);
-                synchronized (READY) {
-                    READY[idx] = out;
-                    PENDING[idx] = false;
-                }
-            });
+            request(i, t);
         }
+    }
+
+    /** Zleć narysowanie klatki w tle (jeśli ta peleryna już nie czeka). */
+    private static void request(int i, float t) {
+        synchronized (READY) {
+            if (PENDING[i]) return;
+            PENDING[i] = true;
+        }
+        WORKER.execute(() -> {
+            int[] spare;
+            synchronized (READY) {
+                spare = SPARE[i];
+                SPARE[i] = null;
+            }
+            int[] out = null;
+            try {
+                out = frame(i, t, spare);
+            } catch (Throwable e) {
+                System.err.println("[Nyx] Peleryna " + IDS[i] + ": " + e);
+            }
+            synchronized (READY) {
+                READY[i] = out;
+                // po błędzie nie próbuj w kółko
+                PENDING[i] = out == null;
+            }
+        });
+    }
+
+    /** Gotowa klatka → tekstura (wątek renderowania). */
+    private static void put(int i, int[] buf) {
+        NativeImage img = DYN[i].getPixels();
+        int k = k(i), w = 46 * k;
+        for (int y = 0, o = 0; y < 22 * k; y++) for (int x = 0; x < w; x++, o++) if (buf[o] != 0) img.setPixel(x, y, buf[o]);
+        DYN[i].upload();
+    }
+
+    /** Tekstura peleryny; pierwszy raz rysuje się w tle, więc przez chwilę jest null. Tylko wątek renderowania. */
+    private static Identifier get(int i) {
+        if (TEX[i] != null) return TEX[i];
+        int[] buf;
+        synchronized (READY) {
+            buf = READY[i];
+            READY[i] = null;
+        }
+        if (buf == null) {
+            request(i, 0);
+            return null;
+        }
+        int w = 64 * k(i), h = 32 * k(i);
+        DynamicTexture t = C.texture("nyx cape " + IDS[i], w, h);
+        NativeImage img = t.getPixels();
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setPixel(x, y, 0);
+        DYN[i] = t;
+        put(i, buf);
+        Identifier id = Identifier.fromNamespaceAndPath("nyx", "cape/" + IDS[i]);
+        Minecraft.getInstance().getTextureManager().register(id, t);
+        return TEX[i] = id;
     }
 
     public static int width(int i) {
@@ -144,68 +210,47 @@ public final class NyxCapes {
         return 32 * k(Math.max(0, Math.min(IDS.length - 1, i)));
     }
 
-    /** Buduje wszystkie tekstury – tylko na wątku renderowania (start gry, panel). */
-    public static void ensure() {
-        if (built) return;
-        built = true;
-        for (int i = 0; i < IDS.length; i++) {
-            int w = 64 * k(i), h = 32 * k(i);
-            DynamicTexture t = C.texture("nyx cape " + IDS[i], w, h);
-            DYN[i] = t;
-            NativeImage img = t.getPixels();
-            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setPixel(x, y, 0);
-            paint(i, 0);
-            t.upload();
-            TEX[i] = Identifier.fromNamespaceAndPath("nyx", "cape/" + IDS[i]);
-            Minecraft.getInstance().getTextureManager().register(TEX[i], t);
-        }
-    }
-
     /** Klatka jako tablica pikseli obszaru peleryny i elytry (46k × 22k), 0 = puste. */
     private static int[] frame(int i, float t, int[] reuse) {
         time = t;
         int k = k(i), w = 46 * k;
         int[] out = reuse != null && reuse.length == w * 22 * k ? reuse : new int[w * 22 * k];
-        for (int y = 0, o = 0; y < 22 * k; y++) for (int x = 0; x < w; x++, o++) out[o] = pixel(i, x / (float) k, y / (float) k);
+        // wzór liczy się raz, dla przodu (x 1–11, y 1–17); reszta to jego kopie – ok. 6 razy mniej pracy na klatkę
+        for (int y = 0; y < 16 * k; y++) for (int x = 0; x < 10 * k; x++) out[(y + k) * w + x + k] = face(i, (x + 0.5f) / (10f * k), (y + 0.5f) / (16f * k));
+        for (int y = 0; y < 17 * k; y++) {
+            int src = Math.max(y, k) * w, dst = y * w, side = shade(out[src + 6 * k], 0.4f);
+            for (int x = 0; x < 22 * k; x++) {
+                if (y >= k && x >= k && x < 11 * k) continue;
+                // spód peleryny od strony pleców: x 12–22, lustrzany i ciemniejszy; boki i góra: kolor środka
+                out[dst + x] = y >= k && x >= 12 * k ? shade(out[src + k + 22 * k - 1 - x], 0.55f) : side;
+            }
+        }
+        // elytra: x 22–46, y 0–22 – ten sam wzór rozciągnięty (płynnie, bez schodków)
+        for (int y = 0; y < 22 * k; y++) {
+            float sy = Math.max(0, (y + 0.5f) * 16 / 22f - 0.5f);
+            int y0 = (int) sy, y1 = Math.min(16 * k - 1, y0 + 1), a = (y0 + k) * w + k, b = (y1 + k) * w + k;
+            for (int x = 0; x < 24 * k; x++) {
+                float sx = Math.max(0, (x + 0.5f) * 10 / 24f - 0.5f);
+                int x0 = (int) sx, x1 = Math.min(10 * k - 1, x0 + 1);
+                int c = lerp(lerp(out[a + x0], out[a + x1], sx - x0), lerp(out[b + x0], out[b + x1], sx - x0), sy - y0);
+                out[y * w + 22 * k + x] = argb(mul(c, 0.9f));
+            }
+        }
         return out;
     }
 
-    /** Rysuje tylko obszary używane przez pelerynę i elytrę (jednostki: x 0–46, y 0–22). */
-    private static void paint(int i, float t) {
-        NativeImage img = DYN[i].getPixels();
-        time = t;
-        int k = k(i);
-        for (int y = 0; y < 22 * k; y++) {
-            for (int x = 0; x < 46 * k; x++) {
-                int p = pixel(i, x / (float) k, y / (float) k);
-                if (p != 0) img.setPixel(x, y, p);
-            }
-        }
+    private static int shade(int c, float f) {
+        return argb(mul(c, f));
     }
 
     /** Czas animacji (s) dla aktualnie rysowanej klatki. */
     private static volatile float time;
 
-    // ── układ tekstury peleryny (jednostki 64×32) ──
-
-    private static int pixel(int design, float u, float v) {
-        // przód (widoczny od tyłu gracza): x 1–11, y 1–17
-        if (u >= 1 && u < 11 && v >= 1 && v < 17) return face(design, (u - 1) / 10f, (v - 1) / 16f, 1f);
-        // spód peleryny od strony pleców: x 12–22, y 1–17 (lustrzane, ciemniejsze)
-        if (u >= 12 && u < 22 && v >= 1 && v < 17) return face(design, 1 - (u - 12) / 10f, (v - 1) / 16f, 0.55f);
-        // boki i góra/dół: kolor brzegu
-        if (u < 22 && v < 17) return face(design, 0.5f, v < 1 ? 0 : (v - 1) / 16f, 0.4f);
-        // elytra: x 22–46, y 0–22
-        if (u >= 22 && u < 46 && v < 22) return face(design, (u - 22) / 24f, v / 22f, 0.9f);
-        return 0;
-    }
-
-    /** Kolor wzoru w punkcie (fx, fy ∈ 0..1, fy = 0 u góry), przyciemniony o `light`, z delikatną ramką. */
-    private static int face(int design, float fx, float fy, float light) {
+    /** Kolor wzoru w punkcie (fx, fy ∈ 0..1, fy = 0 u góry), z delikatną ramką. */
+    private static int face(int design, float fx, float fy) {
         int rgb = design(design, fx, fy);
         float edge = Math.min(Math.min(fx, 1 - fx) * 10, Math.min(fy, 1 - fy) * 16);
-        float frame = edge < 0.35f ? 0.7f : 1f;
-        return argb(mul(rgb, light * frame));
+        return argb(edge < 0.35f ? mul(rgb, 0.7f) : rgb);
     }
 
     private static int design(int d, float x, float y) {
@@ -227,7 +272,8 @@ public final class NyxCapes {
             case "sunset" -> sunset(x, y);
             case "rainbow" -> rainbow(x, y, t);
             case "carbon" -> carbon(x, y);
-            default -> ice(x, y);
+            case "ice" -> ice(x, y);
+            default -> CapeArt.color(IDS[d], x, y, t);
         };
     }
 
@@ -443,7 +489,7 @@ public final class NyxCapes {
 
     // ── narzędzia ──
 
-    private static float band(float d, float w) {
+    static float band(float d, float w) {
         return (float) Math.exp(-(d * d) / (w * w));
     }
 
@@ -456,14 +502,14 @@ public final class NyxCapes {
         return lerp(c, 0xFFFFFF, 0.85f * tw);
     }
 
-    private static float hash(int x, int y) {
+    static float hash(int x, int y) {
         int h = x * 374761393 + y * 668265263;
         h = (h ^ (h >>> 13)) * 1274126177;
         return ((h ^ (h >>> 16)) & 0xFFFFFF) / (float) 0xFFFFFF;
     }
 
     /** Gładki szum wartości (0..1). */
-    private static float noise(float x, float y) {
+    static float noise(float x, float y) {
         int ix = (int) Math.floor(x), iy = (int) Math.floor(y);
         float fx = x - ix, fy = y - iy;
         fx = fx * fx * (3 - 2 * fx);
@@ -472,7 +518,7 @@ public final class NyxCapes {
         return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
     }
 
-    private static int lerp(int a, int b, float t) {
+    static int lerp(int a, int b, float t) {
         t = Math.max(0, Math.min(1, t));
         int r = (int) (((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
         int g = (int) (((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
@@ -480,7 +526,7 @@ public final class NyxCapes {
         return (r << 16) | (g << 8) | bl;
     }
 
-    private static int mul(int rgb, float k) {
+    static int mul(int rgb, float k) {
         int r = Math.min(255, Math.round(((rgb >> 16) & 0xFF) * k)), g = Math.min(255, Math.round(((rgb >> 8) & 0xFF) * k));
         int b = Math.min(255, Math.round((rgb & 0xFF) * k));
         return (r << 16) | (g << 8) | b;

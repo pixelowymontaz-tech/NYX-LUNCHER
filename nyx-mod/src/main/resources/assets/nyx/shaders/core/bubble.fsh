@@ -1,6 +1,6 @@
 #version 150
 
-// Nyx – szklana bańka: cienka powłoka, która przy brzegach zagina obraz, odbija niebo i mieni się kolorami.
+// Nyx – szklane kółka skoku: gładki pierścień, który przy brzegach zagina obraz, odbija niebo i mieni się kolorami.
 
 #moj_import <nyx:env.glsl>
 
@@ -10,7 +10,7 @@ uniform sampler2D Sampler3; // panorama nieba
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vView;
-in vec2 vUv;    // x – wysokość nad ziemią, y – siła tęczowej powłoki
+in vec2 vUv;    // y – siła tęczowej powłoki
 in vec4 vColor; // kolor szkła, a – widoczność
 
 out vec4 fragColor;
@@ -53,9 +53,5 @@ void main() {
     vec3 R = reflect(V, N);
     col += vec3(1.0) * (pow(max(dot(R, normalize(vec3(0.45, 0.80, 0.30))), 0.0), 70.0) * 0.85
                       + pow(max(dot(R, normalize(vec3(-0.55, 0.35, -0.60))), 0.0), 40.0) * 0.28);
-    // świecąca linia tam, gdzie szkło dotyka ziemi
-    float h = abs(vUv.x);
-    col += mix(vec3(1.0), paint, 0.6) * (exp(-h * h / 0.0010) * 0.55 + exp(-h / 0.10) * 0.22);
-
     fragColor = vec4(mix(raw, col, vColor.a * mix(1.0, 0.8, inside)), 1.0);
 }

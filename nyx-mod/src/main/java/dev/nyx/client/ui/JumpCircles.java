@@ -134,13 +134,13 @@ public final class JumpCircles {
         }
     }
 
-    /** Styl ze szkła rysuje się razem z bańką, po całym świecie. */
+    /** Styl ze szkła rysuje się razem z kałużą, po całym świecie. */
     static boolean glassy(MenuConfig c) {
         return STYLES[Math.floorMod(c.jcStyle, STYLES.length)].equals("glass");
     }
 
     /** Szklane fale: gruby pierścień i cieńszy goniący go od środka. */
-    static void glass(Vec3 cam, long now, java.util.List<Bubble.Shape> out) {
+    static void glass(Vec3 cam, long now, java.util.List<Puddle.Shape> out) {
         MenuConfig c = MenuConfig.get();
         for (Circle k : LIVE) {
             float age = (now - k.born()) / 1e9f / life(c), x = (float) (k.x() - cam.x), y = (float) (k.y() - cam.y), z = (float) (k.z() - cam.z);
@@ -149,7 +149,7 @@ public final class JumpCircles {
                 if (p <= 0 || p >= 1) continue;
                 int tone = color(c, i * 0.5f, age * life(c));
                 float r = radius(c) * k.scale() * grow(p) * (1 - i * 0.12f), t = (i == 0 ? 0.2f : 0.11f) * (0.5f + radius(c) * 0.35f) * (1 - p * 0.75f);
-                out.add(new Bubble.Shape(x * x + y * y + z * z, vc -> Bubble.ring(vc, x, y + 0.02f, z, r, Math.min(t, r * 0.8f), tone, fade(p) * (0.6f + c.jcGlow * 0.4f), c.jcColorMode == 2 ? 1 : 0.35f)));
+                out.add(new Puddle.Shape(x * x + y * y + z * z, vc -> Puddle.ring(vc, x, y + 0.02f, z, r, Math.min(t, r * 0.8f), tone, fade(p) * (0.6f + c.jcGlow * 0.4f), c.jcColorMode == 2 ? 1 : 0.35f)));
             }
         }
     }

@@ -53,7 +53,7 @@ public class NyxClient implements ClientModInitializer {
         dev.nyx.client.ui.Hearts.register();
         dev.nyx.client.ui.Atmo.register();
         dev.nyx.client.ui.JumpCircles.register();
-        dev.nyx.client.ui.Bubble.register();
+        dev.nyx.client.ui.Puddle.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> dev.nyx.client.ui.FreeLook.update());
         dev.nyx.client.ui.AtmoPass.register();
         //#if MC >= 12111
@@ -101,7 +101,6 @@ public class NyxClient implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
             dev.nyx.client.ui.Wallpapers.loadAsync();
-            dev.nyx.client.ui.NyxCapes.ensure();
             dev.nyx.client.ui.NowPlaying.start();
         });
         C.hud("island", NyxHud::render);
